@@ -27,6 +27,15 @@ Addon de Stremio para ver **doramas en español** (sub español/latino), corrien
 
 Todas exponen catálogo (directorio + búsqueda), meta con episodios (pósteres vía TMDB) y streams.
 
+El board de Stremio muestra **un único catálogo**, «Todos los Doramas»
+(`alldoramas-directory`, `src/alldoramas.ts`): fusiona en round-robin las 15
+fuentes, deduplica por título y sirve 100 ítems por página. Su dropdown ofrece
+los géneros maestros (`src/genres.ts`) y una entrada «Solo <fuente>» por sitio,
+que consulta esa fuente sin fan-out. Los endpoints por sitio
+(`/catalog/series/doramaslat-directory.json`, etc.) siguen resolviendo en
+`src/resolve.ts` para clientes con el manifest cacheado, pero ya no se declaran
+en el manifest.
+
 ### Notas de `onetouch` (OneTouch TV)
 
 - **API propia** en `api3.devcorp.me`: respuesta cifrada AES-256-CBC (clave/IV
@@ -246,3 +255,7 @@ embeds `embed-undef.html` (página de mp4upload para archivo borrado upstream).
    ```
    npx wrangler dev
    ```
+4. Test de addon:
+   ```
+   https://app.strem.io/shell-v4.4/#/addons/my/all
+   ``` 

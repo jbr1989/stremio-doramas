@@ -448,14 +448,6 @@ export function masterGenreLabels(): string[] {
   return MASTER_GENRES.map((g) => g.label);
 }
 
-/** Labels de la lista maestra que una fuente específica soporta, en orden
- * (dropdown de un catálogo individual). */
-export function genreSourceOptions(source: string): string[] {
-  return MASTER_GENRES.filter((g) => genreSlug(source, g.label)).map(
-    (g) => g.label
-  );
-}
-
 /** Slug de un género para una fuente, o undefined si la fuente no lo soporta.
  * Acepta `source` como string sin cast (los names de SOURCES en all.ts). */
 export function genreSlug(

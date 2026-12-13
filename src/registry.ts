@@ -19,6 +19,7 @@ import { oneTouchSource } from "./sources/onetouchtv";
 import { kissAsiaSource } from "./sources/kissasia";
 import { kisskhOrgSource } from "./sources/kisskhorg";
 import { kisskhClubSource } from "./sources/kisskhclub";
+import { goplaySource } from "./sources/goplay";
 
 /** Contrato que toda fuente singleton lista en SOURCES debe cumplir (los
  *  defaults de toEpSlug/buildId viven en SourceBase, así que son métodos
@@ -65,6 +66,7 @@ export const SOURCES: SourceDef[] = [
   kissAsiaSource,
   kisskhOrgSource,
   kisskhClubSource,
+  goplaySource,
 ];
 
 export function sourceByPrefix(prefix: string): SourceDef | undefined {

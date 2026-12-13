@@ -12,7 +12,7 @@ import { getCatalog, getMeta, getStreams } from "../resolve";
 // ---------------------------------------------------------------------------
 
 /** /catalog/{type}/{catalogId}/{extra}.json — listado de series.
- *  Caché: alldoramas cuesta ~7 requests/página → 1h; el resto → TTL.catalog. */
+ *  Caché: alldoramas cuesta ~15 requests/página → 1h; el resto → TTL.catalog. */
 export async function catalogRoute(
   catalogId: string,
   extra: Record<string, string>,
@@ -32,7 +32,7 @@ export async function catalogRoute(
       await cacheSet(
         cacheKey,
         result,
-        // El consolidado cuesta ~7 requests por página: se cachea 1h en
+        // El consolidado cuesta ~15 requests por página: se cachea 1h en
         // vez de los 10 min estándar.
         catalogId.startsWith("alldoramas") ? 60 * 60 : TTL.catalog,
         env.STREAM_CACHE

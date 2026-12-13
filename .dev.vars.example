@@ -40,3 +40,12 @@ CF_API_TOKEN=
 # En producción NO va aquí: define la variable en el dashboard de Cloudflare
 # (Settings > Variables) o usa `wrangler deploy --var FETCH_PROXY_URL:<url>`.
 FETCH_PROXY_URL=
+
+# Jar de cookies de GoPlay.su (fuente GoPlay). GoPlay exige cookies HttpOnly
+# ('d' + 'locl') emitidas por su wall de Turnstile; sin ellas TODO responde 404.
+# Donación manual: navegador → goplay.su → DevTools → Application → Cookies
+# → header tal cual:  d=<valor>; locl=<valor>
+# También acepta JSON {'d':'…','locl':'…'}. En producción:  wrangler secret put GOPLAY_COOKIES
+# (o POST /debug-goplay con el header en el body). Ver docs/CONFIG.md.
+GOPLAY_COOKIES=
+

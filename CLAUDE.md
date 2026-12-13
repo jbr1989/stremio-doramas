@@ -20,6 +20,15 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
 - **Rutas**: `/manifest.json`, `/catalog/...`, `/meta/...`, `/stream/...`, más
   `/proxy/m3u8` + `/proxy/seg` (proxy de reescritura HLS) y los endpoints `/debug*`.
   Toda respuesta JSON pasa por `json()` y lleva cabeceras CORS.
+- **Un solo catálogo en el board**: `MANIFEST.catalogs` declara únicamente
+  `alldoramas-directory` («Todos los Doramas», `src/alldoramas.ts`), que
+  orquesta las 15 fuentes (`getXCatalog`) en round-robin con dedupe por título
+  normalizado y tope de 100 ítems por página (el `skip` de Stremio se traduce a
+  una ventana de ~7 ítems por fuente, no a «su página N»). Su dropdown expone
+  los géneros maestros (`src/genres.ts`) y un `"Solo <fuente>"` por sitio, que
+  filtra a esa fuente sin fan-out. Los ids `<fuente>-directory` ya no se
+  declaran, pero `src/resolve.ts` los sigue resolviendo para clientes con el
+  manifest cacheado; `/debug-all` usa los `catalogId` de `SOURCES`.
 - **Esquema de IDs** (prefijos `idPrefixes: ["dlat:", "dplay:", "kplay:", "dflix:", "tudorama:", "pandrama:", "dyt:", "dsub:"]`):
   - `dlat:{slug}` / `dplay:{slug}` — meta de serie.
   - `dlat:{slug}-1x{N}` / `dplay:{slug}-1x{N}` — streams de episodio

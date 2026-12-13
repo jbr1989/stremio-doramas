@@ -226,6 +226,9 @@ export async function renderPage(
     /** Señal externa (p.ej. el techo global de fetchHtml): cancela el POST
      *  de render en vuelo, además del timeout interno. */
     signal?: AbortSignal;
+    /** Cookies estructuradas (goplay.su exige jar HttpOnly en Chrome real:
+     *  su wall rechaza todo client que no sea navegador). */
+    cookies?: { name: string; value: string; domain: string; path?: string }[];
   } = {}
 ): Promise<string | null> {
   const acct = (env.CF_ACCOUNT_ID || "").trim();
@@ -243,6 +246,14 @@ export async function renderPage(
         timeout: Math.max(6000, timeoutMs - 3000),
       },
     };
+    if (opts.cookies?.length) {
+      body.cookies = opts.cookies.map((c) => ({
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path || "/",
+      }));
+    }
     if (opts.waitForSelector) {
       body.waitForSelector = {
         selector: opts.waitForSelector,

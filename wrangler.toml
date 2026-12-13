@@ -19,8 +19,8 @@ TMDB_KEY     = ""
 # blocks Cloudflare Worker egress; this relays its HTML from Deno's edge. See
 # deno/README.md to deploy your own, then set the URL here (+ /fetch).
 # For local development (deno task dev in deno/):
-# FETCH_PROXY_URL = "http://localhost:8000/fetch"
-FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
+FETCH_PROXY_URL = "http://localhost:8000/fetch"
+# FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
 
 # For production, override it in the Cloudflare dashboard (Settings >
 # Variables) or with `wrangler deploy --var FETCH_PROXY_URL:<url>`.
@@ -30,6 +30,14 @@ FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
 # Token needs the "Browser Rendering: Edit" permission. Leave blank to keep
 # extraction fully manual (no browser, no cost).
 CF_ACCOUNT_ID = ""
+
+# Binding de Browser Run (Chrome real en la infra de Cloudflare). La fuente
+# GoPlay lo usa para: mintear el jar de cookies (el wall de Turnstile solo
+# pasa en un Chrome real) y capturar el stream del player de JW Player.
+# Sin él, goplay funciona con jar donada + fetch directo (hoy no pasa el
+# fingerprint de goplay). Ver docs/CONFIG.md.
+[browser]
+binding = "BROWSER"
 
 [[kv_namespaces]]
 # CACHE de resultados (streams resueltos, metadatos, mapas de episodios)
