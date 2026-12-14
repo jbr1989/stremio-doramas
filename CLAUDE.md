@@ -18,17 +18,70 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
 (https://github.com/Stremio/stremio-addon-sdk/tree/master/docs):
 
 - **Rutas**: `/manifest.json`, `/catalog/...`, `/meta/...`, `/stream/...`, más
-  `/proxy/m3u8` + `/proxy/seg` (proxy de reescritura HLS) y los endpoints `/debug*`.
+  `/proxy/m3u8` + `/proxy/seg` (proxy de reescritura HLS), `/catalog-all`
+  (primera página del catálogo de cada fuente del registry, `?source=` opcional)
+  y `/catalog-all-tmdb` (lo mismo + `tmdbId`/`tmdb`/`tmdbScore`/
+  `tmdbStatus`/`tmdbVia` por meta; cache-first `tmdb:find:v2:` con negativos
+  `{missing}` de 24 h y la escalera de `tmdbLookupByTitle`) y los endpoints
+  `/debug*`.
   Toda respuesta JSON pasa por `json()` y lleva cabeceras CORS.
-- **Un solo catálogo en el board**: `MANIFEST.catalogs` declara únicamente
-  `alldoramas-directory` («Todos los Doramas», `src/alldoramas.ts`), que
-  orquesta las 15 fuentes (`getXCatalog`) en round-robin con dedupe por título
-  normalizado y tope de 100 ítems por página (el `skip` de Stremio se traduce a
-  una ventana de ~7 ítems por fuente, no a «su página N»). Su dropdown expone
-  los géneros maestros (`src/genres.ts`) y un `"Solo <fuente>"` por sitio, que
-  filtra a esa fuente sin fan-out. Los ids `<fuente>-directory` ya no se
-  declaran, pero `src/resolve.ts` los sigue resolviendo para clientes con el
-  manifest cacheado; `/debug-all` usa los `catalogId` de `SOURCES`.
+- **Dos catálogos en el board**: `alldoramas-directory` («Todos los
+  Doramas», `src/alldoramas.ts`: consolida las 15 fuentes en round-robin con
+  dedupe y tope de 100 ítems/página; dropdown de géneros maestros + `"Solo
+  <fuente>"`) y `tmdb-doramas` («Doramas (TMDB)», `src/lib/tmdbCatalog.ts`:
+  novedades de las fuentes —mismo fan-out y misma ventana que el
+  consolidado— convertidas a ficha TMDB por búsqueda de título → ids
+  `tmdb:{id}`; máx. 40 búsquedas de red por petición (solo cuentan los fallos
+  de KV, así la página se completa en 2-3 visitas) y se descarta lo que no
+  tenga ficha o cuyo score sea <0,5). Los ids
+  `<fuente>-directory` ya no se declaran, pero `src/resolve.ts` los sigue
+  resolviendo para clientes con el manifest cacheado; `/debug-all` usa los
+  `catalogId` de `SOURCES`.
+- **Identidad canónica de serie**: `src/lib/seriesIdentity.ts` resuelve
+  `{ tt, tmdbId, nombres ES/original, año }` desde un id IMDb, un `tmdb:` o el
+  índice `seriesinfo:v1:{videoBase}` que escribe `metaRoute` (el slug del
+  episodio NO siempre contiene el de la serie: dyt `…-latino-1x1` vs
+  `…-latino-sub-espanol`). El fan-out de `src/resolve.ts` pide a cada fuente
+  que busque la serie con esos nombres (`getCatalog({search})`), puntúa con
+  `src/lib/titleMatch.ts` y saca el id del episodio de su `getMeta`;
+  `src/lib/seriesMatch.ts` cachea `seriesmap:v1:{prefix}:{tt|tmdb}` (24 h) y
+  una negativa de 7 d. Si no hay identidad o la resolución falla se cae al slug
+  canónico de siempre. Todo el matching (títulos visibles y slugs) vive en
+  `titleMatch.ts`: una sola copia de stopwords/tokenizado/scoring.
+- **Matching TMDB** (`src/lib/tmdb.ts`, `tmdbLookupByTitle`): la
+  escalera, en orden y solo mientras el paso anterior no resuelva —
+  1) `/search/tv` en `en-US` (el título de los sitios suele ser el inglés;
+  con es-ES TMDB devuelve el nombre doblado y el score contra
+  `name`/`original_name` daba 0 — "Our Sticky Love" vs "Acaramelados");
+  2) score contra todos los `names` de la ficha (es-ES, original y
+  `alternative_titles`, que `tmdbSeriesById` pide con `append_to_response`)
+  sobre los 10 primeros resultados; 3) si ninguno puntúa, ficha de los 4
+  primeros candidatos **de país del addon** (KR/CN/JP/TW/TH/HK/…) — ahí están
+  los nombres doblados; 4) si la búsqueda devuelve 1-2 resultados y ninguno
+  puntúa se acepta el primero (TMDB ya hizo el match bilingüe: "Grupo de
+  Estudio" → "Study Group"); 5) título base (`X: subtítulo` → `X`,
+  `Temporada/Season N` y `(YYYY)` fuera) y título sin el número final, que
+  debe ser una temporada real de la ficha ("Shadow Detective 2" → "Shadow
+  Detective"); 6) pista de slug (`tmdbSlugHint(meta.id)`: "yunchus-vengeance"
+  → "Yunchu's Vengeance") con score tolerante al posesivo.
+  Los pasos 4, 5-número y 6 son heurísticas: se aceptan sin score pero solo
+  sobre fichas de país del addon, y se registran en `matchVia`
+  (`single`/`slug`/`score`) para que el fallo sea visible en
+  `/catalog-all-tmdb`. El score y el título contra el que se calculó se
+  guardan con la ficha (`matchScore`/`matchTitle`/`matchVia`); claves
+  `tmdb:find:v2:` (ficha 30 d, negativo 24 h) y `tmdb:series:v2:`. Un fallo
+  de red no se cachea. `normTitle` quita el posesivo inglés ("Yunchu's" →
+  "yunchu") para que el slug y TMDB casen.
+- **Filas "no devuelve nada" en streams**: `/stream` termina con una fila
+  por fuente consultada que devolvió 0 streams (`sourceRows` en
+  `src/resolve.ts`; `getStreams` devuelve `{streams, sources}` con
+  `count`/`ok`/`label`/`siteUrl` por prefijo). Stremio exige una fuente
+  válida en cada stream (stremio-core deserializa `StreamSource` con un enum
+  untagged), así que la fila es `{name, title, externalUrl: siteUrl}` — nunca
+  un objeto sin url/infoHash/ytId, que invalida la lista entera — y lleva
+  **solo** `title`. `siteUrl` es atributo de `SourceBase`. La caché
+  `stream:v5:` solo se escribe si hay streams reales, para que un fallo total
+  no quede 30 min cacheado como "vacío".
 - **Esquema de IDs** (prefijos `idPrefixes: ["dlat:", "dplay:", "kplay:", "dflix:", "tudorama:", "pandrama:", "dyt:", "dsub:"]`):
   - `dlat:{slug}` / `dplay:{slug}` — meta de serie.
   - `dlat:{slug}-1x{N}` / `dplay:{slug}-1x{N}` — streams de episodio
@@ -103,6 +156,10 @@ y se rompe cuando el upstream cambia. Cuando se rompa, arréglalo in situ — no
 dejes la variante vieja detrás:
 
 - `parseDoramaCards` / `parseKplayCards` — scrape HTML por regex (catálogo DooPlay).
+  `tudorama` se parsea **por bloque `<article>`**, no con un regex global: su
+  carta repite el `<a href="/serie/{slug}/">` en el `<h3>`, y un regex global
+  volvía a enganchar ese href tras consumir el `alt` de la imagen, dejando el
+  slug con el título de la carta siguiente (todo el listado corrido uno).
   El patrón de episodios es idéntico en los 3 sitios WordPress:
   `<li class="dooplay_player_option" data-post data-nume data-type>` → POST a
   `admin-ajax.php` con `action=doo_player_ajax` → `{"embed_url": "…"}` → resolver

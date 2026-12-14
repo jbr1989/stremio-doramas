@@ -28,6 +28,10 @@ import { goplaySource } from "./sources/goplay";
 export type SourceDef = {
   /** Prefijo de id de stream/meta, p.ej. "kplay" → "kplay:ep:slug-1x2". */
   prefix: string;
+  /** Nombre visible en streams/cards ("KDramas Play"). */
+  label: string;
+  /** Web pública del sitio (fila "no devuelve nada" de streams). */
+  siteUrl: string;
   /** catalogId que resuelve esta fuente en /catalog (match por startsWith,
    *  respetando el orden de la tabla). */
   catalogId: string;
@@ -54,7 +58,10 @@ export type SourceDef = {
 export const SOURCES: SourceDef[] = [
   dlatSource,
   dplaySource,
-  kplaySource,
+  // Desactivadas de momento (2026-12-14): kplay (DNS caído), kissasia
+  // (Cloudflare Turnstile sin Browser Rendering) y gplay (muro Turnstile sin
+  // jar). Para reactivarlas, descomentar aquí y en `alldoramas.ts`.
+  // kplaySource,
   yandiSource,
   doramasflixSource,
   tudoramaSource,
@@ -63,10 +70,10 @@ export const SOURCES: SourceDef[] = [
   doramaSubSource,
   kisskhSource,
   oneTouchSource,
-  kissAsiaSource,
+  // kissAsiaSource,
   kisskhOrgSource,
   kisskhClubSource,
-  goplaySource,
+  // goplaySource,
 ];
 
 export function sourceByPrefix(prefix: string): SourceDef | undefined {

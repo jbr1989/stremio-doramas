@@ -18,6 +18,7 @@ class TudoramaSource extends SourceBase {
   readonly prefix = TUDORAMA_PREFIX;
   readonly label = TUDORAMA_LABEL;
   readonly catalogId = "tudorama";
+  readonly siteUrl = TUDORAMA_BASE;
 
   // ── Streams ──
   // Racer (direct vs relay Deno, minLen 300) de esta familia de sitios.
@@ -195,17 +196,24 @@ class TudoramaSource extends SourceBase {
       });
     };
 
-    // <article> ... <a href="/serie/{slug}/"> <img src ... alt="{title}">
-    for (const m of html.matchAll(
-      /href=["'](?:https?:\/\/tudorama\.com)?\/serie\/([a-z0-9-]+)\/["'][^>]*>[\s\S]{0,300}?<img[^>]+(?:data-src|src)=["']([^"']+)["'][^>]*alt=["']([^"']*)["']/gi
-    )) {
-      push(m[1], m[2], m[3]);
-    }
-    // Orden alternativo en el HTML
-    for (const m of html.matchAll(
-      /<img[^>]+(?:data-src|src)=["']([^"']+)["'][^>]*alt=["']([^"']*)["'][\s\S]{0,300}?href=["'](?:https?:\/\/tudorama\.com)?\/serie\/([a-z0-9-]+)\/["']/gi
-    )) {
-      push(m[3], m[1], m[2]);
+    // Cada carta es un bloque propio: <article class="ipst"> con el enlace de
+    // la figura, el <img alt="Título"> y un <h3> que REPITE el mismo enlace.
+    // Se parsea por bloque porque los regex globales se desalineaban: tras
+    // consumir el alt de la imagen, el match reenganchaba el href repetido del
+    // <h3> de la MISMA carta y se quedaba con la imagen de la siguiente, así
+    // que el slug acababa con el título de la carta de al lado
+    // (tudorama:sacred-jewel -> "El don", y el listado entero corrido uno).
+    for (const m of html.matchAll(/<article[^>]*>([\s\S]*?)<\/article>/gi)) {
+      const card = m[1];
+      const slug = card.match(/\/serie\/([a-z0-9-]+)\//i)?.[1] || "";
+      if (!slug) continue;
+      const rawPoster =
+        card.match(/<img[^>]+(?:data-src|src)=["']([^"']+)["']/i)?.[1] || "";
+      const rawName =
+        card.match(/<img[^>]+\balt=["']([^"']*)["']/i)?.[1] ||
+        card.match(/<h[1-3][^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)?.[1] ||
+        "";
+      push(slug, rawPoster, rawName);
     }
 
     return results.slice(0, 100);

@@ -40,12 +40,14 @@ export class YandiSource extends SourceBase {
   readonly prefix: string;
   readonly label: string;
   readonly catalogId: string;
+  readonly siteUrl: string;
 
   constructor(private cfg: YandiCfg) {
     super();
     this.prefix = cfg.prefix;
     this.label = cfg.label;
     this.catalogId = cfg.catalogId;
+    this.siteUrl = cfg.base;
   }
 
   // ── Streams ──

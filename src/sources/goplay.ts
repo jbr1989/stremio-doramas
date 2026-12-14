@@ -156,6 +156,7 @@ class GoplaySource extends SourceBase {
   readonly prefix = "gplay";
   readonly label = "GoPlay";
   readonly catalogId = "goplay-directory";
+  readonly siteUrl = GOPLAY_BASE;
 
   /** Episodio propio: "gplay:ep:{hexEp}:{n}". También acepta el epSlug
    *  canónico del fan-out/IMDb: "gplay:{title-slug}-1xN". Los ids de

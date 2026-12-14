@@ -25,7 +25,7 @@ const withGenre = (opts: string[]): CatalogExtra[] => [
 
 export const MANIFEST = {
   id: ADDON_ID,
-  version: "1.16.0",
+  version: "1.17.3",
   name: "DoramasWeb",
   description: "Fuentes de Doramas en español y subtituladas",
   // Fallback por si el manifest se consume fuera del handler; en runtime
@@ -33,11 +33,12 @@ export const MANIFEST = {
   logo: "logo.png",
   resources: ["catalog", "meta", "stream"],
   types: ["series", "movie"],
-  // Un único catálogo en el board: "Todos los Doramas" ya consolida las 15
-  // fuentes (fan-out + dedupe en src/alldoramas.ts) y el dropdown permite
-  // filtrar por género o por fuente. Los catálogos por sitio que había aquí
-  // desaparecieron del board; sus endpoints /catalog siguen resolviendo en
-  // src/resolve.ts para clientes con el manifest cacheado.
+  // Dos filas en el board: "Todos los Doramas" (consolida las 15 fuentes,
+  // fan-out + dedupe en src/alldoramas.ts, dropdown con géneros maestros y un
+  // "Solo <fuente>") y "Doramas (TMDB)", catálogo propio con identidad
+  // canónica. Los catálogos por sitio que había aquí desaparecieron del
+  // board; sus endpoints /catalog siguen resolviendo en src/resolve.ts para
+  // clientes con el manifest cacheado.
   catalogs: [
     {
       type: "series",
@@ -45,9 +46,19 @@ export const MANIFEST = {
       name: "Todos los Doramas",
       extra: withGenre(allDoramasGenreOptions()),
     },
+    // Catálogo propio desde TMDB (no depende de ningún sitio): en emisión +
+    // populares, ids "tmdb:{id}". Cada episodio se resuelve en las 15 fuentes
+    // con el nombre ES/original de la ficha TMDB (src/lib/seriesMatch.ts).
+    {
+      type: "series",
+      id: "tmdb-doramas",
+      name: "Doramas (TMDB)",
+      extra: SEARCH_SKIP,
+    },
   ],
   idPrefixes: [
     "tt", // ids IMDb de series (meta/stream ligeros + streams por s/e)
+    "tmdb:", // catálogo propio "Doramas (TMDB)"
     "dlat:", "dplay:", "kplay:", "dflix:", "tudorama:", "pandrama:",
     "dyt:", "dsub:", "yandi:", "kisskh:", "onetouch:", "kissasia:", "korg:", "kclub:",
     "gplay:",

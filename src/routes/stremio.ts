@@ -1,6 +1,7 @@
 import { Env } from "../lib/types";
 import { TTL, cacheGet, cacheSet, json } from "../lib/utils";
-import { getCatalog, getMeta, getStreams } from "../resolve";
+import { getCatalog, getMeta, getStreams, sourceRows } from "../resolve";
+import { indexMetaSeries } from "../lib/seriesIdentity";
 
 // ---------------------------------------------------------------------------
 // Endpoints de Stremio: catálogo, meta y streams. Comparten el patrón
@@ -32,9 +33,11 @@ export async function catalogRoute(
       await cacheSet(
         cacheKey,
         result,
-        // El consolidado cuesta ~15 requests por página: se cachea 1h en
-        // vez de los 10 min estándar.
-        catalogId.startsWith("alldoramas") ? 60 * 60 : TTL.catalog,
+        // Consolidado y TMDB cuestan ~15 requests/página (el TMDB además
+        // mapea hasta 40 títulos a TMDB): 1 h en vez de los 10 min estándar.
+        catalogId.startsWith("alldoramas") || catalogId === "tmdb-doramas"
+          ? 60 * 60
+          : TTL.catalog,
         env.STREAM_CACHE
       );
     return json(result);
@@ -64,6 +67,10 @@ export async function metaRoute(
       result?.meta ? TTL.meta : TTL.metaNeg,
       env.STREAM_CACHE
     );
+    // Índice id-de-video → ficha de la serie: es lo que permite al fan-out
+    // de streams buscar en cada sitio con el título real de la serie (y con
+    // su tt/tmdb) en vez de deducirlo del slug del episodio.
+    if (result?.meta) await indexMetaSeries(result.meta, env);
     return json(result);
   } catch (e) {
     return json({ meta: null, error: String(e) });
@@ -77,7 +84,7 @@ export async function streamRoute(
   id: string,
   env: Env
 ): Promise<Response> {
-  const cached = await cacheGet(`stream:v4:${id}`, env.STREAM_CACHE);
+  const cached = await cacheGet(`stream:v5:${id}`, env.STREAM_CACHE);
   if (cached) return json(cached);
   try {
     const { isDecoyUrl } = await import("../lib/extractors");
@@ -86,9 +93,16 @@ export async function streamRoute(
       (st: { url?: string; externalUrl?: string }) =>
         !isDecoyUrl(st.url || st.externalUrl || "")
     );
+    // Filas informativas ("esta fuente no devuelve nada") al final, DESPUÉS
+    // del filtro de decoys: no son decoys, son el diagnóstico por fuente.
+    const payload = {
+      streams: [...result.streams, ...sourceRows(result.sources)],
+    };
+    // Caché solo con streams reales: un episodio que falló en todas las
+    // fuentes no debe quedar 30 min "vacío" por un fallo transitorio.
     if (result.streams.length > 0)
-      await cacheSet(`stream:v4:${id}`, result, TTL.stream, env.STREAM_CACHE);
-    return json(result);
+      await cacheSet(`stream:v5:${id}`, payload, TTL.stream, env.STREAM_CACHE);
+    return json(payload);
   } catch (e) {
     return json({ streams: [], error: String(e) });
   }

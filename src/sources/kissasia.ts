@@ -121,6 +121,7 @@ export class KissAsiaSource extends SourceBase {
   readonly prefix = "kissasia";
   readonly label = "KissAsia";
   readonly catalogId = "kissasia-directory";
+  readonly siteUrl = KISSASIA_BASE;
 
   // Episodio = "kissasia:ep:{contentId}:{episodeId}:{number}" o "kissasia:ep:{contentId}" (películas).
   // También acepta el slug canónico del fan-out/IMDb: "kissasia:{slug}-SxE".

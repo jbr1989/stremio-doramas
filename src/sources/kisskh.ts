@@ -23,6 +23,7 @@ class KisskhSource extends SourceBase {
   readonly prefix = "kisskh";
   readonly label = "KissKH";
   readonly catalogId = "kisskh";
+  readonly siteUrl = KISSKH_BASE;
 
   // Episodio = "kisskh:ep:{id-numérico}" (listEpisodes). Los ids de catálogo
   // son "kisskh:{dramaId}" y no llevan el marcador "ep:".

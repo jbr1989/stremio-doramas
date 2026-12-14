@@ -61,6 +61,9 @@ export abstract class SourceBase {
   abstract readonly prefix: string;
   /** Nombre visible en streams/cards ("KDramas Play"). */
   abstract readonly label: string;
+  /** Web pública del sitio (destino de la fila "no devuelve nada" de streams;
+   *  puede ser distinta del host de la API, p.ej. onetouch). */
+  abstract readonly siteUrl: string;
   /** catalogId que resuelve la fuente en /catalog (registry.ts). */
   abstract readonly catalogId: string;
 

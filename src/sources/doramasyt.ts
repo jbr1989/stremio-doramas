@@ -139,11 +139,22 @@ class DoramaYtSource extends SourceBase {
   readonly prefix = "dyt";
   readonly label = "DoramasYT";
   readonly catalogId = "doramasyt";
+  readonly siteUrl = DORAMASYT_BASE;
 
   // DYT usa "titulo-episodio-N": a la forma canónica "titulo-1xN" para que
   // las demás fuentes (que guardan sobre -\d+x\d+$) acepten el slug.
   override async toEpSlug(rawId: string, _env?: Env): Promise<string> {
     return canonicalDytSlug(rawId.slice(this.prefix.length + 1));
+  }
+
+  /** Los ids de meta son canónicos "-1xN" (videoId), pero el sitio pagina
+   *  los episodios como "/ver/{serie}-episodio-N": sin esta traducción
+   *  buildPageUrl pide un 404 y DoramasYT devuelve 0 streams en TODOS sus
+   *  episodios (verificado: "-1x1" → 404, "-episodio-1" → 9 streams). */
+  protected override parseId(rawId: string): string {
+    const slug = rawId.slice(this.prefix.length + 1);
+    const m = slug.match(/^(.*)-1x(\d+)$/);
+    return m ? `${m[1]}-episodio-${m[2]}` : slug;
   }
 
   // ── Fan-out: rescate de slug (slugmap) ──

@@ -56,6 +56,9 @@ export async function debugExtract(url: URL, env: Env): Promise<Response> {
       totalMs: Date.now() - t0,
       streamsCount: result.streams.length,
       streams: result.streams,
+      // Estado por fuente del fan-out (las que devolvieron 0 son las que
+      // salen como fila "❌ No devuelve nada" en el cliente).
+      sources: result.sources,
     });
   } catch (e) {
     return json({

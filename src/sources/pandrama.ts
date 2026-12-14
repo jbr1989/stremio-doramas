@@ -15,7 +15,7 @@ import {
 } from "../lib/utils";
 import { extractDood, extractMp4upload } from "../lib/extractors";
 import { SourceBase } from "../lib/sourceBase";
-const PANDRAMA_BASE = "https://www.pandrama.tv";
+const PANDRAMA_BASE = "https://pandrama.vip";
 
 // /explorar acepta filters=<encodeURIComponent(btoa(JSON))>. mainTypes id 2
 // es "Drama" (el tipo principal del sitio — todos los dramas asiáticos);
@@ -90,6 +90,7 @@ class PandramaSource extends SourceBase {
   readonly prefix = "pandrama";
   readonly label = "Pandrama";
   readonly catalogId = "pandrama";
+  readonly siteUrl = PANDRAMA_BASE;
 
   // Episodio = "pandrama:{titleId}:ep:{videoId}" (getMeta). Los ids de
   // catálogo ("pandrama:{titleId}:{slug}") no llevan el marcador ":ep:" y

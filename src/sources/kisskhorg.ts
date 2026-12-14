@@ -16,6 +16,7 @@ export class KisskhOrgSource extends SourceBase {
   readonly prefix = "korg";
   readonly label = "KissKH.org";
   readonly catalogId = "kisskhorg";
+  readonly siteUrl = KISSKHORG_BASE;
 
   // Episodio = "korg:ep:{slug}-{s}x{e}" o "korg:movie:{slug}"
   readonly epIdPattern = "(?:ep:.+-\\d+x\\d+|movie:.+)";

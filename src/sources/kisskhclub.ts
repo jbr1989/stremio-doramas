@@ -116,6 +116,7 @@ export class KisskhClubSource extends SourceBase {
   readonly prefix = "kclub";
   readonly label = "KissKH.club";
   readonly catalogId = "kisskhclub";
+  readonly siteUrl = KISSKHCLUB_BASE;
 
   // Episodio = "kclub:ep:{contentId}:{episodeId}:{number}" o slug canónico "kclub:{slug}-SxE"
   protected override readonly epIdPattern =

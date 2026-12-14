@@ -25,6 +25,7 @@ class DoramasflixSource extends SourceBase {
   readonly prefix = "dflix";
   readonly label = "Doramasflix";
   readonly catalogId = "doramasflix";
+  readonly siteUrl = DORAMASFLIX_BASE;
 
   // No aplican (no hay HTML de episodio que bajar ni embeds de player):
   // los streams van por GraphQL getEpisodeLinks.

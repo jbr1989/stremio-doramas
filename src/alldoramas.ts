@@ -63,16 +63,18 @@ const SOURCES: SourceSpec[] = [
   { name: "dyt", label: "DoramasYT", page: 24, fetch: (e, env) => doramaYtSource.getCatalog(e, env) },
   { name: "dsub", label: "DoramaSub", page: 24, fetch: (e, env) => doramaSubSource.getCatalog(e, env) },
   { name: "tudorama", label: "TuDorama", page: 24, fetch: (e, env) => tudoramaSource.getCatalog(e, env) },
-  { name: "kplay", label: "KDramas Play", page: 24, fetch: (e, env) => kplaySource.getCatalog(e, env) },
+  // Desactivadas de momento (2026-12-14): comentar/quitar en `registry.ts`
+  // y aquí a la vez. Ver motivo en registry.ts.
+  // { name: "kplay", label: "KDramas Play", page: 24, fetch: (e, env) => kplaySource.getCatalog(e, env) },
   { name: "yandi", label: "Yandispoiler", page: 24, fetch: (e, env) => yandiSource.getCatalog(e, env) },
   { name: "kisskh", label: "KissKH", page: 24, fetch: (e, env) => kisskhSource.getCatalog(e, env) },
   { name: "onetouch", label: "OneTouch TV", page: 30, fetch: (e, env) => oneTouchSource.getCatalog(e, env) },
-  { name: "kissasia", label: "KissAsia", page: 24, fetch: (e, env) => kissAsiaSource.getCatalog(e, env) },
+  // { name: "kissasia", label: "KissAsia", page: 24, fetch: (e, env) => kissAsiaSource.getCatalog(e, env) },
   { name: "korg", label: "KissKH.org", page: 24, fetch: (e, env) => kisskhOrgSource.getCatalog(e, env) },
   { name: "kclub", label: "KissKH.club", page: 24, fetch: (e, env) => kisskhClubSource.getCatalog(e, env) },
   // GoPlay al final: su jar de cookies es manual (secret GOPLAY_COOKIES) —
   // si no está donada, su getCatalog devuelve vacío en segundos.
-  { name: "gplay", label: "GoPlay", page: 24, fetch: (e, env) => goplaySource.getCatalog(e, env) },
+  // { name: "gplay", label: "GoPlay", page: 24, fetch: (e, env) => goplaySource.getCatalog(e, env) },
   { name: "pandrama", label: "Pandrama", page: 48, fetch: (e, env) => pandramaSource.getCatalog(e, env) },
 ];
 

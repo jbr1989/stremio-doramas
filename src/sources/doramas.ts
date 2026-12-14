@@ -44,12 +44,14 @@ class DoramaDooPlaySource extends SourceBase {
   readonly prefix: string;
   readonly label: string;
   readonly catalogId: string;
+  readonly siteUrl: string;
 
   constructor(private cfg: DoramaSource) {
     super();
     this.prefix = cfg.prefix;
     this.label = cfg.label;
     this.catalogId = cfg.catalogId;
+    this.siteUrl = cfg.base;
   }
 
   private get base() {

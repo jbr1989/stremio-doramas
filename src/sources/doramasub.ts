@@ -63,6 +63,7 @@ class DoramaSubSource extends SourceBase {
   readonly prefix = "dsub";
   readonly label = "DoramaSub";
   readonly catalogId = "doramasub";
+  readonly siteUrl = DORAMASUB_BASE;
 
   // La ruta de capítulo ("2026/10/serie-capitulo-N") a la forma canónica
   // "serie-1xN" para el fan-out entre fuentes.

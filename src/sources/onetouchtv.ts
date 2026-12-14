@@ -5,6 +5,8 @@ import { genreLabelForMeta } from "../genres";
 import { resolveEpisodeSlug as slugResolve, searchVariants } from "../lib/slugmap";
 
 const BASE_API = "https://api3.devcorp.me";
+/** Web pública (la API vive en devcorp.me): destino de la fila "sin resultados". */
+const SITE_URL = "https://onetouchtv.xyz";
 const AES_KEY_STRING = "im72charPasswordofdInitVectorStm";
 const AES_IV_STRING = "im72charPassword";
 
@@ -124,8 +126,8 @@ async function requestDecrypted(url: string, via: string): Promise<any> {
       "User-Agent":
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       Accept: "*/*",
-      Origin: "https://onetouchtv.xyz",
-      Referer: "https://onetouchtv.xyz/",
+      Origin: SITE_URL,
+      Referer: `${SITE_URL}/`,
     },
     signal: AbortSignal.timeout(15000),
   });
@@ -189,6 +191,7 @@ export class OneTouchSource extends SourceBase {
   readonly prefix = "onetouch";
   readonly label = "OneTouch TV";
   readonly catalogId = "onetouch";
+  readonly siteUrl = SITE_URL;
 
   // Identificador de episodio: "onetouch:ep:{identifier}:{playId}" o slug tradicional
   protected override readonly epIdPattern = "(?:ep:[^:]+:[^:]+|.+-\\d+x\\d+)";

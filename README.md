@@ -27,6 +27,21 @@ Addon de Stremio para ver **doramas en español** (sub español/latino), corrien
 
 Todas exponen catálogo (directorio + búsqueda), meta con episodios (pósteres vía TMDB) y streams.
 
+Además hay un catálogo propio, «Doramas (TMDB)» (`tmdb-doramas`), que toma
+las novedades de las propias fuentes y las presenta con su ficha de TMDB (ids
+`tmdb:{id}`, nombre/póster/sinopsis en español). Solo lista lo que tiene ficha
+en TMDB y existe en algún sitio; el mapeo se hace por búsqueda de título con un
+presupuesto de 40 búsquedas por página (el resto se completa en visitas
+posteriores, cacheado 30 días). Cada episodio se resuelve en las 15 fuentes
+buscando la serie por
+su nombre en español/original (identidad canónica TMDB/IMDb, ver
+`src/lib/seriesMatch.ts`), así que no depende del catálogo de ningún sitio.
+
+Al abrir un episodio, la lista de streams termina con una fila por cada sitio
+consultado que no devolvió nada («❌ No devuelve nada»; al tocarla abre la web de
+ese sitio). Las fuentes que sí tienen el capítulo aparecen arriba con sus
+streams normales.
+
 El board de Stremio muestra **un único catálogo**, «Todos los Doramas»
 (`alldoramas-directory`, `src/alldoramas.ts`): fusiona en round-robin las 15
 fuentes, deduplica por título y sirve 100 ítems por página. Su dropdown ofrece
