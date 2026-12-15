@@ -4,7 +4,11 @@ import { debugAll, debugExtract } from "./check";
 import { debugExtractor } from "./extractor";
 import { debugHost, debugRender } from "./network";
 import { debugGoplay } from "./goplay";
-import { catalogAll, catalogAllTmdb } from "./catalogs";
+import {
+  catalogAll,
+  catalogAllTmdb,
+  catalogAllTmdbResult,
+} from "./catalogs";
 
 /** Paths de debug que resuelve handleDebug(). Cada tipo vive en su módulo:
  *  ./check (/debug-extract + /debug-all), ./extractor (/debug-extractor),
@@ -19,6 +23,7 @@ const DEBUG_PATHS = new Set([
   "/debug-goplay",
   "/catalog-all",
   "/catalog-all-tmdb",
+  "/catalog-all-tmdb-result",
 ]);
 
 export function isDebugPath(path: string): boolean {
@@ -56,6 +61,8 @@ export async function handleDebug(
   if (path === "/debug-goplay") return debugGoplay(request, url, env);
   if (path === "/catalog-all") return catalogAll(url, env);
   if (path === "/catalog-all-tmdb") return catalogAllTmdb(url, env);
+  if (path === "/catalog-all-tmdb-result")
+    return catalogAllTmdbResult(url, env);
 
   return null;
 }

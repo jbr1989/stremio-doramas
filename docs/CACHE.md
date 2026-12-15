@@ -1,0 +1,166 @@
+# Caché KV — qué se guarda y dónde
+
+Inventario de todo lo que se persiste en `env.STREAM_CACHE` (Cloudflare KV),
+con un ejemplo real de cada clave. Revisado 2026-12-14 · manifest **1.17.5**.
+La API está en `docs/ENDPOINTS.md` y los diagramas en `docs/FLUJOS.md`.
+
+En local el KV vive en
+`.wrangler/state/v3/kv/miniflare-KVNamespaceObject/*.sqlite` (tabla
+`_mf_entries`) y los valores en los `blobs/` hermanos. En producción es el
+namespace `STREAM_CACHE`.
+
+## Cómo funciona la capa
+
+| Helper | Comportamiento |
+|---|---|
+| `cacheGet(key, kv)` (`src/lib/utils.ts`) | `kv.get(key)` → `JSON.parse`. Devuelve `null` si no hay binding, no existe la clave o el JSON está roto. |
+| `cacheSet(key, data, ttlSec, kv)` (`src/lib/utils.ts`) | `kv.put(key, JSON.stringify(data), { expirationTtl })`. Si falla, hace `console.log` y no lanza. |
+| `GET /cache-clear?key=<completa>` (`src/index.ts`) | Borra **una** clave. No hay barrido por prefijo ni endpoint de listado. |
+
+Convenciones:
+
+- Formato `ns:vN:...`; la negativa se distingue por el infijo `nx`
+  (p. ej. `seriesmap:v1nx:`).
+- Los TTL están repartidos entre `TTL` de `src/lib/utils.ts` y constantes
+  locales de cada módulo (`TTL.catalog` 10 min, `TTL.meta` 2 h,
+  `TTL.metaNeg` 10 min, `TTL.stream` 30 min).
+- **No hay estado en memoria a nivel de módulo**: un `Map` así creció sin
+  límite y provocó crashes 1101.
+- Los valores de ejemplo son recortes reales del KV local (los `...` indican
+  corte; los `poster`/`background` largos van abreviados).
+
+## 1. Respuestas del protocolo Stremio (`src/routes/stremio.ts`)
+
+| Clave | Qué guarda | TTL | Cuándo se escribe |
+|---|---|---|---|
+| `catalog:{catalogId}:{search}:{genre}:{skip}` | `{ metas: [...] }` de `getCatalog` | **1 h** si el id empieza por `alldoramas` o es `tmdb-doramas`; **10 min** (`TTL.catalog`) en el resto | Solo si `metas.length > 0`. Un vacío no se cachea (evita escrituras KV ilimitadas con ids basura). |
+| `meta:v3:{id}` | `{ meta: {...} }` (o `{ meta: null }` si falló) | **2 h** (`TTL.meta`) si hay ficha; **10 min** (`TTL.metaNeg`) si `meta` es null | Siempre que `getMeta` no lance. |
+| `stream:v5:{id}` | `{ streams: [...streams reales, ...filas de fuente vacía] }` | **30 min** (`TTL.stream`) | Solo si hay streams reales; un fallo total no queda cacheado como vacío. |
+
+**Ejemplos**
+
+- `catalog:tmdb-doramas:::` →
+  `{"metas":[{"id":"tmdb:256726","type":"series","name":"A paso lento e intenso","poster":"https://image.tmdb.org/t/p/w500/uRU07Z0UtyJLXMRej5OPH07cXe.jpg","posterShape":"poster","description":"El mundo de la farándula en Corea..."}, ...]}`
+- `catalog:alldoramas-directory:make me tringle::` →
+  `{"metas":[{"id":"dflix:melting-me-softly","type":"series","name":"Melting Me Softly","poster":"...","posterShape":"poster"}, ...]}`
+- `meta:v3:tmdb:291496` →
+  `{"meta":{"id":"tmdb:291496","type":"series","name":"Acaramelados","poster":"...","background":"...","description":"Una fiscal ambiciosa pierde la memoria...","releaseInfo":"2026","genres":["Drama","Comedia"],"videos":[{"id":"tmdb:291496:1:1","name":"Episodio 1","season":1,"episode":1,"released":"..."}, ...]}}`
+- `stream:v5:dflix:tantara-1x1` →
+  `{"streams":[{"externalUrl":"https://primeload.co/embed/30HsNNnwptNV","name":"Doramasflix 🌐","title":"🌐 primeload — Doramasflix"},{"url":"http://localhost:8000/mp4?url=https%3A%2F%2Ffd304l.cloudatacdn.com%2F...&r=https%3A%2F%2Fdo7go.com","name":"Doramasflix MP4","title":"▶ dood — Doramasflix","behaviorHints":{"notWebReady":false,"filename":"tantara-1x1.mp4","bingeGroup":"dflix:..."}}, ...]}`
+
+## 2. Identidad y resolución entre fuentes
+
+| Clave | Qué guarda | TTL | Escrita en | Notas |
+|---|---|---|---|---|
+| `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
+| `seriesmap:v1:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
+| `seriesmap:v1nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,5 | No se escribe si la búsqueda lanzó error/timeout. |
+| `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
+| `epmap:v1nx:{site}:{title}` | — | — | **Nunca se escribe actualmente** | El código la **lee** (`if (neg) return null`) pero no hay ningún `cacheSet` con `negKey`. Documentarla como inerte. |
+
+**Ejemplos**
+
+- `seriesinfo:v1:tmdb:291496` →
+  `{"seriesId":"tmdb:291496","name":"Acaramelados","year":"2026","imdbId":"tt36955608","tmdbId":291496}`
+- `seriesmap:v1:dyt:tt:tt36955608` →
+  `{"1x1":"dyt:acaramelados-latino-1x1","1x2":"dyt:acaramelados-latino-1x2",...,"1x12":"dyt:acaramelados-latino-1x12"}`
+- `seriesmap:v1nx:dflix:tt:tt8242904` → `true`
+- `epmap:v1:dsub:light shop entre la vida y la muerte` →
+  `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...,"1x8":"light-shop-1x8"}`
+- `epmap:v1nx:dsub:light shop entre la vida y la muerte` → (no se escribe; si existiera, `true`)
+
+## 3. TMDB (`src/lib/tmdb.ts`, `src/lib/tmdbCatalog.ts`)
+
+| Clave | Qué guarda | TTL | Escrita en | Notas |
+|---|---|---|---|---|
+| `tmdb:find:v2:{normTitle(titulo)}:{year}` | Ficha `TmdbSeries` con `matchScore`/`matchTitle`/`matchVia`, o `{ missing: true }` | **30 d** acierto / **24 h** missing | `tmdbLookupByTitle` | Si el título base difiere, se guarda también en la clave del base. Un fallo de red/timeout **no** se cachea. |
+| `tmdb:series:v2:{id}` | `TmdbSeries`: `tmdbId`, `imdbId`, `name`, `originalName`, `names[]` (es-ES + original + `alternative_titles`), `year`, `poster`, `background`, `description`, `genres[]`, `seasonsCount` | **30 d** | `tmdbSeriesById` | |
+| `tmdb:detail:v1:{id}` | JSON crudo de `/tv/{id}?language=es-ES` (incluye `seasons[]`) | **7 d** | `tmdbTvDetail` | |
+| `tmdb:season:v1:{id}:{season}` | Array de episodios de la temporada (es-ES) | **7 d** | `tmdbSeason` | Solo si la temporada trae episodios. |
+| `tmdb:meta:v1:{id}` | `{ meta }` con `videos` `tmdb:{id}:{s}:{e}` | **7 d** | `getTmdbMeta` | Solo si `meta.name` tiene valor. |
+| `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) | `computeCoverage` (`src/lib/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
+
+**Ejemplos**
+
+- `tmdb:find:v2:acaramelados:` →
+  `{"tmdbId":291496,"imdbId":"tt36955608","name":"Acaramelados","originalName":"이런 엿같은 사랑","names":["Acaramelados","이런 엿같은 사랑",...,"Our Sticky Love"],"year":"2026","poster":"...","background":"...","description":"Una fiscal ambiciosa pierde la memoria...","genres":["Drama","Comedia"],"matchScore":1,"matchTitle":"acaramelados","matchVia":"score"}`
+- `tmdb:find:v2:signal part 2:` → `{"missing":true}`
+- `tmdb:series:v2:291496` →
+  `{"tmdbId":291496,"imdbId":"tt36955608","name":"Acaramelados","originalName":"이런 엿같은 사랑","names":["Acaramelados","이런 엿같은 사랑",...,"Our Sticky Love"],"year":"2026","poster":"...","background":"...","description":"...","genres":["Drama","Comedia"]}`
+- `tmdb:detail:v1:22980` →
+  `{"adult":false,"backdrop_path":"/hINekSpbcBxjnjGqmIm6I4bz2ab.jpg","first_air_date":"2009-07-16","genres":[{"id":10767,"name":"Talk"}],"id":22980,"name":"Watch What Happens Live with Andy Cohen","seasons":[...]}`
+- `tmdb:season:v1:22980:1` →
+  `[{"air_date":"2009-07-16","episode_number":1,"id":617769,"name":"Episodio 1","season_number":1,"still_path":null,...}, ...]`
+- `tmdb:meta:v1:291496` →
+  `{"meta":{"id":"tmdb:291496","type":"series","name":"Acaramelados","poster":"...","background":"...","description":"...","releaseInfo":"2026","genres":["Drama","Comedia"],"videos":[{"id":"tmdb:291496:1:1","name":"Episodio 1","season":1,"episode":1,"released":"..."}, ...]}}`
+- `tmdb:cover:v1:291496` →
+  `{"tmdbId":291496,"key":"tt:tt36955608","sxe":"1x1","at":1797281637525,"found":4,"checked":12,"sources":{"dlat":{"id":"dlat:acaramelados-1x1"},"dplay":{"reason":"no-series"},"yandi":{"id":"yandi:ep:our-sticky-love-1x1"},"dflix":{"reason":"no-series"},"tudorama":{"id":"tudorama:our-sticky-love-1x1"},"pandrama":{"reason":"no-series"},"dyt":{"id":"dyt:acaramelados-latino-1x1"},"dsub":{"reason":"no-series"},"kisskh":{"reason":"no-series"},"onetouch":{"reason":"no-series"},"korg":{"reason":"no-series"},"kclub":{"reason":"no-series"}}}`
+
+## 4. IMDb (`src/lib/imdb.ts`)
+
+| Clave | Qué guarda | TTL | Notas |
+|---|---|---|---|
+| `imdb:v1:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) | El negativo se devuelve como `null` al leer. |
+| `imdb:v1eps:{tt}` | `videos[]`: `{ id: "tt:s:e", name, season, episode }` | **30 d** | Se genera desde Cinemeta o desde `/tv/{id}` de TMDB en `getMetaFromImdb`. |
+
+**Ejemplos**
+
+- `imdb:v1:tt20877972` →
+  `{"imdbId":"tt20877972","tmdbId":0,"name":"The Office (SA)","originalName":"The Office (SA)","poster":"https://live.metahub.space/poster/small/tt20877972/img","background":"...","description":"In a postal service company in Riyadh...","year":"2022","cinemetaVideos":[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1}, ...]}`
+- `imdb:v1eps:tt20877972` →
+  `[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1},{"id":"tt20877972:1:2","name":"The Office (SA) · Episodio 2","season":1,"episode":2}, ...]`
+
+## 5. Cachés propias de fuentes
+
+| Clave | Qué guarda | TTL | Fuente | Notas |
+|---|---|---|---|---|
+| `pandrama:fanout:v1:{videoId}` | `{ slug: "titulo-SxE" }` (o `{ slug: "" }`) | **24 h** acierto / **15 min** fallo | `pandrama` | `resolveVideoSlug` vía `/ver/{videoId}`. |
+| `ka:content:{contentId}` | Ficha de `/api/content?id=` (slug, título, géneros...) | **24 h** | `kissasia` (desactivada) | Entradas antiguas pueden ser solo el slug (string). |
+| `ka:slug:{slug}` | `contentId` (string) | **24 h** | `kissasia` | |
+| `ka:eps:{contentId}` | `[{ id, seasonNum, episodeNum }]` | **24 h** | `kissasia` | |
+| `kc:content:{id}` | Detalle de la serie/capítulo | **24 h** | `kisskhclub` (desactivada) | |
+| `kc:slug:{slug}` | `id` (string) | **24 h** | `kisskhclub` | |
+| `gplay:cookies:v1` | `{ cookie }` — jar HttpOnly de GoPlay | **12 h** (`JAR_KV_TTL`) | `goplay` (desactivada) | Fallback: secret `GOPLAY_COOKIES`. `JAR_MISS_TTL` (10 min) está definido pero sin uso. |
+| `gplay:stream:{cacheKey}` | `{ m3u8, urls[] }` | **25 min** con m3u8 / **15 min** sin m3u8 | `goplay` | `resolveEpisodeStream` (requiere binding `BROWSER`). |
+| `gplay:fanout:{epHex}` | `"titulo-1xN"` o `""` | **24 h** acierto / **15 min** fallo | `goplay` | `toEpSlug`. |
+| `gplay:epact:{epHex}` | `{ seriesHex, slug, n }` | **24 h** | `goplay` | |
+| `gplay:eps:{seriesHex}` | `{ seriesHex, slug, eps: [{ hex, n }] }` | **24 h** | `goplay` | |
+| `gplay:slug:{titleSlug}` | `seriesHex` | **24 h** | `goplay` | |
+
+**Ejemplos**
+
+- `pandrama:fanout:v1:150284` → `{"slug":"doctora-x-la-mafia-de-blanco-1x1"}`
+- `ka:content:1758` →
+  `{"id":1758,"tmdbId":307106,"slug":"between-steps","title":"Between Steps (2026)","originalTitle":"연애박사","type":"tv","overview":"Minjae, a former swimmer, lost a leg to illness...","posterPath":"/pGqcErS76y8bcvZZSFUefdZOg2x.jpg","genres":"[\"Drama\",\"Comedy\"]","releaseDate":"2026-10-05","country":"KR","status":"ongoing","currentEpisode":10,"totalEpisodes":12,...}` (y en el KV local quedaba `ka:content:1771` → `"the-lament-of-autumn"`, formato legacy)
+- `ka:slug:between-steps` → `"1758"`
+- `ka:eps:1758` →
+  `[{"id":"22997","seasonNum":1,"episodeNum":1},{"id":"22998","seasonNum":1,"episodeNum":2},{"id":"23230","seasonNum":1,"episodeNum":3}, ...]`
+- `kc:content:1725` →
+  `{"status":"ok","id":"1725","slug":"the-remarried-empress","title":"The Remarried Empress","description":"When Navier, the flawless Empress, is blindsided...","...": ...}`
+- `kc:slug:the-remarried-empress` → `"1725"`
+- `gplay:cookies:v1` → `{"cookie":"d=...; locl=...; d17=..."}` (sin muestra local: la fuente está desactivada)
+- `gplay:stream:epHex123:1` → `{"m3u8":"https://goplay.su/.../master.m3u8","urls":["https://goplay.su/.../master.m3u8"]}` (forma, sin muestra local)
+- `gplay:fanout:epHex123` → `"acaramelados-1x1"` (o `""` si no se resolvió)
+- `gplay:epact:epHex123` → `{"seriesHex":"a1b2c3","slug":"acaramelados","n":1}`
+- `gplay:eps:a1b2c3` → `{"seriesHex":"a1b2c3","slug":"acaramelados","eps":[{"hex":"epHex123","n":1},{"hex":"epHex124","n":2}]}`
+- `gplay:slug:acaramelados` → `"a1b2c3"`
+
+## 6. Reglas de los negativos
+
+- `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match
+  aceptable. Error de red ⇒ no se cachea.
+- `seriesmap:v1nx`: `true` solo en `no-series` limpio (todas las búsquedas
+  respondieron y ninguna llegó a 0,5). Error/timeout ⇒ no.
+- `imdb:v1`: objeto vacío con `name: ""`.
+- `stream:v5`: no se escribe si no hay streams reales.
+- `catalog:`: no se escribe si no hay metas.
+- `epmap:v1nx`: declarada y leída, sin escritura.
+
+## 7. Invalidez y diagnóstico
+
+- Una clave caduca sola por `expirationTtl`; para forzar la recarga antes de
+  tiempo: `GET /cache-clear?key=<clave completa>`.
+- `tmdb:meta:v1:{id}` no depende de `meta:v3:`; si se cambia el ensamblado de
+  la ficha TMDB hay que limpiar las dos.
+- `/catalog-all-tmdb-result?cover=0` sirve para ver qué cobertura hay en KV
+  sin gastar red; `/catalog-all-tmdb?budget=0` hace lo mismo con `tmdb:find:v2:`.

@@ -22,9 +22,13 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   (primera página del catálogo de cada fuente del registry, `?source=` opcional)
   y `/catalog-all-tmdb` (lo mismo + `tmdbId`/`tmdb`/`tmdbScore`/
   `tmdbStatus`/`tmdbVia` por meta; cache-first `tmdb:find:v2:` con negativos
-  `{missing}` de 24 h y la escalera de `tmdbLookupByTitle`) y los endpoints
-  `/debug*`.
+  `{missing}` de 24 h y la escalera de `tmdbLookupByTitle`),
+  `/catalog-all-tmdb-result` (lo mismo + la cobertura de cada serie: qué
+  fuentes tienen su episodio 1x1) y los endpoints `/debug*`.
   Toda respuesta JSON pasa por `json()` y lleva cabeceras CORS.
+  El inventario completo (Worker + servicio Deno, con caché y presupuestos)
+  está en `docs/ENDPOINTS.md`, los diagramas de ejecución en `docs/FLUJOS.md`
+  y el inventario de la caché KV en `docs/CACHE.md`.
 - **Dos catálogos en el board**: `alldoramas-directory` («Todos los
   Doramas», `src/alldoramas.ts`: consolida las 15 fuentes en round-robin con
   dedupe y tope de 100 ítems/página; dropdown de géneros maestros + `"Solo
@@ -72,6 +76,27 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   `tmdb:find:v2:` (ficha 30 d, negativo 24 h) y `tmdb:series:v2:`. Un fallo
   de red no se cachea. `normTitle` quita el posesivo inglés ("Yunchu's" →
   "yunchu") para que el slug y TMDB casen.
+- **Cobertura por serie TMDB** (`src/lib/coverage.ts`):
+  `/catalog-all-tmdb-result` **pivota** el volcado: una fila por serie TMDB
+  (top-level `series`, ordenada por fuentes encontradas) y dentro
+  `sources: {prefijo: id del episodio 1x1}` con lo que sí la tiene, más
+  `absent: {prefijo: motivo}` (`no-series`/`no-episode`/`error`/`timeout`)
+  y `from: [ids de catálogo]` que apuntan a esa serie; los metas sin TMDB van
+  aparte en `unmatched`. No toca
+  extractores — usa `resolveEpisodeResolutions` (`src/lib/seriesMatch.ts`,
+  la fan-out de `/stream` que `resolveEpisodeIds` filtra a los aciertos) →
+  `resolveSourceEpisode` por fuente (búsqueda por título + `getMeta`), así
+  que cada pasada calienta `seriesmap:v1:` y la siguiente resolución real de
+  `/stream` sale de KV. El resumen se guarda entero en
+  `tmdb:cover:v1:{tmdbId}` (24 h, alineado con `seriesmap`; los negativos
+  por fuente ya viven 7 d en `seriesmap:v1nx`). Presupuestos en la ruta:
+  `?cover=` series nuevas por petición (6 por defecto, máx 40, `0` = solo
+  KV), deadline de 22 s y concurrencia 3, porque cada serie cuesta 1 búsqueda
+  + 1 `getMeta` por fuente (≈24-36 subrequests con 12 fuentes): cubrir el
+  catálogo son ~15-20 visitas con `?cover=20` y luego 0 red. `?tmdb=<id>`
+  cubre una sola serie sin volcar el catálogo y `?limit=` recorta metas por
+  fuente antes del pivote (el detalle por fuente pesa ~1,4 KB por meta). Es
+  diagnóstico: nada de esto se declara en el manifest.
 - **Filas "no devuelve nada" en streams**: `/stream` termina con una fila
   por fuente consultada que devolvió 0 streams (`sourceRows` en
   `src/resolve.ts`; `getStreams` devuelve `{streams, sources}` con

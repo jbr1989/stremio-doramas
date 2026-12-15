@@ -135,25 +135,27 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
-/** Ids de episodio por prefijo de fuente para la identidad pedida. `skip` son
- *  los prefijos que no necesitan resolución (la fuente de origen ya tiene el
- *  id correcto). */
-export async function resolveEpisodeIds(
+/** Resoluciones por prefijo SIN filtrar: incluye las fuentes que no tienen la
+ *  serie o el episodio, con su motivo. Es lo que necesita el diagnóstico de
+ *  cobertura (`src/lib/coverage.ts`) para poder decir POR QUÉ falta cada una;
+ *  `resolveEpisodeIds` se queda solo con los aciertos. */
+export async function resolveEpisodeResolutions(
   identity: SeriesIdentity,
   sxe: SeasonEpisode,
   env: Env,
   skip: Set<string> = new Set(),
   budgetMs: number = RESOLVE_TOTAL_BUDGET_MS
-): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+): Promise<Map<string, SourceEpisodeResolution>> {
+  const out = new Map<string, SourceEpisodeResolution>();
   const targets = SOURCES.filter((s) => !skip.has(s.prefix));
   let timer: ReturnType<typeof setTimeout> | undefined;
   const work = mapLimit(targets, CONCURRENCY, async (def) => {
-    const id = await withTimeout(
+    const res = await withTimeout(
       resolveSourceEpisode(def, identity, sxe, env),
       PER_SOURCE_BUDGET_MS
     );
-    if (id?.id) out.set(def.prefix, id.id);
+    // null = se agotó el presupuesto de la fuente (withTimeout no cancela).
+    out.set(def.prefix, res || { id: null, reason: "timeout" });
   });
   await Promise.race([
     work,
@@ -167,5 +169,27 @@ export async function resolveEpisodeIds(
     }),
   ]);
   if (timer) clearTimeout(timer);
+  return out;
+}
+
+/** Ids de episodio por prefijo de fuente para la identidad pedida. `skip` son
+ *  los prefijos que no necesitan resolución (la fuente de origen ya tiene el
+ *  id correcto). */
+export async function resolveEpisodeIds(
+  identity: SeriesIdentity,
+  sxe: SeasonEpisode,
+  env: Env,
+  skip: Set<string> = new Set(),
+  budgetMs: number = RESOLVE_TOTAL_BUDGET_MS
+): Promise<Map<string, string>> {
+  const resolutions = await resolveEpisodeResolutions(
+    identity,
+    sxe,
+    env,
+    skip,
+    budgetMs
+  );
+  const out = new Map<string, string>();
+  for (const [prefix, r] of resolutions) if (r.id) out.set(prefix, r.id);
   return out;
 }

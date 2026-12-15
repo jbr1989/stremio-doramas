@@ -9,6 +9,11 @@ import {
   type TmdbMetaMatch,
 } from "../lib/tmdbCatalog";
 import { withTimeout } from "./helpers";
+import {
+  computeCoverage,
+  readCoverage,
+  type SeriesCoverage,
+} from "../lib/coverage";
 
 // ---------------------------------------------------------------------------
 // /catalog-all — primera página del catálogo de cada fuente en una sola
@@ -118,16 +123,30 @@ function parseBudget(url: URL): number {
   return Math.max(0, Math.min(raw, MAX_TMDB_BUDGET));
 }
 
-export async function catalogAllTmdb(
-  url: URL,
-  env: Env
-): Promise<Response> {
-  const t0 = Date.now();
-  const collected = await collectCatalogAll(url, env);
-  if (collected.status !== 200) return json(collected.data, collected.status);
-  const data = collected.data;
-  const tAfterCatalog = Date.now();
+// ---------------------------------------------------------------------------
+// Enriquecimiento TMDB compartido por /catalog-all-tmdb y
+// /catalog-all-tmdb-result: resuelve el id TMDB de cada meta (KV primero,
+// presupuesto de red después) y devuelve las fuentes con los campos extra.
+// ---------------------------------------------------------------------------
 
+type TmdbEnrichment = {
+  sources: any[];
+  budget: TmdbLookupBudget;
+  requestedBudget: number;
+  hasKey: boolean;
+  resolved: number;
+  notFound: number;
+  pending: number;
+  /** ids TMDB resueltos, en orden de aparición y sin repetir. */
+  tmdbIds: number[];
+};
+
+async function enrichTmdb(
+  url: URL,
+  env: Env,
+  data: any,
+  t0: number
+): Promise<TmdbEnrichment> {
   const hasKey = !!(env.TMDB_KEY || "").trim();
   const requestedBudget = parseBudget(url);
   const budget: TmdbLookupBudget = {
@@ -175,6 +194,7 @@ export async function catalogAllTmdb(
     ...s,
     metas: [] as any[],
   }));
+  const tmdbIds: number[] = [];
   let resolved = 0;
   let notFound = 0;
   let pending = 0;
@@ -186,6 +206,7 @@ export async function catalogAllTmdb(
       meta.tmdb = `tmdb:${r.series.tmdbId}`;
       meta.tmdbScore = Number(r.score.toFixed(3));
       meta.tmdbVia = r.via;
+      if (!tmdbIds.includes(r.series.tmdbId)) tmdbIds.push(r.series.tmdbId);
       resolved++;
     } else {
       meta.tmdbId = null;
@@ -199,6 +220,30 @@ export async function catalogAllTmdb(
     enrichedSources[e.source].metas.push(meta);
   });
 
+  return {
+    sources: enrichedSources,
+    budget,
+    requestedBudget,
+    hasKey,
+    resolved,
+    notFound,
+    pending,
+    tmdbIds,
+  };
+}
+
+export async function catalogAllTmdb(
+  url: URL,
+  env: Env
+): Promise<Response> {
+  const t0 = Date.now();
+  const collected = await collectCatalogAll(url, env);
+  if (collected.status !== 200) return json(collected.data, collected.status);
+  const data = collected.data;
+  const tAfterCatalog = Date.now();
+
+  const e = await enrichTmdb(url, env, data, t0);
+
   const now = Date.now();
   return json({
     modo: "catalog-all-tmdb",
@@ -206,15 +251,258 @@ export async function catalogAllTmdb(
     catalogMs: tAfterCatalog - t0,
     tmdbMs: now - tAfterCatalog,
     totalCount: data.totalCount,
-    tmdbKey: hasKey ? "set" : "not set",
+    tmdbKey: e.hasKey ? "set" : "not set",
     kvBinding: env.STREAM_CACHE ? "set" : "not set",
-    budget: requestedBudget,
-    budgetLeft: budget.left,
-    lookups: budget.lookups,
-    cacheHits: budget.cacheHits,
-    tmdbResolved: resolved,
-    tmdbNotFound: notFound,
-    tmdbPending: pending,
-    sources: enrichedSources,
+    budget: e.requestedBudget,
+    budgetLeft: e.budget.left,
+    lookups: e.budget.lookups,
+    cacheHits: e.budget.cacheHits,
+    tmdbResolved: e.resolved,
+    tmdbNotFound: e.notFound,
+    tmdbPending: e.pending,
+    sources: e.sources,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// /catalog-all-tmdb-result — el mismo volcado, más "¿qué fuente tiene el
+// episodio 1x1 de esta serie TMDB?". La resolución es la de /stream
+// (resolveSourceEpisode: búsqueda por nombre + getMeta por fuente), sin
+// extractores, así que además calienta `seriesmap:v1:` para las peticiones
+// reales. El resumen por serie va a `tmdb:cover:v1:{id}` (24 h), y sólo se
+// vuelve a la red cuando la clave falta o caducó.
+// ---------------------------------------------------------------------------
+
+/** Series a cubrir por petición cuando no se pasa ?cover=. */
+const DEFAULT_COVER_BUDGET = 6;
+const MAX_COVER_BUDGET = 40;
+/** Tope de la fase de cobertura (el Worker muere a los 30 s de muro). */
+const COVER_DEADLINE_MS = 22000;
+const COVER_CONCURRENCY = 3;
+/** Tope por serie: `resolveEpisodeResolutions` lo usa como presupuesto total. */
+const COVER_SERIES_BUDGET_MS = 9000;
+
+function parseCoverBudget(url: URL): number {
+  const raw = parseInt(url.searchParams.get("cover") || "", 10);
+  if (!Number.isFinite(raw)) return DEFAULT_COVER_BUDGET;
+  return Math.max(0, Math.min(raw, MAX_COVER_BUDGET));
+}
+
+type CoverPass = {
+  covers: Map<number, SeriesCoverage>;
+  budget: number;
+  computed: number;
+  cached: number;
+  /** series que siguen sin cobertura (fuera de presupuesto o caducadas). */
+  missing: number;
+};
+
+/** Lee de KV toda la cobertura posible y calcula las que falten dentro del
+ *  presupuesto `?cover=` y del deadline. Nunca lanza. */
+async function coverSeries(
+  ids: number[],
+  url: URL,
+  env: Env,
+  deadline: number
+): Promise<CoverPass> {
+  const budget = parseCoverBudget(url);
+  const covers = new Map<number, SeriesCoverage>();
+
+  // Sólo KV: 200 lecturas en paralelo no gastan subrequests.
+  await mapLimit(ids, 16, async (id) => {
+    const hit = await readCoverage(id, env);
+    if (hit) covers.set(id, hit);
+    return null;
+  });
+  const cached = covers.size;
+
+  const missing = ids.filter((id) => !covers.has(id));
+  // El presupuesto se gasta en orden de aparición (primeras metas del dump),
+  // que es lo que ve el usuario al abrir el catálogo.
+  const queue = missing.slice(0, budget);
+  let computed = 0;
+
+  await mapLimit(queue, COVER_CONCURRENCY, async (id) => {
+    const left = deadline - Date.now();
+    if (left < 1500) return null;
+    const cov = await computeCoverage(
+      id,
+      env,
+      Math.min(left, COVER_SERIES_BUDGET_MS)
+    );
+    if (cov) {
+      covers.set(id, cov);
+      computed++;
+    }
+    return null;
+  });
+
+  return {
+    covers,
+    budget,
+    computed,
+    cached,
+    missing: ids.length - covers.size,
+  };
+}
+
+/** Pivota la cobertura guardada a la forma de la respuesta: la serie con sus
+ *  fuentes dentro (acierto → id del episodio 1x1, fallo → motivo). */
+function coverSeriesEntry(cov: SeriesCoverage) {
+  const sources: Record<string, string> = {};
+  const absent: Record<string, string> = {};
+  for (const [prefix, s] of Object.entries(cov.sources)) {
+    if (s.id) sources[prefix] = s.id;
+    else absent[prefix] = s.reason || "error";
+  }
+  return {
+    tmdbId: cov.tmdbId,
+    found: cov.found,
+    checked: cov.checked,
+    sources,
+    absent,
+    at: cov.at,
+  };
+}
+
+export async function catalogAllTmdbResult(
+  url: URL,
+  env: Env
+): Promise<Response> {
+  const t0 = Date.now();
+
+  // ?tmdb=<id> — caso suelto: sólo la cobertura, sin volcar el catálogo.
+  const only = parseInt(url.searchParams.get("tmdb") || "", 10);
+  if (Number.isFinite(only) && only > 0) {
+    const hit = await readCoverage(only, env);
+    const cover = hit || (await computeCoverage(only, env));
+    return json({
+      modo: "cover-tmdb",
+      totalMs: Date.now() - t0,
+      cached: !!hit,
+      series: cover ? coverSeriesEntry(cover) : null,
+    });
+  }
+
+  const collected = await collectCatalogAll(url, env);
+  if (collected.status !== 200) return json(collected.data, collected.status);
+  const data = collected.data;
+
+  // ?limit= recorta metas por fuente: el payload con cobertura pesa ~1,4 KB
+  // por meta y el volcado entero pasa de 400 KB.
+  const limit = parseInt(url.searchParams.get("limit") || "", 10);
+  if (Number.isFinite(limit) && limit > 0) {
+    data.sources = data.sources.map((s: any) => ({
+      ...s,
+      metas: (s.metas || []).slice(0, limit),
+    }));
+  }
+
+  const tAfterCatalog = Date.now();
+  const e = await enrichTmdb(url, env, data, t0);
+  const tAfterTmdb = Date.now();
+
+  const pass = await coverSeries(
+    e.tmdbIds,
+    url,
+    env,
+    Date.now() + COVER_DEADLINE_MS
+  );
+
+  // Pivote: el volcado por fuente se reordena a una fila por serie TMDB con
+  // sus fuentes dentro (`from` = ids de catálogo que apuntan a esa serie, que
+  // es justo lo que hacía ilegible el volcado anterior cuando 3 fuentes
+  // listaban el mismo dorama).
+  type SeriesRow = {
+    tmdbId: number;
+    tmdb: string;
+    name: string;
+    poster: string | null;
+    year: string | null;
+    score: number;
+    via: string;
+    found: number;
+    checked: number;
+    sources: Record<string, string>;
+    absent: Record<string, string>;
+    at?: number;
+    from: string[];
+  };
+  const rows = new Map<number, SeriesRow>();
+  const unmatched: any[] = [];
+  for (const s of e.sources) {
+    for (const meta of s.metas) {
+      if (meta.tmdbId == null) {
+        unmatched.push({
+          source: s.source,
+          id: meta.id,
+          name: meta.name,
+          tmdbStatus: meta.tmdbStatus,
+        });
+        continue;
+      }
+      let row = rows.get(meta.tmdbId);
+      if (!row) {
+        row = {
+          tmdbId: meta.tmdbId,
+          tmdb: meta.tmdb,
+          name: meta.name,
+          poster: meta.poster ?? null,
+          year: meta.releaseInfo ?? null,
+          score: meta.tmdbScore,
+          via: meta.tmdbVia,
+          found: 0,
+          checked: 0,
+          sources: {},
+          absent: {},
+          from: [],
+        };
+        rows.set(meta.tmdbId, row);
+      }
+      row.from.push(String(meta.id));
+    }
+  }
+
+  for (const [id, cov] of pass.covers) {
+    const row = rows.get(id);
+    if (!row) continue;
+    const entry = coverSeriesEntry(cov);
+    row.found = entry.found;
+    row.checked = entry.checked;
+    row.sources = entry.sources;
+    row.absent = entry.absent;
+    row.at = entry.at;
+  }
+
+  // Primero lo que más fuentes tiene: es el orden útil para decidir.
+  const series = Array.from(rows.values()).sort(
+    (a, b) => b.found - a.found || a.name.localeCompare(b.name)
+  );
+
+  const now = Date.now();
+  return json({
+    modo: "catalog-all-tmdb-result",
+    totalMs: now - t0,
+    catalogMs: tAfterCatalog - t0,
+    tmdbMs: tAfterTmdb - tAfterCatalog,
+    coverMs: now - tAfterTmdb,
+    totalCount: data.totalCount,
+    tmdbKey: e.hasKey ? "set" : "not set",
+    kvBinding: env.STREAM_CACHE ? "set" : "not set",
+    budget: e.requestedBudget,
+    budgetLeft: e.budget.left,
+    lookups: e.budget.lookups,
+    cacheHits: e.budget.cacheHits,
+    tmdbResolved: e.resolved,
+    tmdbNotFound: e.notFound,
+    tmdbPending: e.pending,
+    coverBudget: pass.budget,
+    coverSeries: e.tmdbIds.length,
+    coverCached: pass.cached,
+    coverComputed: pass.computed,
+    coverMissing: pass.missing,
+    coverFound: series.filter((s) => s.found > 0).length,
+    series,
+    unmatched,
   });
 }
