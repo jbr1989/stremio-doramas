@@ -1,20 +1,10 @@
 import { Env } from "./lib/types";
 import { cleanTitle } from "./lib/utils";
 import { genreSlug, masterGenreLabels } from "./genres";
-import { dlatSource, dplaySource } from "./sources/doramas";
-import { kplaySource } from "./sources/kdramasplay";
-import { yandiSource } from "./sources/yandispoiler";
-import { doramasflixSource } from "./sources/doramasflix";
-import { tudoramaSource } from "./sources/tudorama";
-import { pandramaSource } from "./sources/pandrama";
-import { doramaYtSource } from "./sources/doramasyt";
-import { doramaSubSource } from "./sources/doramasub";
-import { kisskhSource } from "./sources/kisskh";
-import { oneTouchSource } from "./sources/onetouchtv";
-import { kissAsiaSource } from "./sources/kissasia";
-import { kisskhOrgSource } from "./sources/kisskhorg";
-import { kisskhClubSource } from "./sources/kisskhclub";
-import { goplaySource } from "./sources/goplay";
+import {
+  DIRECTORY_SOURCES as SOURCES,
+  DirectorySource,
+} from "./registry";
 
 // ─── Catálogo consolidado "Todos los Doramas" ───────────────────────────────
 // Orquesta los catálogos ya existentes en paralelo, fusiona, y de-duplica por
@@ -40,43 +30,9 @@ const DEDUP_SLACK = 10;
 // ~17 ítems (1 página), "Solo <fuente>" pide 100 (5 páginas con la más chica).
 const MAX_PAGES = 6;
 
-type SourceSpec = {
-  name: string;
-  /** Etiqueta del filtro directo "Solo <label>" (dropdown del consolidado). */
-  label: string;
-  /** Tamaño de página upstream de la fuente (el que su getXCatalog usa
-   * internamente para convertir skip → página). */
-  page: number;
-  fetch: (
-    extra: Record<string, string>,
-    env?: Env
-  ) => Promise<{ metas?: any[] }>;
-};
-
-// Orden = prioridad de fusión: el primer hit de un título gana. dflix
-// primero (GraphQL, estructura estable); pandrama al final (su orden
-// "views_day" cambia a diario, aporta variedad al final de la lista).
-const SOURCES: SourceSpec[] = [
-  { name: "dflix", label: "Doramasflix", page: 20, fetch: (e) => doramasflixSource.getCatalog(e) },
-  { name: "dlat", label: "Doramas Latino", page: 45, fetch: (e, env) => dlatSource.getCatalog(e, env) },
-  { name: "dplay", label: "Doramed Play", page: 45, fetch: (e, env) => dplaySource.getCatalog(e, env) },
-  { name: "dyt", label: "DoramasYT", page: 24, fetch: (e, env) => doramaYtSource.getCatalog(e, env) },
-  { name: "dsub", label: "DoramaSub", page: 24, fetch: (e, env) => doramaSubSource.getCatalog(e, env) },
-  { name: "tudorama", label: "TuDorama", page: 24, fetch: (e, env) => tudoramaSource.getCatalog(e, env) },
-  // Desactivadas de momento (2026-12-14): comentar/quitar en `registry.ts`
-  // y aquí a la vez. Ver motivo en registry.ts.
-  // { name: "kplay", label: "KDramas Play", page: 24, fetch: (e, env) => kplaySource.getCatalog(e, env) },
-  { name: "yandi", label: "Yandispoiler", page: 24, fetch: (e, env) => yandiSource.getCatalog(e, env) },
-  { name: "kisskh", label: "KissKH", page: 24, fetch: (e, env) => kisskhSource.getCatalog(e, env) },
-  { name: "onetouch", label: "OneTouch TV", page: 30, fetch: (e, env) => oneTouchSource.getCatalog(e, env) },
-  // { name: "kissasia", label: "KissAsia", page: 24, fetch: (e, env) => kissAsiaSource.getCatalog(e, env) },
-  { name: "korg", label: "KissKH.org", page: 24, fetch: (e, env) => kisskhOrgSource.getCatalog(e, env) },
-  { name: "kclub", label: "KissKH.club", page: 24, fetch: (e, env) => kisskhClubSource.getCatalog(e, env) },
-  // GoPlay al final: su jar de cookies es manual (secret GOPLAY_COOKIES) —
-  // si no está donada, su getCatalog devuelve vacío en segundos.
-  // { name: "gplay", label: "GoPlay", page: 24, fetch: (e, env) => goplaySource.getCatalog(e, env) },
-  { name: "pandrama", label: "Pandrama", page: 48, fetch: (e, env) => pandramaSource.getCatalog(e, env) },
-];
+// Las fuentes activas, su etiqueta, su tamaño de página y el orden de fusión
+// viven en el registro único (src/registry.ts); activar o desactivar una
+// fuente se hace solo allí.
 
 /** Prefijo del pseudo-género que filtra por fuente. "Solo " deja claro que no
  * es un género upstream y evita colisiones ("Pandrama" vs "Drama"). */
@@ -95,7 +51,7 @@ export function allDoramasGenreOptions(): string[] {
 
 /** Fuente que pide un valor "Solo <label>", o undefined si el valor es un
  * género maestro (o cualquier otra cosa). */
-function sourceForGenre(genre: string): SourceSpec | undefined {
+function sourceForGenre(genre: string): DirectorySource | undefined {
   if (!genre.startsWith(SOURCE_FILTER_PREFIX)) return undefined;
   const label = genre.slice(SOURCE_FILTER_PREFIX.length).trim().toLowerCase();
   return SOURCES.find((s) => s.label.toLowerCase() === label);
@@ -122,7 +78,7 @@ function normKey(name: string): string {
  * round-robin global puede pedir a cada fuente su ventana sin depender de que
  * todas compartan tamaño de página. */
 async function fetchSourceSlice(
-  src: SourceSpec,
+  src: DirectorySource,
   from: number,
   to: number,
   genre: string | undefined,
@@ -141,7 +97,7 @@ async function fetchSourceSlice(
     };
     if (genre) perExtra.genre = genre;
     try {
-      list.push(...validMetas(await src.fetch(perExtra, env)));
+      list.push(...validMetas(await src.source.getCatalog(perExtra, env)));
     } catch (e) {
       // Fallo de una página ≠ catálogo muerto: se corta ahí y se sirve lo que
       // haya (el resto de fuentes sigue aportando).
@@ -196,7 +152,7 @@ export async function getAllAlldoramasCatalog(
       try {
         return {
           metas: mergeRoundRobin(
-            [validMetas(await only.fetch({ search: q }, env))],
+            [validMetas(await only.source.getCatalog({ search: q }, env))],
             PAGE_SIZE
           ),
         };
@@ -221,7 +177,7 @@ export async function getAllAlldoramasCatalog(
     const lists = await Promise.all(
       SOURCES.map(async (src) => {
         try {
-          return validMetas(await src.fetch({ search: q }, env));
+          return validMetas(await src.source.getCatalog({ search: q }, env));
         } catch (e) {
           console.log(`[alldoramas] fuente ${src.name} falló (búsqueda "${q}"): ${e}`);
           return [];
