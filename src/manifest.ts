@@ -33,12 +33,12 @@ export const MANIFEST = {
   logo: "logo.png",
   resources: ["catalog", "meta", "stream"],
   types: ["series", "movie"],
-  // Dos filas en el board: "Todos los Doramas" (consolida las 15 fuentes,
-  // fan-out + dedupe en src/alldoramas.ts, dropdown con géneros maestros y un
-  // "Solo <fuente>") y "Doramas (TMDB)", catálogo propio con identidad
-  // canónica. Los catálogos por sitio que había aquí desaparecieron del
-  // board; sus endpoints /catalog siguen resolviendo en src/resolve.ts para
-  // clientes con el manifest cacheado.
+  // Dos filas en el board: "Todos los Doramas" (consolida las fuentes activas
+  // del registro con fan-out + dedupe en src/alldoramas.ts, dropdown con
+  // géneros maestros y un "Solo <fuente>") y "Doramas (TMDB)", catálogo
+  // propio con identidad canónica. Los catálogos por sitio que había aquí
+  // desaparecieron del board; sus endpoints /catalog siguen resolviendo en
+  // src/resolve.ts para clientes con el manifest cacheado.
   catalogs: [
     {
       type: "series",
@@ -47,8 +47,8 @@ export const MANIFEST = {
       extra: withGenre(allDoramasGenreOptions()),
     },
     // Catálogo propio desde TMDB (no depende de ningún sitio): en emisión +
-    // populares, ids "tmdb:{id}". Cada episodio se resuelve en las 15 fuentes
-    // con el nombre ES/original de la ficha TMDB (src/lib/seriesMatch.ts).
+    // populares, ids "tmdb:{id}". Cada episodio se resuelve en las fuentes
+    // activas con el nombre ES/original de la ficha TMDB (src/lib/seriesMatch.ts).
     {
       type: "series",
       id: "tmdb-doramas",

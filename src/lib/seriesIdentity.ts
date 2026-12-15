@@ -11,7 +11,7 @@ import {
 import { normTitle } from "./titleMatch";
 
 // ─── Identidad canónica de una serie ────────────────────────────────────────
-// Pivote entre un id de cualquier fuente y las 15 fuentes: { tt, tmdbId,
+// Pivote entre un id de cualquier fuente y las fuentes del registro: { tt, tmdbId,
 // nombres ES/original, año }. La usan el resolvedor entre fuentes
 // (seriesMatch.ts) y la meta de los ids `tmdb:`.
 //

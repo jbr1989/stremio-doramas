@@ -1,7 +1,7 @@
 import { Env } from "../lib/types";
 import { cleanTitle, racerFetch } from "../lib/utils";
 import {
-  dooPlayerAjaxEmbed,
+  dooPlayerEmbeds,
   dooplayEpisodeList,
   dooplayEpThumbs,
   genresFromDooPlay,
@@ -100,20 +100,7 @@ class DoramaDooPlaySource extends SourceBase {
     _slug: string,
     _env?: Env
   ): Promise<string[]> {
-    const options: { post: string; nume: string; type: string }[] = [];
-    for (const li of html.matchAll(/<li[^>]*dooplay_player_option[^>]*>/gi)) {
-      const tag = li[0];
-      const post = tag.match(/data-post=["']([^"']+)["']/i)?.[1];
-      const nume = tag.match(/data-nume=["']([^"']+)["']/i)?.[1];
-      const type = tag.match(/data-type=["']([^"']+)["']/i)?.[1] || "tv";
-      if (post && nume) options.push({ post, nume, type });
-    }
-    if (options.length === 0) return [];
-
-    const embeds = await Promise.all(
-      options.map((o) => dooPlayerAjaxEmbed(this.base, o.post, o.nume, o.type))
-    );
-    return embeds.filter((u): u is string => !!u);
+    return dooPlayerEmbeds(html, this.base, "tv");
   }
 
   // ── Catálogo ──
@@ -262,7 +249,7 @@ class DoramaDooPlaySource extends SourceBase {
   }
 }
 
-// Una clase, dos instancias: los consumidores (registry/alldoramas) las
-// importan directamente desde la migración a SourceBase.
+// Una clase, dos instancias: el registro (src/registry.ts) las importa
+// directamente.
 export const dlatSource = new DoramaDooPlaySource(DORAMA_SOURCES.dlat);
 export const dplaySource = new DoramaDooPlaySource(DORAMA_SOURCES.dplay);

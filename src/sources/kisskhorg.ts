@@ -2,7 +2,7 @@ import { Env } from "../lib/types";
 import { cleanTitle, decodeEntities, denoBaseFromEnv, fetchHtml, fetchTmdb, makeStreamDeduper } from "../lib/utils";
 import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../lib/dooplay";
 import { addEmbedStreams } from "../lib/extractors";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+import { SourceBase, SourceCard } from "../lib/sourceBase";
 
 export const KISSKHORG_BASE = "https://kisskh.org";
 

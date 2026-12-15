@@ -54,7 +54,7 @@ type TmdbInfo = NonNullable<Awaited<ReturnType<typeof fetchTmdb>>>;
  *               Obligatorios: buildPageUrl + extractEmbeds. Opcionales:
  *               parseId, fetchBody, fetchEpisodePage (rescate/racer).
  *
- * Ver doramas.ts / kdramasplay.ts / etc. (migración pendiente).
+ * Cada fuente vive en src/sources/ y extiende SourceBase.
  */
 export abstract class SourceBase {
   /** Prefijo de id (idPrefix del manifest) p. ej. "kplay". */
@@ -81,7 +81,7 @@ export abstract class SourceBase {
    *  slug). Las fuentes cuyo id NO es el slug compartido lo pisan
    *  (yandi/kplay: 3 segmentos; pandrama: video → "titulo-NxM" vía KV;
    *  dyt/dsub: "…-episodio-N"/"…-capitulo-N" → "titulo-1xN"). */
-  async toEpSlug(rawId: string, env?: Env): Promise<string> {
+  async toEpSlug(rawId: string, _env?: Env): Promise<string> {
     return rawId.slice(this.prefix.length + 1);
   }
 
@@ -131,8 +131,8 @@ export abstract class SourceBase {
    *  hacen pisan el hook con el engine resolveEpisodeSlug de slugmap.ts (su
    *  SiteAdapter) o con su propio rescate. */
   protected async resolveEpisodeSlug(
-    epSlug: string,
-    env: Env
+    _epSlug: string,
+    _env: Env
   ): Promise<string | null> {
     return null;
   }

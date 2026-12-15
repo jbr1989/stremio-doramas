@@ -39,7 +39,6 @@ import type { Env } from "./types";
 const GOPLAY_BASE = "https://goplay.su";
 const COOKIES_KV_KEY = "gplay:cookies:v1";
 const JAR_KV_TTL = 12 * 60 * 60;
-const JAR_MISS_TTL = 10 * 60;
 /** TTL del stream capturado (los m3u8 de GoPlay vencen rápido). */
 const STREAM_TTL = 25 * 60;
 const STREAM_MISS_TTL = 15 * 60;

@@ -207,7 +207,7 @@ export class OneTouchSource extends SourceBase {
     );
   }
 
-  override async toEpSlug(rawId: string, env?: Env): Promise<string> {
+  override async toEpSlug(rawId: string, _env?: Env): Promise<string> {
     if (rawId.startsWith("onetouch:ep:")) {
       const parts = rawId.slice("onetouch:ep:".length).split(":");
       const identifier = stripSlugYear(parts[0].replace(ONETOUCH_ID_PREFIX, ""));

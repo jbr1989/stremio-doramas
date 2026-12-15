@@ -40,7 +40,7 @@ export function canonicalDytSlug(slug: string): string {
  *  session-bound, no post-bound (el de cualquier ficha abrió otra serie). */
 async function dytFichaWithCookie(
   url: string,
-  env: Env
+  _env: Env
 ): Promise<{ html: string; cookie: string; csrf: string }> {
   try {
     const r = await netFetch("dyt-ficha", url, {

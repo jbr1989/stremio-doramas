@@ -58,7 +58,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
     return json({
       error:
-        "Missing ?key= (full KV key, e.g. stream:v4:dflix:slug-1x1, meta:{id} or epmap:v1:kplay:{titleKey}) or no KV binding",
+        "Missing ?key= (full KV key, e.g. stream:v5:dflix:slug-1x1, meta:{id} or epmap:v1:kplay:{titleKey}) or no KV binding",
     });
   }
 

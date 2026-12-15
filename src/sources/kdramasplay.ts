@@ -1,6 +1,6 @@
 import { Env } from "../lib/types";
 import { CHROME_UA, cleanTitle, fetchHtml, netFetch } from "../lib/utils";
-import { dooPlayerAjaxEmbed, dooplayEpisodeList, dooplayEpThumbs } from "../lib/dooplay";
+import { dooPlayerEmbeds, dooplayEpisodeList, dooplayEpThumbs } from "../lib/dooplay";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
 import { YandiSource } from "./yandispoiler";
 import { SourceCard } from "../lib/sourceBase";
@@ -31,24 +31,8 @@ export class KplaySource extends YandiSource {
     idSlug: string,
     _env?: Env
   ): Promise<string[]> {
-    const options: { post: string; nume: string; type: string }[] = [];
-    for (const li of html.matchAll(/<li[^>]*dooplay_player_option[^>]*>/gi)) {
-      const tag = li[0];
-      const post = tag.match(/data-post=["']([^"']+)["']/i)?.[1];
-      const nume = tag.match(/data-nume=["']([^"']+)["']/i)?.[1];
-      const type =
-        tag.match(/data-type=["']([^"']+)["']/i)?.[1] ||
-        (idSlug.startsWith("movie:") ? "movie" : "tv");
-      if (post && nume) options.push({ post, nume, type });
-    }
-    if (options.length === 0) return [];
-
-    const embeds = await Promise.all(
-      options.map((o) =>
-        dooPlayerAjaxEmbed(KPLAY_BASE, o.post, o.nume, o.type, "kplay")
-      )
-    );
-    return embeds.filter((u): u is string => !!u);
+    const defaultType = idSlug.startsWith("movie:") ? "movie" : "tv";
+    return dooPlayerEmbeds(html, KPLAY_BASE, defaultType, "kplay");
   }
 
   // Grilla de thumbs de episodios (misma de doramas.ts: la <img> del propio

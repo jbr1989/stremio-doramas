@@ -360,3 +360,34 @@ export async function dooPlayerAjaxEmbed(
     return null;
   }
 }
+
+/** Extrae las opciones del player DooPlay (<li class="dooplay_player_option"
+ * data-post data-nume data-type>) del HTML de un episodio y resuelve cada una
+ * vía doo_player_ajax (dooPlayerAjaxEmbed). `defaultType` es el type de
+ * respaldo cuando la etiqueta no trae data-type; `errTag` se pasa tal cual
+ * para el log de errores. Devuelve las URLs de embed válidas en el orden de
+ * las opciones. */
+export async function dooPlayerEmbeds(
+  html: string,
+  base: string,
+  defaultType: string,
+  errTag?: string
+): Promise<string[]> {
+  const options: { post: string; nume: string; type: string }[] = [];
+  for (const li of html.matchAll(/<li[^>]*dooplay_player_option[^>]*>/gi)) {
+    const tag = li[0];
+    const post = tag.match(/data-post=["']([^"']+)["']/i)?.[1];
+    const nume = tag.match(/data-nume=["']([^"']+)["']/i)?.[1];
+    const type =
+      tag.match(/data-type=["']([^"']+)["']/i)?.[1] || defaultType;
+    if (post && nume) options.push({ post, nume, type });
+  }
+  if (options.length === 0) return [];
+
+  const embeds = await Promise.all(
+    options.map((o) =>
+      dooPlayerAjaxEmbed(base, o.post, o.nume, o.type, errTag)
+    )
+  );
+  return embeds.filter((u): u is string => !!u);
+}

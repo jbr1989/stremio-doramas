@@ -39,7 +39,7 @@ function pandramaExplorePath(genres?: number[]): string {
 
 const PANDRAMA_PAGE_SIZE = 48;
 
-// El fan-out de src/index.ts consulta las demás fuentes con un slug canónico
+// El fan-out de src/resolve.ts consulta las demás fuentes con un slug canónico
 // "titulo-NxM", pero los IDs pandrama son videos (`pandrama:{titleId}:ep:{videoId}`).
 // Resuelve el video a episodio vía /ver/{videoId} (que trae
 // episodePage.title.slug y episode.season_number/episode_number) y cachea el
