@@ -49,6 +49,8 @@ export type ImdbSeriesInfo = {
   tmdbId: number;
   name: string;
   originalName: string;
+  /** nombres alternativos de TMDB (incluye el título inglés que usan los sitios). */
+  names?: string[];
   poster: string;
   background: string;
   description: string;
@@ -80,16 +82,25 @@ export async function fetchImdbSeries(
 
       const details = await netFetch(
         "tmdb",
-        `${TMDB_BASE}/tv/${hit.id}?api_key=${tmdbKey}&language=es-ES`,
+        `${TMDB_BASE}/tv/${hit.id}?api_key=${tmdbKey}&language=es-ES&append_to_response=alternative_titles`,
         { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
       ).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const d: any = details;
+      const name = (d?.name || hit.name || "").trim();
+      const originalName = (d?.original_name || hit.original_name || "").trim();
+      const alt = Array.isArray(d?.alternative_titles?.results)
+        ? d.alternative_titles.results
+            .map((r: any) => String(r?.title || "").trim())
+            .filter(Boolean)
+        : [];
+      const names = [...new Set([name, originalName, ...alt].filter(Boolean))];
 
       return {
         imdbId,
         tmdbId: hit.id,
-        name: (d?.name || hit.name || "").trim(),
-        originalName: (d?.original_name || hit.original_name || "").trim(),
+        name,
+        originalName,
+        names,
         poster: hit.poster_path
           ? `${TMDB_IMG}${hit.poster_path}`
           : d?.poster_path
@@ -141,14 +152,14 @@ export async function fetchImdbSeries(
   }
 }
 
-/** Ficha IMDb → nombre, con caché KV `imdb:v1:{tt}` y caché negativa
+/** Ficha IMDb → nombre, con caché KV `imdb:v2:{tt}` y caché negativa
  *  explícita (`name` vacío = el tt no es una serie conocida). */
 export async function getImdbSeries(
   imdbId: string,
   tmdbKey: string,
   env: Env
 ): Promise<ImdbSeriesInfo | null> {
-  const key = `imdb:v1:${imdbId}`;
+  const key = `imdb:v2:${imdbId}`;
   const cached = (await cacheGet(key, env.STREAM_CACHE)) as ImdbSeriesInfo | null;
   if (cached) return cached.name ? cached : null;
   const info = await fetchImdbSeries(imdbId, tmdbKey);

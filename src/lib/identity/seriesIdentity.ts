@@ -39,6 +39,8 @@ export type SeriesInfo = {
   year?: string;
   imdbId?: string;
   tmdbId?: number;
+  /** nombres TMDB (incluye alternative_titles) para buscar en otras fuentes. */
+  names?: string[];
 };
 
 export const SERIES_INFO_TTL = 30 * 24 * 3600; // 30 días: la serie no cambia
@@ -85,7 +87,16 @@ function makeIdentity(s: {
   names: string[];
   year?: string;
 }): SeriesIdentity | null {
-  const names = s.names.map((n) => (n || "").trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const raw of s.names) {
+    const n = (raw || "").trim();
+    if (!n) continue;
+    const k = normTitle(n) || n.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    names.push(n);
+  }
   if (!names.length) return null;
   const key = s.imdbId
     ? `tt:${s.imdbId}`
@@ -109,10 +120,17 @@ export async function resolveIdentity(
       env
     );
     if (!s?.name) return null;
+    let names = [s.name, s.originalName, ...(s.names || [])];
+    // Si la entrada no trae names: completar con la ficha TMDB cacheada
+    // (alternative_titles incluidos).
+    if (!s.names?.length && s.tmdbId) {
+      const tmdb = await tmdbSeriesById(s.tmdbId, env);
+      if (tmdb?.names?.length) names = [...names, ...tmdb.names];
+    }
     return makeIdentity({
       imdbId: ref.imdbId,
       tmdbId: s.tmdbId || undefined,
-      names: [s.name, s.originalName],
+      names,
       year: s.year,
     });
   }
@@ -135,7 +153,7 @@ export async function resolveIdentity(
   if (info?.name) {
     let imdbId = info.imdbId;
     let tmdbId = info.tmdbId;
-    let names = [info.name];
+    let names = [info.name, ...(info.names || [])];
     if (!imdbId && !tmdbId) {
       // Sin ficha en el índice (meta anterior al cambio): se intenta TMDB por
       // título, que además da las variantes para buscar en los demás sitios.
@@ -149,7 +167,26 @@ export async function resolveIdentity(
       if (s) {
         imdbId = s.imdbId || undefined;
         tmdbId = s.tmdbId;
-        names = s.names.length ? s.names : names;
+        names = [...names, ...s.names];
+      }
+    } else if (tmdbId) {
+      if (!info.names?.length) {
+        const tmdb = await tmdbSeriesById(tmdbId, env);
+        if (tmdb?.names?.length) names = [...names, ...tmdb.names];
+      }
+    } else if (imdbId) {
+      const s = await getImdbSeries(
+        imdbId,
+        (env.TMDB_KEY || "").trim(),
+        env
+      );
+      if (s) {
+        tmdbId = s.tmdbId || undefined;
+        names = [...names, s.name, s.originalName, ...(s.names || [])];
+        if (!s.names?.length && s.tmdbId) {
+          const tmdb = await tmdbSeriesById(s.tmdbId, env);
+          if (tmdb?.names?.length) names = [...names, ...tmdb.names];
+        }
       }
     }
     return makeIdentity({ imdbId, tmdbId, names, year: info.year });
@@ -180,6 +217,7 @@ export async function indexMetaSeries(meta: any, env: Env): Promise<void> {
     year: year || undefined,
     imdbId: s?.imdbId || undefined,
     tmdbId: s?.tmdbId || undefined,
+    names: s?.names?.length ? s.names : undefined,
   };
   const bases = new Set<string>([videoBase(String(meta.id))]);
   for (const v of meta.videos || []) {

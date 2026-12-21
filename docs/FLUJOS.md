@@ -137,16 +137,16 @@ flowchart TD
 
 ### 3a. `resolveSourceEpisode` — identidad → episodio por fuente
 
-Resuelve el episodio de UNA fuente sin tocar extractores: mira `seriesmap:v1`
+Resuelve el episodio de UNA fuente sin tocar extractores: mira `seriesmap:v2`
 (24 h) y el negativo `v1nx` (7 d) en KV; si no hay nada, busca la serie con
 los nombres de la identidad y `scoreTitle`, pide su `getMeta` y construye el
 mapa `{SxE: id}` que cachea.
 
 ```mermaid
 flowchart TD
-  A["resolveSourceEpisode(def, identity, sxe, env)"] --> B["cacheGet seriesmap:v1:{prefix}:{key}"]
+  A["resolveSourceEpisode(def, identity, sxe, env)"] --> B["cacheGet seriesmap:v2:{prefix}:{key}"]
   B -->|hit| B1["(id: map[sxe], reason ok / no-episode)"]
-  B -->|miss| C["cacheGet seriesmap:v1nx:{prefix}:{key}"]
+  B -->|miss| C["cacheGet seriesmap:v2nx:{prefix}:{key}"]
   C -->|hit| C1["(id: null, reason: no-series)"]
   C -->|miss| D["findSeriesId(def, identity, env)"]
   D --> D1["foreach identity.names × searchVariants(name)"]
@@ -157,7 +157,7 @@ flowchart TD
   E -->|sí| F["def.getMeta(seriesId) → videos[]"]
   F --> G["map SxE → video.id (temporada > 0)"]
   G --> H{"map con episodios?"}
-  H -->|sí| H1["cacheSet seriesmap:v1 24 h<br/>return id = map[sxe] o null"]
+  H -->|sí| H1["cacheSet seriesmap:v2 24 h<br/>return id = map[sxe] o null"]
   H -->|no| H2["no-episode"]
   D -->|"todas las búsquedas lanzan"| X["reason: error<br/>no se cachea negativo"]
 ```

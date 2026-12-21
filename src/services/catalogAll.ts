@@ -283,7 +283,7 @@ export async function buildCatalogAllTmdb(
 // /catalog-all-tmdb-result — el mismo volcado, más "¿qué fuente tiene el
 // episodio 1x1 de esta serie TMDB?". La resolución es la de /stream
 // (resolveSourceEpisode: búsqueda por nombre + getMeta por fuente), sin
-// extractores, así que además calienta `seriesmap:v1:` para las peticiones
+// extractores, así que además calienta `seriesmap:v2:` para las peticiones
 // reales. El resumen por serie va a `tmdb:cover:v1:{id}` (24 h), y sólo se
 // vuelve a la red cuando la clave falta o caducó.
 // ---------------------------------------------------------------------------

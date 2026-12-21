@@ -48,7 +48,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   `…-latino-sub-espanol`). El fan-out de `src/services/streams.ts` pide a cada fuente
   que busque la serie con esos nombres (`getCatalog({search})`), puntúa con
   `src/lib/titleMatch.ts` y saca el id del episodio de su `getMeta`;
-  `src/lib/identity/seriesMatch.ts` cachea `seriesmap:v1:{prefix}:{tt|tmdb}` (24 h) y
+  `src/lib/identity/seriesMatch.ts` cachea `seriesmap:v2:{prefix}:{tt|tmdb}` (24 h) y
   una negativa de 7 d. Si no hay identidad o la resolución falla se cae al slug
   canónico de siempre. Todo el matching (títulos visibles y slugs) vive en
   `titleMatch.ts`: una sola copia de stopwords/tokenizado/scoring.
@@ -86,10 +86,10 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   extractores — usa `resolveEpisodeResolutions` (`src/lib/identity/seriesMatch.ts`,
   la fan-out de `/stream` que `resolveEpisodeIds` filtra a los aciertos) →
   `resolveSourceEpisode` por fuente (búsqueda por título + `getMeta`), así
-  que cada pasada calienta `seriesmap:v1:` y la siguiente resolución real de
+  que cada pasada calienta `seriesmap:v2:` y la siguiente resolución real de
   `/stream` sale de KV. El resumen se guarda entero en
   `tmdb:cover:v1:{tmdbId}` (24 h, alineado con `seriesmap`; los negativos
-  por fuente ya viven 7 d en `seriesmap:v1nx`). Presupuestos en la ruta:
+  por fuente ya viven 7 d en `seriesmap:v2nx`). Presupuestos en la ruta:
   `?cover=` series nuevas por petición (6 por defecto, máx 40, `0` = solo
   KV), deadline de 22 s y concurrencia 3, porque cada serie cuesta 1 búsqueda
   + 1 `getMeta` por fuente (≈24-36 subrequests con 12 fuentes): cubrir el

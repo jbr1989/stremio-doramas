@@ -20,7 +20,7 @@ namespace `STREAM_CACHE`.
 Convenciones:
 
 - Formato `ns:vN:...`; la negativa se distingue por el infijo `nx`
-  (p. ej. `seriesmap:v1nx:`).
+  (p. ej. `seriesmap:v2nx:`).
 - Los TTL están repartidos entre `TTL` de `src/lib/cache.ts` y constantes
   locales de cada módulo (`TTL.catalog` 10 min, `TTL.meta` 2 h,
   `TTL.metaNeg` 10 min, `TTL.stream` 30 min).
@@ -53,8 +53,8 @@ Convenciones:
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
 | `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/identity/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
-| `seriesmap:v1:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
-| `seriesmap:v1nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,5 | No se escribe si la búsqueda lanzó error/timeout. |
+| `seriesmap:v2:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
+| `seriesmap:v2nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,5 | No se escribe si la búsqueda lanzó error/timeout. |
 | `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
 | `epmap:v1nx:{site}:{title}` | — | — | **Nunca se escribe actualmente** | El código la **lee** (`if (neg) return null`) pero no hay ningún `cacheSet` con `negKey`. Documentarla como inerte. |
 
@@ -62,9 +62,9 @@ Convenciones:
 
 - `seriesinfo:v1:tmdb:291496` →
   `{"seriesId":"tmdb:291496","name":"Acaramelados","year":"2026","imdbId":"tt36955608","tmdbId":291496}`
-- `seriesmap:v1:dyt:tt:tt36955608` →
+- `seriesmap:v2:dyt:tt:tt36955608` →
   `{"1x1":"dyt:acaramelados-latino-1x1","1x2":"dyt:acaramelados-latino-1x2",...,"1x12":"dyt:acaramelados-latino-1x12"}`
-- `seriesmap:v1nx:dflix:tt:tt8242904` → `true`
+- `seriesmap:v2nx:dflix:tt:tt8242904` → `true`
 - `epmap:v1:dsub:light shop entre la vida y la muerte` →
   `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...,"1x8":"light-shop-1x8"}`
 - `epmap:v1nx:dsub:light shop entre la vida y la muerte` → (no se escribe; si existiera, `true`)
@@ -100,12 +100,12 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Notas |
 |---|---|---|---|
-| `imdb:v1:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) | El negativo se devuelve como `null` al leer. |
+| `imdb:v2:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) | El negativo se devuelve como `null` al leer. |
 | `imdb:v1eps:{tt}` | `videos[]`: `{ id: "tt:s:e", name, season, episode }` | **30 d** | Se genera desde Cinemeta o desde `/tv/{id}` de TMDB en `getMetaFromImdb`. |
 
 **Ejemplos**
 
-- `imdb:v1:tt20877972` →
+- `imdb:v2:tt20877972` →
   `{"imdbId":"tt20877972","tmdbId":0,"name":"The Office (SA)","originalName":"The Office (SA)","poster":"https://live.metahub.space/poster/small/tt20877972/img","background":"...","description":"In a postal service company in Riyadh...","year":"2022","cinemetaVideos":[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1}, ...]}`
 - `imdb:v1eps:tt20877972` →
   `[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1},{"id":"tt20877972:1:2","name":"The Office (SA) · Episodio 2","season":1,"episode":2}, ...]`
@@ -149,9 +149,9 @@ Convenciones:
 
 - `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match
   aceptable. Error de red ⇒ no se cachea.
-- `seriesmap:v1nx`: `true` solo en `no-series` limpio (todas las búsquedas
+- `seriesmap:v2nx`: `true` solo en `no-series` limpio (todas las búsquedas
   respondieron y ninguna llegó a 0,5). Error/timeout ⇒ no.
-- `imdb:v1`: objeto vacío con `name: ""`.
+- `imdb:v2`: objeto vacío con `name: ""`.
 - `stream:v5`: no se escribe si no hay streams reales.
 - `catalog:`: no se escribe si no hay metas.
 - `epmap:v1nx`: declarada y leída, sin escritura.

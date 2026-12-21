@@ -11,12 +11,12 @@ import {
 // "¿Qué fuentes tienen el episodio 1x1 de esta serie TMDB?" Se resuelve con la
 // misma maquinaria que /stream (resolveSourceEpisode: búsqueda por nombre +
 // getMeta por fuente, sin tocar extractores), así que no hay una segunda
-// implementación del matching y el caché `seriesmap:v1:` que calienta este
+// implementación del matching y el caché `seriesmap:v2:` que calienta este
 // endpoint es el que luego lee /stream.
 //
 // El resultado se guarda entero en `tmdb:cover:v1:{id}` para poder leer la
 // cobertura de todo el catálogo sin red. TTL 24 h, alineado con `seriesmap`
-// (los negativos por fuente ya tienen el suyo: 7 días en `seriesmap:v1nx`).
+// (los negativos por fuente ya tienen el suyo: 7 días en `seriesmap:v2nx`).
 
 /** 24 h: lo mismo que vive el mapa por fuente del que sale este resumen. */
 export const COVER_TTL = 24 * 3600;
