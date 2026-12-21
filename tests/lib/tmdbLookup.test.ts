@@ -1,0 +1,201 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { tmdbLookupByTitle } from "../../src/lib/tmdb/match";
+import { makeEnv, fakeJsonResponse, createFakeKV } from "../helpers/fakeEnv";
+
+type FetchCall = { url: string };
+
+function mockFetch(
+  handler: (url: string) => Response | Promise<Response>
+): FetchCall[] {
+  const calls: FetchCall[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push({ url });
+      return handler(url);
+    })
+  );
+  return calls;
+}
+
+function seriesDetail(id: number, name: string, extra: Record<string, unknown> = {}) {
+  return {
+    id,
+    name,
+    original_name: String(extra.original_name ?? name),
+    first_air_date: "2024-01-01",
+    poster_path: "/p.jpg",
+    backdrop_path: "/b.jpg",
+    overview: "desc",
+    genres: [{ name: "Drama" }],
+    number_of_seasons: 1,
+    external_ids: { imdb_id: "tt1234567" },
+    alternative_titles: { results: [] },
+    ...extra,
+  };
+}
+
+describe("tmdbLookupByTitle (fetch y KV mockeados)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("acierta por score, guarda la ficha y la segunda llamada sale de KV", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const kv = createFakeKV();
+    const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+    const calls = mockFetch((url) => {
+      if (url.includes("/search/tv")) {
+        return fakeJsonResponse({
+          results: [
+            {
+              id: 100,
+              name: "Goblin",
+              original_name: "Goblin",
+              first_air_date: "2016-12-02",
+              origin_country: ["KR"],
+            },
+          ],
+        });
+      }
+      if (url.includes("/tv/100?")) return fakeJsonResponse(seriesDetail(100, "Goblin"));
+      return fakeJsonResponse({ results: [] });
+    });
+
+    const res = await tmdbLookupByTitle("Goblin", "2016", env);
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.series.tmdbId).toBe(100);
+    expect(res.score).toBe(1);
+    expect(res.via).toBe("score");
+    expect(res.series.matchVia).toBe("score");
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+
+    const key = "tmdb:find:v2:goblin:2016";
+    expect(kv.store.has(key)).toBe(true);
+    expect(kv.ttls.get(key)).toBe(30 * 24 * 3600);
+
+    const before = calls.length;
+    const second = await tmdbLookupByTitle("Goblin", "2016", env);
+    expect(second.status).toBe("ok");
+    expect(calls.length).toBe(before);
+  });
+
+  it("acepta un único resultado de país del addon como via single", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const env = makeEnv();
+    mockFetch((url) => {
+      if (url.includes("/search/tv")) {
+        const q = new URL(url).searchParams.get("query") || "";
+        if (q === "Grupo de Estudio") {
+          return fakeJsonResponse({
+            results: [
+              {
+                id: 200,
+                name: "Study Group",
+                original_name: "Study Group",
+                first_air_date: "2024-01-01",
+                origin_country: ["KR"],
+              },
+            ],
+          });
+        }
+        return fakeJsonResponse({ results: [] });
+      }
+      if (url.includes("/tv/200?")) {
+        return fakeJsonResponse(seriesDetail(200, "Study Group"));
+      }
+      return fakeJsonResponse({ results: [] });
+    });
+
+    const res = await tmdbLookupByTitle("Grupo de Estudio", undefined, env);
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.via).toBe("single");
+    expect(res.series.tmdbId).toBe(200);
+    expect(res.series.matchVia).toBe("single");
+  });
+
+  it("usa la pista de slug con via slug solo sobre fichas del país del addon", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const env = makeEnv();
+    mockFetch((url) => {
+      if (url.includes("/search/tv")) {
+        const q = new URL(url).searchParams.get("query") || "";
+        if (q.toLowerCase().includes("yunchus")) {
+          return fakeJsonResponse({
+            results: [
+              {
+                id: 300,
+                name: "Yunchu's Vengeance",
+                original_name: "Yunchu's Vengeance",
+                first_air_date: "2024-01-01",
+                origin_country: ["KR"],
+              },
+            ],
+          });
+        }
+        return fakeJsonResponse({ results: [] });
+      }
+      if (url.includes("/tv/300?")) {
+        return fakeJsonResponse(seriesDetail(300, "Yunchu's Vengeance"));
+      }
+      return fakeJsonResponse({ results: [] });
+    });
+
+    const res = await tmdbLookupByTitle(
+      "La Venganza de Yunchu",
+      undefined,
+      env,
+      "yunchus-vengeance"
+    );
+    expect(res.status).toBe("ok");
+    if (res.status !== "ok") return;
+    expect(res.via).toBe("slug");
+    expect(res.series.tmdbId).toBe(300);
+  });
+
+  it("cachea missing y la segunda llamada no toca la red", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const kv = createFakeKV();
+    const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+    const calls = mockFetch(() => fakeJsonResponse({ results: [] }));
+
+    const res = await tmdbLookupByTitle("Serie Inexistente", undefined, env);
+    expect(res).toEqual({ status: "missing" });
+    const key = "tmdb:find:v2:serie inexistente:";
+    expect(JSON.parse(kv.store.get(key)!)).toEqual({ missing: true });
+    expect(kv.ttls.get(key)).toBe(24 * 3600);
+
+    const before = calls.length;
+    const second = await tmdbLookupByTitle("Serie Inexistente", undefined, env);
+    expect(second).toEqual({ status: "missing" });
+    expect(calls.length).toBe(before);
+  });
+
+  it("un fallo de red devuelve error y no escribe negativo en KV", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const kv = createFakeKV();
+    const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("network down");
+      })
+    );
+
+    const res = await tmdbLookupByTitle("Falla Red", undefined, env);
+    expect(res).toEqual({ status: "error" });
+    expect(kv.store.size).toBe(0);
+  });
+
+  it("sin TMDB_KEY devuelve error", async () => {
+    const env = makeEnv({ TMDB_KEY: "" });
+    expect(await tmdbLookupByTitle("Goblin", undefined, env)).toEqual({
+      status: "error",
+    });
+  });
+});

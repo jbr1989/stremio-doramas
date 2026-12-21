@@ -1,22 +1,18 @@
-import { Env } from "../lib/types";
-import {
-  cacheGet,
-  cacheSet,
-  cleanTitle,
-  decodeEntities,
-  denoBaseFromEnv,
-  makeStreamDeduper,
-} from "../lib/utils";
+import { Env, StreamList } from "../lib/types";
+import { cacheGet, cacheSet } from "../lib/cache";
+import { cleanTitle, decodeEntities } from "../lib/html";
+import { denoBaseFromEnv } from "../lib/hosts";
+import { makeStreamDeduper } from "../lib/streams";
 import {
   fetchHtmlGoplay,
   gplayProbe,
   resolveEpisodeStream,
-} from "../lib/goplayClient";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+} from "./goplay/client";
+import { SourceBase, SourceCard, SourceEpisode } from "./base";
 
 /**
  * GoPlay.su — fuente de doramas/kdramas. Toda la I/O (jar de cookies,
- * cascade de fetch y captura del player) vive en src/lib/goplayClient.ts.
+ * cascade de fetch y captura del player) vive en src/sources/goplay/client.ts.
  * Esta clase SOLO traduce HTML del sitio al contrato Stremio.
  *
  * Estructura del sitio (levantada in-vivo nov. 2026):
@@ -359,7 +355,7 @@ class GoplaySource extends SourceBase {
   override async getStreams(
     rawId: string,
     env: Env
-  ): Promise<{ streams: unknown[] }> {
+  ): Promise<StreamList> {
     const id = await this.resolveEpisodeId(rawId, env);
     if (!id) return { streams: [] };
     const { epHex, epNum, titleSlug } = id;

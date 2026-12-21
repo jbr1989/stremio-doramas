@@ -1,19 +1,19 @@
 import { Env } from "../lib/types";
-import { json, mapLimit } from "../lib/utils";
-import { SOURCES, type SourceDef } from "../registry";
+import { mapLimit, withTimeout } from "../lib/streams";
+import { SOURCES } from "../registry";
+import type { SourceDef } from "../sources/types";
 import { normTitle } from "../lib/titleMatch";
 import { tmdbBaseTitle, tmdbMetaTitle } from "../lib/tmdb";
 import {
   resolveTmdbMeta,
   type TmdbLookupBudget,
   type TmdbMetaMatch,
-} from "../lib/tmdbCatalog";
-import { withTimeout } from "./helpers";
+} from "../lib/tmdb/catalog";
 import {
   computeCoverage,
   readCoverage,
   type SeriesCoverage,
-} from "../lib/coverage";
+} from "../lib/identity/coverage";
 
 // ---------------------------------------------------------------------------
 // /catalog-all — primera página del catálogo de cada fuente en una sola
@@ -41,11 +41,11 @@ const MAX_TMDB_BUDGET = 90;
 const TMDB_DEADLINE_MS = 12000;
 const TMDB_CONCURRENCY = 8;
 
-async function collectCatalogAll(
-  url: URL,
+export async function collectCatalogAll(
+  source: string | null | undefined,
   env: Env
 ): Promise<{ status: number; data: any }> {
-  const wanted = (url.searchParams.get("source") || "").trim();
+  const wanted = (source || "").trim();
   const sources =
     wanted && wanted !== "all"
       ? SOURCES.filter(
@@ -112,16 +112,29 @@ async function collectCatalogAll(
   };
 }
 
-export async function catalogAll(url: URL, env: Env): Promise<Response> {
-  const { status, data } = await collectCatalogAll(url, env);
-  return json(data, status);
-}
-
-function parseBudget(url: URL): number {
-  const raw = parseInt(url.searchParams.get("budget") || "", 10);
+export function parseBudget(rawBudget: string | null | undefined): number {
+  const raw = parseInt(rawBudget || "", 10);
   if (!Number.isFinite(raw)) return DEFAULT_TMDB_BUDGET;
   return Math.max(0, Math.min(raw, MAX_TMDB_BUDGET));
 }
+
+export function parsePositiveInt(rawValue: string | null | undefined): number | null {
+  const n = parseInt(rawValue || "", 10);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export type CatalogAllTmdbOptions = {
+  source?: string | null;
+  budget?: number;
+};
+
+export type CatalogAllTmdbResultOptions = {
+  source?: string | null;
+  budget?: number;
+  cover?: number;
+  tmdb?: number | null;
+  limit?: number | null;
+};
 
 // ---------------------------------------------------------------------------
 // Enriquecimiento TMDB compartido por /catalog-all-tmdb y
@@ -142,13 +155,12 @@ type TmdbEnrichment = {
 };
 
 async function enrichTmdb(
-  url: URL,
+  requestedBudget: number,
   env: Env,
   data: any,
   t0: number
 ): Promise<TmdbEnrichment> {
   const hasKey = !!(env.TMDB_KEY || "").trim();
-  const requestedBudget = parseBudget(url);
   const budget: TmdbLookupBudget = {
     // Sin TMDB_KEY no se puede consultar: los aciertos de KV siguen valiendo,
     // pero los misses quedan pending sin gastar red.
@@ -232,36 +244,39 @@ async function enrichTmdb(
   };
 }
 
-export async function catalogAllTmdb(
-  url: URL,
+export async function buildCatalogAllTmdb(
+  opts: CatalogAllTmdbOptions,
   env: Env
-): Promise<Response> {
+): Promise<{ status: number; data: any }> {
   const t0 = Date.now();
-  const collected = await collectCatalogAll(url, env);
-  if (collected.status !== 200) return json(collected.data, collected.status);
+  const collected = await collectCatalogAll(opts.source, env);
+  if (collected.status !== 200) return collected;
   const data = collected.data;
   const tAfterCatalog = Date.now();
 
-  const e = await enrichTmdb(url, env, data, t0);
+  const e = await enrichTmdb(opts.budget ?? DEFAULT_TMDB_BUDGET, env, data, t0);
 
   const now = Date.now();
-  return json({
-    modo: "catalog-all-tmdb",
-    totalMs: now - t0,
-    catalogMs: tAfterCatalog - t0,
-    tmdbMs: now - tAfterCatalog,
-    totalCount: data.totalCount,
-    tmdbKey: e.hasKey ? "set" : "not set",
-    kvBinding: env.STREAM_CACHE ? "set" : "not set",
-    budget: e.requestedBudget,
-    budgetLeft: e.budget.left,
-    lookups: e.budget.lookups,
-    cacheHits: e.budget.cacheHits,
-    tmdbResolved: e.resolved,
-    tmdbNotFound: e.notFound,
-    tmdbPending: e.pending,
-    sources: e.sources,
-  });
+  return {
+    status: 200,
+    data: {
+      modo: "catalog-all-tmdb",
+      totalMs: now - t0,
+      catalogMs: tAfterCatalog - t0,
+      tmdbMs: now - tAfterCatalog,
+      totalCount: data.totalCount,
+      tmdbKey: e.hasKey ? "set" : "not set",
+      kvBinding: env.STREAM_CACHE ? "set" : "not set",
+      budget: e.requestedBudget,
+      budgetLeft: e.budget.left,
+      lookups: e.budget.lookups,
+      cacheHits: e.budget.cacheHits,
+      tmdbResolved: e.resolved,
+      tmdbNotFound: e.notFound,
+      tmdbPending: e.pending,
+      sources: e.sources,
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -282,8 +297,8 @@ const COVER_CONCURRENCY = 3;
 /** Tope por serie: `resolveEpisodeResolutions` lo usa como presupuesto total. */
 const COVER_SERIES_BUDGET_MS = 9000;
 
-function parseCoverBudget(url: URL): number {
-  const raw = parseInt(url.searchParams.get("cover") || "", 10);
+export function parseCoverBudget(rawCover: string | null | undefined): number {
+  const raw = parseInt(rawCover || "", 10);
   if (!Number.isFinite(raw)) return DEFAULT_COVER_BUDGET;
   return Math.max(0, Math.min(raw, MAX_COVER_BUDGET));
 }
@@ -301,11 +316,11 @@ type CoverPass = {
  *  presupuesto `?cover=` y del deadline. Nunca lanza. */
 async function coverSeries(
   ids: number[],
-  url: URL,
+  coverBudget: number,
   env: Env,
   deadline: number
 ): Promise<CoverPass> {
-  const budget = parseCoverBudget(url);
+  const budget = coverBudget;
   const covers = new Map<number, SeriesCoverage>();
 
   // Sólo KV: 200 lecturas en paralelo no gastan subrequests.
@@ -348,7 +363,7 @@ async function coverSeries(
 
 /** Pivota la cobertura guardada a la forma de la respuesta: la serie con sus
  *  fuentes dentro (acierto → id del episodio 1x1, fallo → motivo). */
-function coverSeriesEntry(cov: SeriesCoverage) {
+export function coverSeriesEntry(cov: SeriesCoverage) {
   const sources: Record<string, string> = {};
   const absent: Record<string, string> = {};
   for (const [prefix, s] of Object.entries(cov.sources)) {
@@ -365,33 +380,36 @@ function coverSeriesEntry(cov: SeriesCoverage) {
   };
 }
 
-export async function catalogAllTmdbResult(
-  url: URL,
+export async function buildCatalogAllTmdbResult(
+  opts: CatalogAllTmdbResultOptions,
   env: Env
-): Promise<Response> {
+): Promise<{ status: number; data: any }> {
   const t0 = Date.now();
 
   // ?tmdb=<id> — caso suelto: sólo la cobertura, sin volcar el catálogo.
-  const only = parseInt(url.searchParams.get("tmdb") || "", 10);
-  if (Number.isFinite(only) && only > 0) {
+  const only = opts.tmdb ?? null;
+  if (only != null && only > 0) {
     const hit = await readCoverage(only, env);
     const cover = hit || (await computeCoverage(only, env));
-    return json({
-      modo: "cover-tmdb",
-      totalMs: Date.now() - t0,
-      cached: !!hit,
-      series: cover ? coverSeriesEntry(cover) : null,
-    });
+    return {
+      status: 200,
+      data: {
+        modo: "cover-tmdb",
+        totalMs: Date.now() - t0,
+        cached: !!hit,
+        series: cover ? coverSeriesEntry(cover) : null,
+      },
+    };
   }
 
-  const collected = await collectCatalogAll(url, env);
-  if (collected.status !== 200) return json(collected.data, collected.status);
+  const collected = await collectCatalogAll(opts.source, env);
+  if (collected.status !== 200) return collected;
   const data = collected.data;
 
   // ?limit= recorta metas por fuente: el payload con cobertura pesa ~1,4 KB
   // por meta y el volcado entero pasa de 400 KB.
-  const limit = parseInt(url.searchParams.get("limit") || "", 10);
-  if (Number.isFinite(limit) && limit > 0) {
+  const limit = opts.limit ?? null;
+  if (limit != null && limit > 0) {
     data.sources = data.sources.map((s: any) => ({
       ...s,
       metas: (s.metas || []).slice(0, limit),
@@ -399,12 +417,12 @@ export async function catalogAllTmdbResult(
   }
 
   const tAfterCatalog = Date.now();
-  const e = await enrichTmdb(url, env, data, t0);
+  const e = await enrichTmdb(opts.budget ?? DEFAULT_TMDB_BUDGET, env, data, t0);
   const tAfterTmdb = Date.now();
 
   const pass = await coverSeries(
     e.tmdbIds,
-    url,
+    opts.cover ?? DEFAULT_COVER_BUDGET,
     env,
     Date.now() + COVER_DEADLINE_MS
   );
@@ -480,7 +498,9 @@ export async function catalogAllTmdbResult(
   );
 
   const now = Date.now();
-  return json({
+  return {
+    status: 200,
+    data: {
     modo: "catalog-all-tmdb-result",
     totalMs: now - t0,
     catalogMs: tAfterCatalog - t0,
@@ -504,5 +524,6 @@ export async function catalogAllTmdbResult(
     coverFound: series.filter((s) => s.found > 0).length,
     series,
     unmatched,
-  });
+    },
+  };
 }

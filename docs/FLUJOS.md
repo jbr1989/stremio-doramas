@@ -50,10 +50,10 @@ legacy van directos a su fuente. Solo se cachea si hay metas.
 flowchart TD
   A["catalogRoute(catalogId, extra, env)"] --> B["cacheGet('catalog:{id}:{search}:{genre}:{skip}')"]
   B -->|hit| B1["json(cached)"]
-  B -->|miss| C["getCatalog(id, extra, env)<br/>src/resolve.ts"]
+  B -->|miss| C["getCatalog(id, extra, env)<br/>src/services/catalog.ts"]
   C --> D{"catalogId"}
-  D -->|"alldoramas*"| E["getAllAlldoramasCatalog()<br/>src/alldoramas.ts"]
-  D -->|"tmdb-doramas"| F["getTmdbCatalog()<br/>src/lib/tmdbCatalog.ts"]
+  D -->|"alldoramas*"| E["getAllAlldoramasCatalog()<br/>src/services/alldoramas.ts"]
+  D -->|"tmdb-doramas"| F["getTmdbCatalog()<br/>src/lib/tmdb/catalog.ts"]
   D -->|"fuente-directory (legacy)"| G["SOURCES.find(catalogId)<br/>def.getCatalog(extra, env)"]
 
   E --> E1{"extra.genre"}
@@ -88,7 +88,7 @@ para que `/stream` sepa a qué serie pertenece un episodio suelto.
 flowchart TD
   A["metaRoute(id, env)"] --> B["cacheGet('meta:v3:{id}')"]
   B -->|hit| B1["json(cached)"]
-  B -->|miss| C["getMeta(id, tmdbKey, env)<br/>src/resolve.ts"]
+  B -->|miss| C["getMeta(id, tmdbKey, env)<br/>src/services/meta.ts"]
   C --> D{"forma del id"}
   D -->|"tmdb:{id}"| E["getTmdbMeta()<br/>KV tmdb:meta:v1:{id} → tmdbTvDetail + tmdbSeason<br/>videos tmdb:{id}:{s}:{e}"]
   D -->|"tt..."| F["getMetaFromImdb()<br/>TMDB → videos tt:{s}:{e}"]
@@ -96,7 +96,7 @@ flowchart TD
   E --> H["cacheSet meta:v3:{id}<br/>TTL 2 h / 10 min si meta null"]
   F --> H
   G --> H
-  H --> I["indexMetaSeries(meta, env)<br/>src/lib/seriesIdentity.ts"]
+  H --> I["indexMetaSeries(meta, env)<br/>src/lib/identity/seriesIdentity.ts"]
   I --> J["writeSeriesInfo()<br/>seriesinfo:v1:{videoBase} 30 d"]
   J --> K["json(result)"]
 ```
@@ -112,7 +112,7 @@ informativa por cada fuente que devolvió 0 streams.
 flowchart TD
   A["streamRoute(id, env)"] --> B["cacheGet('stream:v5:{id}')"]
   B -->|hit| B1["json(cached)"]
-  B -->|miss| C["getStreams(id, env)<br/>src/resolve.ts"]
+  B -->|miss| C["getStreams(id, env)<br/>src/services/streams.ts"]
   C --> D["resolveIdentity(rawId, env)<br/>seriesIdentity.ts"]
   D --> D1["isTmdbId → tmdbSeriesById<br/>isImdbId → getImdbSeries<br/>serieinfo:v1 → readSeriesInfo<br/>o título desde slug"]
   C --> E["parseSeasonEpisode(rawId)"]

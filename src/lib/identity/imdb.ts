@@ -1,5 +1,6 @@
-import { Env } from "./types";
-import { cacheGet, cacheSet, netFetch } from "./utils";
+import { Env } from "../types";
+import { netFetch } from "../http";
+import { cacheGet, cacheSet } from "../cache";
 
 // ---------------------------------------------------------------------------
 // Capa IMDb: traduce ids de Stremio con prefijo "tt" (IMDb) a ids internos de

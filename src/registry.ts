@@ -10,54 +10,24 @@
 // orden de streams y de las filas "no devuelve nada"): no reordenarlo sin
 // querer. El catálogo consolidado usa su propio orden (directoryOrder) y el
 // tamaño de página upstream que cada getCatalog espera en skip.
-import { Env } from "./lib/types";
-import { dlatSource, dplaySource } from "./sources/doramas";
+import type { SourceDef } from "./sources/types";
+import { dlatSource, dplaySource } from "./sources/dooplay/doramas";
 import { kplaySource } from "./sources/kdramasplay";
 import { yandiSource } from "./sources/yandispoiler";
 import { doramasflixSource } from "./sources/doramasflix";
-import { tudoramaSource } from "./sources/tudorama";
+import { tudoramaSource } from "./sources/dooplay/tudorama";
 import { pandramaSource } from "./sources/pandrama";
 import { doramaYtSource } from "./sources/doramasyt";
 import { doramaSubSource } from "./sources/doramasub";
-import { kisskhSource } from "./sources/kisskh";
+import { kisskhSource } from "./sources/kiss/kisskh";
 import { oneTouchSource } from "./sources/onetouchtv";
-import { kissAsiaSource } from "./sources/kissasia";
-import { kisskhOrgSource } from "./sources/kisskhorg";
-import { kisskhClubSource } from "./sources/kisskhclub";
+import { kissAsiaSource } from "./sources/kiss/kissasia";
+import { kisskhOrgSource } from "./sources/kiss/kisskhorg";
+import { kisskhClubSource } from "./sources/kiss/kisskhclub";
 import { goplaySource } from "./sources/goplay";
 
-/** Contrato que toda fuente singleton lista en SOURCES debe cumplir (los
- *  defaults de toEpSlug/buildId viven en SourceBase, así que son métodos
- *  concretos de cada instancia; las fuentes que se desvían del formato
- *  "prefijo:slug" los pisan en su clase). */
-export type SourceDef = {
-  /** Prefijo de id de stream/meta, p.ej. "kplay" → "kplay:ep:slug-1x2". */
-  prefix: string;
-  /** Nombre visible en streams/cards ("KDramas Play"). */
-  label: string;
-  /** Web pública del sitio (fila "no devuelve nada" de streams). */
-  siteUrl: string;
-  /** catalogId que resuelve esta fuente en /catalog (match por startsWith,
-   *  respetando el orden de la tabla). */
-  catalogId: string;
-  getCatalog: (extra: Record<string, string>, env?: Env) => Promise<any>;
-  getMeta: (id: string, tmdbKey: string, env?: Env) => Promise<any>;
-  getStreams: (id: string, env: Env) => Promise<{ streams: any[] }>;
-  /** id propio → epSlug canónico compartido entre fuentes (fan-out de
-   *  streams; default SourceBase: quitar "{prefix}:"). Puede ser async
-   *  (pandrama resuelve su video a "titulo-NxM" vía KV). */
-  toEpSlug: (rawId: string, env?: Env) => string | Promise<string>;
-  /** epSlug → id propio para el fan-out (default SourceBase:
-   *  `${prefix}:${epSlug}`; yandi/kplay hacen `${prefix}:ep:${epSlug}`). */
-  buildId: (epSlug: string) => string;
-  /** ¿Es id de EPISODIO (aceptable por getStreams)? Los catálogos traen ids
-   *  de serie/lista y el getter de streams solo acepta episodios, así que
-   *  /debug-all separa por formato (ver sourceBase.ts). */
-  isEpisodeId: (rawId: string) => boolean;
-};
-
 /** Entrada del registro: el singleton más los metadatos que necesita el
- *  catálogo consolidado (src/alldoramas.ts). */
+ *  catálogo consolidado (src/services/alldoramas.ts). */
 type RegistryEntry = {
   source: SourceDef;
   /** Tamaño de página upstream con el que getCatalog traduce skip → página. */
@@ -98,6 +68,8 @@ const REGISTRY: RegistryEntry[] = [
   // no está donado, su getCatalog devuelve vacío en segundos.
   { source: goplaySource, page: 24, directoryOrder: 13, enabled: false },
 ];
+
+export type { SourceDef } from "./sources/types";
 
 /** Fuentes activas en el orden del fan-out de /stream. */
 export const SOURCES: SourceDef[] = REGISTRY.filter((e) => e.enabled).map(

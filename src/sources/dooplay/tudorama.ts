@@ -1,11 +1,12 @@
-import { Env } from "../lib/types";
-import { CHROME_UA, cleanTitle, decodeEntities, netFetch, racerFetch } from "../lib/utils";
+import { Env } from "../../lib/types";
+import { CHROME_UA, netFetch, racerFetch } from "../../lib/http";
+import { cleanTitle, decodeEntities } from "../../lib/html";
 import {
   genresFromListItems,
   imgFromTag,
-} from "../lib/dooplay";
-import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+} from "./parser";
+import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../../lib/slugmap";
+import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const TUDORAMA_BASE = "https://tudorama.com";
 const TUDORAMA_LABEL = "TuDorama";

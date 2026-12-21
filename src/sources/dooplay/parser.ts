@@ -1,7 +1,8 @@
 // Helpers comunes a los sitios DooPlay (kdramasplay, doramas/doramaslat/
 // doramedplay, …).
-import { CHROME_UA, cleanTitle, decodeEntities, netFetch } from "./utils";
-import { genreLabelForMeta } from "../genres";
+import { CHROME_UA, netFetch } from "../../lib/http";
+import { cleanTitle, decodeEntities } from "../../lib/html";
+import { genreLabelForMeta } from "../../genres";
 
 /** URL real desde los atributos de un tag <img> de las grillas DooPlay:
  * en lazy-load la <img> trae src='data:image/svg…' señuelo con la URL real

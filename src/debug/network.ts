@@ -1,11 +1,6 @@
 import { Env } from "../lib/types";
-import {
-  isCfChallenge,
-  json,
-  MOBILE_UA,
-  netFetch,
-  renderPage,
-} from "../lib/utils";
+import { json, MOBILE_UA, netFetch } from "../lib/http";
+import { isCfChallenge, renderPage } from "../lib/render";
 import { findMediaUrl } from "../lib/extractors";
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  DIRECTORY_SOURCES,
+  SOURCES,
+  sourceByPrefix,
+} from "../src/registry";
+import { MANIFEST } from "../src/manifest";
+
+describe("registry y manifest", () => {
+  it("prefijos y catalogId únicos y contrato completo en cada fuente", () => {
+    expect(SOURCES.length).toBeGreaterThan(0);
+    const prefixes = SOURCES.map((s) => s.prefix);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+    const catalogIds = SOURCES.map((s) => s.catalogId);
+    expect(new Set(catalogIds).size).toBe(catalogIds.length);
+
+    for (const s of SOURCES) {
+      expect(s.prefix).toMatch(/^[a-z0-9]+$/);
+      expect(s.label.length).toBeGreaterThan(0);
+      expect(s.siteUrl).toMatch(/^https?:\/\//);
+      expect(s.catalogId.length).toBeGreaterThan(0);
+      for (const fn of [
+        "getCatalog",
+        "getMeta",
+        "getStreams",
+        "toEpSlug",
+        "buildId",
+        "isEpisodeId",
+      ] as const)
+        expect(typeof s[fn]).toBe("function");
+      expect(sourceByPrefix(s.prefix)).toBe(s);
+    }
+    expect(sourceByPrefix("noexiste")).toBeUndefined();
+  });
+
+  it("DIRECTORY_SOURCES contiene las fuentes activas con página válida", () => {
+    expect(DIRECTORY_SOURCES.length).toBe(SOURCES.length);
+    expect(new Set(DIRECTORY_SOURCES.map((s) => s.name)).size).toBe(
+      DIRECTORY_SOURCES.length
+    );
+    for (const ds of DIRECTORY_SOURCES) {
+      expect(ds.page).toBeGreaterThan(0);
+      expect(SOURCES).toContain(ds.source);
+    }
+  });
+
+  it("MANIFEST declara los catálogos y prefijos esperados", () => {
+    const ids = MANIFEST.catalogs.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain("alldoramas-directory");
+    expect(ids).toContain("tmdb-doramas");
+    expect(MANIFEST.idPrefixes).toContain("tt");
+    expect(MANIFEST.idPrefixes).toContain("tmdb:");
+    for (const s of SOURCES)
+      expect(MANIFEST.idPrefixes).toContain(`${s.prefix}:`);
+  });
+});

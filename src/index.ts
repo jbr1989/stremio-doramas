@@ -1,5 +1,5 @@
 import { Env } from "./lib/types";
-import { CORS, json, safeDecode } from "./lib/utils";
+import { CORS, json } from "./lib/http";
 import { MANIFEST } from "./manifest";
 import { LOGO_PNG_BASE64 } from "./logo";
 import { handleDebug, isDebugPath } from "./debug";
@@ -70,14 +70,14 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  const catM = path.match(/^\/catalog\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/);
-  if (catM) return catalogRoute(catM[2], catM[3] ?? "", url.searchParams, env);
+  const catalog = await catalogRoute(url, env);
+  if (catalog) return catalog;
 
-  const metaM = path.match(/^\/meta\/([^/]+)\/(.+)\.json$/);
-  if (metaM) return metaRoute(safeDecode(metaM[2]), tmdbKey, env);
+  const meta = await metaRoute(url, tmdbKey, env);
+  if (meta) return meta;
 
-  const streamM = path.match(/^\/stream\/([^/]+)\/(.+)\.json$/);
-  if (streamM) return streamRoute(safeDecode(streamM[2]), env);
+  const stream = await streamRoute(url, env);
+  if (stream) return stream;
 
   if (path === "/proxy/m3u8") return proxyM3u8(request, url);
   if (path === "/proxy/seg") return proxySeg(url);

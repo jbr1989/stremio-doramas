@@ -1,10 +1,13 @@
-import { Env, MetaPreview } from "../lib/types";
+import { Env, MetaPreview, MetaResult } from "../lib/types";
 import { genreLabelForMeta, genreSlug } from "../genres";
-import { cleanTitle, decodeEntities, denoBaseFromEnv, fetchTmdb, makeStreamDeduper, toMetaPreview } from "../lib/utils";
+import { fetchTmdb } from "../lib/tmdb/legacy";
+import { cleanTitle, decodeEntities, toMetaPreview } from "../lib/html";
+import { denoBaseFromEnv } from "../lib/hosts";
+import { makeStreamDeduper } from "../lib/streams";
 import { addEmbedStreams, decodeEmbedUrl } from "../lib/extractors";
 import { gqlFetch } from "../lib/gql";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase } from "../lib/sourceBase";
+import { SourceBase } from "./base";
 
 const GRAPHQL_ENDPOINT = "https://user-api.seriesapi.co/graphql";
 const DORAMASFLIX_BASE = "https://doramasflix.in";
@@ -118,7 +121,7 @@ class DoramasflixSource extends SourceBase {
   override async getMeta(
     id: string,
     tmdbKey: string
-  ): Promise<{ meta: unknown }> {
+  ): Promise<MetaResult> {
     const slug = id.replace("dflix:", "");
     const query = `
       query DetailDoramaSlug($slug: String!) {

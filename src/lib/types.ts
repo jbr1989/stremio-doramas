@@ -26,3 +26,63 @@ export interface MetaPreview {
   poster: string;
   posterShape: string;
 }
+
+export interface MetaVideo {
+  id: string;
+  season?: number;
+  episode?: number;
+  title?: string;
+  number?: number;
+  released?: string;
+  overview?: string;
+  thumbnail?: string;
+  [key: string]: unknown;
+}
+
+export interface MetaDetail {
+  id: string;
+  type: string;
+  name: string;
+  poster?: string;
+  posterShape?: string;
+  background?: string;
+  description?: string;
+  releaseInfo?: string;
+  genres?: string[];
+  videos?: MetaVideo[];
+  [key: string]: unknown;
+}
+
+export type CatalogResult = {
+  metas: MetaPreview[];
+  [key: string]: unknown;
+};
+
+export type MetaResult = {
+  meta: MetaDetail | null;
+  [key: string]: unknown;
+};
+
+/** Objeto stream que consume Stremio (url/externalUrl/title o description). */
+export type StreamObject = {
+  name?: string;
+  title?: string;
+  description?: string;
+  url?: string;
+  externalUrl?: string;
+  behaviorHints?: Record<string, unknown>;
+  [key: string]: unknown;
+};
+
+export type StreamList = { streams: StreamObject[] };
+
+/** Estado de una fuente en el fan-out de streams: cuántos streams devolvió
+ *  (antes del dedupe — una fuente cuyos streams eran todos duplicados SÍ dio
+ *  resultados) y si la promesa resolvió. */
+export type SourceStreamStatus = {
+  prefix: string;
+  label: string;
+  siteUrl: string;
+  count: number;
+  ok: boolean;
+};

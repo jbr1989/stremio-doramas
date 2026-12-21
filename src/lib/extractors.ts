@@ -1,13 +1,6 @@
-import {
-  CHROME_UA,
-  fetchHtml,
-  hostFromEmbed,
-  MOBILE_UA,
-  netFetch,
-  DOOD_HOSTS_RE,
-  BYSE_SHAPE_RE,
-  STREAMWISH_HOSTS_RE,
-} from "./utils";
+import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
+import { fetchHtml } from "./fetchHtml";
+import { hostFromEmbed, DOOD_HOSTS_RE, BYSE_SHAPE_RE, STREAMWISH_HOSTS_RE } from "./hosts";
 import { Env } from "./types";
 import {
   mediaflowExtractorUrl,
@@ -321,7 +314,7 @@ export function findMediaUrl(html: string): { url: string; isHls: boolean } | nu
 // ─── clasificación de embeds compartida por las fuentes ─────────────────────
 
 /** Clasifica un embed y añade el stream correspondiente al deduper compartido
- * (makeStreamDeduper en utils.ts). Cubre las ramas idénticas que antes estaban
+ * (makeStreamDeduper en lib/streams.ts). Cubre las ramas idénticas que antes estaban
  * copiadas en el loop de get{Source}Streams de tudorama / kdramasplay /
  * doramasyt / doramas(doramaslat, doramedplay) / doramasflix: streamwish
  * (HLS por el relay Deno), savefiles/streamhls, mp4upload, hexload, pixeldrain

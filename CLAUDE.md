@@ -4,13 +4,13 @@ Cloudflare Worker que sirve el protocolo de addon de Stremio (`com.doramas.strem
 v1.0.0) para **fuentes de doramas**: doramaslat.com, doramedplay.net,
 kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com y doramasub.com. Archivo
 principal: `src/index.ts` (router HTTP), con la camada de dispatch a fuentes en
-`src/resolve.ts`, las rutas de producción en `src/routes/` (`stremio.ts`,
+`src/services/` (`catalog.ts`, `meta.ts`, `streams.ts`) y `src/services/alldoramas.ts`, las rutas de producción en `src/routes/` (`stremio.ts`,
 `proxy.ts`) y el tooling de diagnóstico en `src/debug/`; más un servicio
 auxiliar `deno/fetch.ts` que corre en
 **Deno Deploy** (ver notas del proxy abajo; `deno.json` fija su entrypoint). El
 Worker se despliega con **Cloudflare Workers Builds** (integración Git del dashboard)
 en cada push a `main`; el proxy se despliega con la integración Git de Deno Deploy.
-No hay suite de tests: `npx tsc --noEmit` (que solo cubre `src/`) es la única puerta.
+Verificación: `npx tsc --noEmit` (cubre `src/` y `tests/`) y `npm test` (Vitest; suite offline en `tests/`). CI en `.github/workflows/ci.yml` corre ambos en cada push/PR.
 
 ## Estructura invariante
 
@@ -30,29 +30,29 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   está en `docs/ENDPOINTS.md`, los diagramas de ejecución en `docs/FLUJOS.md`
   y el inventario de la caché KV en `docs/CACHE.md`.
 - **Dos catálogos en el board**: `alldoramas-directory` («Todos los
-  Doramas», `src/alldoramas.ts`: consolida las 15 fuentes en round-robin con
+  Doramas», `src/services/alldoramas.ts`: consolida las 15 fuentes en round-robin con
   dedupe y tope de 100 ítems/página; dropdown de géneros maestros + `"Solo
-  <fuente>"`) y `tmdb-doramas` («Doramas (TMDB)», `src/lib/tmdbCatalog.ts`:
+  <fuente>"`) y `tmdb-doramas` («Doramas (TMDB)», `src/lib/tmdb/catalog.ts`:
   novedades de las fuentes —mismo fan-out y misma ventana que el
   consolidado— convertidas a ficha TMDB por búsqueda de título → ids
   `tmdb:{id}`; máx. 40 búsquedas de red por petición (solo cuentan los fallos
   de KV, así la página se completa en 2-3 visitas) y se descarta lo que no
   tenga ficha o cuyo score sea <0,5). Los ids
-  `<fuente>-directory` ya no se declaran, pero `src/resolve.ts` los sigue
+  `<fuente>-directory` ya no se declaran, pero `src/services/catalog.ts` los sigue
   resolviendo para clientes con el manifest cacheado; `/debug-all` usa los
   `catalogId` de `SOURCES`.
-- **Identidad canónica de serie**: `src/lib/seriesIdentity.ts` resuelve
+- **Identidad canónica de serie**: `src/lib/identity/seriesIdentity.ts` resuelve
   `{ tt, tmdbId, nombres ES/original, año }` desde un id IMDb, un `tmdb:` o el
   índice `seriesinfo:v1:{videoBase}` que escribe `metaRoute` (el slug del
   episodio NO siempre contiene el de la serie: dyt `…-latino-1x1` vs
-  `…-latino-sub-espanol`). El fan-out de `src/resolve.ts` pide a cada fuente
+  `…-latino-sub-espanol`). El fan-out de `src/services/streams.ts` pide a cada fuente
   que busque la serie con esos nombres (`getCatalog({search})`), puntúa con
   `src/lib/titleMatch.ts` y saca el id del episodio de su `getMeta`;
-  `src/lib/seriesMatch.ts` cachea `seriesmap:v1:{prefix}:{tt|tmdb}` (24 h) y
+  `src/lib/identity/seriesMatch.ts` cachea `seriesmap:v1:{prefix}:{tt|tmdb}` (24 h) y
   una negativa de 7 d. Si no hay identidad o la resolución falla se cae al slug
   canónico de siempre. Todo el matching (títulos visibles y slugs) vive en
   `titleMatch.ts`: una sola copia de stopwords/tokenizado/scoring.
-- **Matching TMDB** (`src/lib/tmdb.ts`, `tmdbLookupByTitle`): la
+- **Matching TMDB** (`src/lib/tmdb/client.ts` + `match.ts`, `tmdbLookupByTitle`): la
   escalera, en orden y solo mientras el paso anterior no resuelva —
   1) `/search/tv` en `en-US` (el título de los sitios suele ser el inglés;
   con es-ES TMDB devuelve el nombre doblado y el score contra
@@ -76,14 +76,14 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   `tmdb:find:v2:` (ficha 30 d, negativo 24 h) y `tmdb:series:v2:`. Un fallo
   de red no se cachea. `normTitle` quita el posesivo inglés ("Yunchu's" →
   "yunchu") para que el slug y TMDB casen.
-- **Cobertura por serie TMDB** (`src/lib/coverage.ts`):
+- **Cobertura por serie TMDB** (`src/lib/identity/coverage.ts`):
   `/catalog-all-tmdb-result` **pivota** el volcado: una fila por serie TMDB
   (top-level `series`, ordenada por fuentes encontradas) y dentro
   `sources: {prefijo: id del episodio 1x1}` con lo que sí la tiene, más
   `absent: {prefijo: motivo}` (`no-series`/`no-episode`/`error`/`timeout`)
   y `from: [ids de catálogo]` que apuntan a esa serie; los metas sin TMDB van
   aparte en `unmatched`. No toca
-  extractores — usa `resolveEpisodeResolutions` (`src/lib/seriesMatch.ts`,
+  extractores — usa `resolveEpisodeResolutions` (`src/lib/identity/seriesMatch.ts`,
   la fan-out de `/stream` que `resolveEpisodeIds` filtra a los aciertos) →
   `resolveSourceEpisode` por fuente (búsqueda por título + `getMeta`), así
   que cada pasada calienta `seriesmap:v1:` y la siguiente resolución real de
@@ -99,7 +99,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   diagnóstico: nada de esto se declara en el manifest.
 - **Filas "no devuelve nada" en streams**: `/stream` termina con una fila
   por fuente consultada que devolvió 0 streams (`sourceRows` en
-  `src/resolve.ts`; `getStreams` devuelve `{streams, sources}` con
+  `src/services/streams.ts`; `getStreams` devuelve `{streams, sources}` con
   `count`/`ok`/`label`/`siteUrl` por prefijo). Stremio exige una fuente
   válida en cada stream (stremio-core deserializa `StreamSource` con un enum
   untagged), así que la fila es `{name, title, externalUrl: siteUrl}` — nunca
@@ -232,7 +232,7 @@ dejes la variante vieja detrás:
   de fiarse del caso límite.
 - `findMediaUrl` + `decodeVoe` + `isDecoyUrl` — detección de MP4/HLS directo y de
   enlaces señuelo dentro del HTML de un embed; los usan `/debug-host` y el filtro
-  de streams de `src/routes/stremio.ts` (la extracción vive en `src/resolve.ts`).
+  de streams de `src/routes/stremio.ts` (la extracción vive en `src/services/streams.ts` y `src/lib/extractors.ts`).
 - `/debug-extract?id=…` corre el fan-out completo de streams para un id concreto,
   y `/debug-extractor?url=` sondea un embed concreto (autodetectando extractor) —
   úsalos para diagnosticar fallos de extracción en el Worker desplegado.
@@ -248,7 +248,7 @@ dejes la variante vieja detrás:
   `externalUrl` → hostname de `url`; `debugTipoOf`) siempre; `?ids=` hace
   override manual. Cuidado en CF Workers free: ~100 subrequests/invocación de
   este chequeo. Los hosts de la familia Cloudflare-challenge
-  (`CHALLENGE_HOSTS_RE` en src/lib/utils.ts: dsvplay/do7go/playmogo) van por fast
+  (`CHALLENGE_HOSTS_RE` en src/lib/hosts.ts: dsvplay/do7go/playmogo) van por fast
   path directo sin cascada de proxies; `extractMp4upload` descarta sin fetch
   los `embed-undef.html` (archivo borrado upstream).
   `/debug-extractor?url=<embed dood>` sondea la rama Dood de `extractDood`.
@@ -273,7 +273,7 @@ queda como externalUrl. Sincronizado con la allowlist de /mp4 en deno/fetch.ts.
 
 ## Allowlist de StreamWish (un contrato, 2 copias)
 
-La regex canónica vive en `STREAMWISH_HOSTS_RE` (`src/lib/utils.ts`) y las fuentes
+La regex canónica vive en `STREAMWISH_HOSTS_RE` (`src/lib/hosts.ts`) y las fuentes
 la comparten (directamente `pandrama.ts` o vía `addEmbedStreams`). Debe
 quedarse idéntica a la allowlist de `/streamwish` en `deno/fetch.ts`:
 

@@ -1,4 +1,4 @@
-import { MOBILE_UA, netFetch } from "../lib/utils";
+import { MOBILE_UA, netFetch } from "../lib/http";
 
 // ---------------------------------------------------------------------------
 // Proxies HLS/segmentos: Stremio no puede reproducir m3u8 con CORS/Referer

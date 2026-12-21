@@ -1,14 +1,16 @@
-export const DEBUG_TIMEOUT_MS = 45000;
+import type { StreamList } from "../lib/types";
+import { withTimeout } from "../lib/streams";
+const DEBUG_TIMEOUT_MS = 45000;
 export const DEBUG_CONCURRENCY = 3;
 
 export type DebugCheck = {
   source: string;
   id: string;
-  run: () => Promise<{ streams: any[] }>;
+  run: () => Promise<StreamList>;
 };
 
 /** Tipo de un stream individual: external (🌐, no reproducible), mp4 o hls. */
-export function debugTipoOf(st: any): "hls" | "mp4" | "external" {
+function debugTipoOf(st: any): "hls" | "mp4" | "external" {
   const file = String(st?.behaviorHints?.filename || "");
   if (st?.externalUrl && !st?.url) return "external";
   if (
@@ -23,7 +25,7 @@ export function debugTipoOf(st: any): "hls" | "mp4" | "external" {
  *  1. campo `title` ("▶ host — label" / "🌐 host — label"),
  *  2. hostname del `externalUrl` (embed original),
  *  3. hostname de `url` (ojo: en HLS puede ser el proxy Deno/Worker, no el origin). */
-export function debugServerOf(st: any): string {
+function debugServerOf(st: any): string {
   const title = String(st?.title || "");
   const m = title.match(/(?:▶|🌐)\s*([^\s—]+)\s*—/);
   if (m) return m[1];
@@ -41,26 +43,16 @@ export function debugServerOf(st: any): string {
 }
 
 /** Clasifica los streams de una fuente en HLS/MP4/external según su filename/URL. */
-export function debugClassify(streams: any[]) {
+function debugClassify(streams: any[]) {
   const tipos = { hls: 0, mp4: 0, external: 0 };
   for (const st of streams || []) tipos[debugTipoOf(st)]++;
   return tipos;
 }
 
-/** Techo por fuente para que un site colgado no bloquee el chequeo completo. */
-export function withTimeout<T>(p: Promise<T>, ms: number, tag: string): Promise<T> {
-  return Promise.race([
-    p,
-    new Promise<T>((_, rej) =>
-      setTimeout(() => rej(new Error(`${tag}: timeout ${ms}ms`)), ms)
-    ),
-  ]);
-}
-
 /** Ejecuta fn sobre items con un tope de concurrencia (resto en cola).
- *  Alias del mapLimit compartido (utils.ts): única implementación para
+ *  Alias del mapLimit compartido (lib/streams.ts): única implementación para
  *  streams y debug. */
-export { mapLimit as debugMapLimit } from "../lib/utils";
+export { mapLimit as debugMapLimit } from "../lib/streams";
 
 /** Chequeo de un episodio concreto: getter de la fuente + clasificación.
  *  Todos los streams se exponen en `sample` con servidor/tipo/name/url. */

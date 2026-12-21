@@ -1,6 +1,8 @@
 import { Env } from "../lib/types";
-import { getCatalog, getMeta, getStreams } from "../resolve";
-import { json } from "../lib/utils";
+import { getCatalog } from "../services/catalog";
+import { getMeta } from "../services/meta";
+import { getStreams } from "../services/streams";
+import { json } from "../lib/http";
 import { SOURCES, sourceByPrefix } from "../registry";
 import {
   DebugCheck,

@@ -1,6 +1,6 @@
-import { Env } from "./types";
-import { cacheGet, cacheSet } from "./utils";
-import { SOURCES } from "../registry";
+import { Env } from "../types";
+import { cacheGet, cacheSet } from "../cache";
+import { SOURCES } from "../../registry";
 import { resolveIdentity, type SeriesIdentity } from "./seriesIdentity";
 import {
   resolveEpisodeResolutions,

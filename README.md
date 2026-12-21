@@ -35,7 +35,7 @@ presupuesto de 40 búsquedas por página (el resto se completa en visitas
 posteriores, cacheado 30 días). Cada episodio se resuelve en las 15 fuentes
 buscando la serie por
 su nombre en español/original (identidad canónica TMDB/IMDb, ver
-`src/lib/seriesMatch.ts`), así que no depende del catálogo de ningún sitio.
+`src/lib/identity/seriesMatch.ts`), así que no depende del catálogo de ningún sitio.
 
 Al abrir un episodio, la lista de streams termina con una fila por cada sitio
 consultado que no devolvió nada («❌ No devuelve nada»; al tocarla abre la web de
@@ -43,12 +43,12 @@ ese sitio). Las fuentes que sí tienen el capítulo aparecen arriba con sus
 streams normales.
 
 El board de Stremio muestra **un único catálogo**, «Todos los Doramas»
-(`alldoramas-directory`, `src/alldoramas.ts`): fusiona en round-robin las 15
+(`alldoramas-directory`, `src/services/alldoramas.ts`): fusiona en round-robin las 15
 fuentes, deduplica por título y sirve 100 ítems por página. Su dropdown ofrece
 los géneros maestros (`src/genres.ts`) y una entrada «Solo <fuente>» por sitio,
 que consulta esa fuente sin fan-out. Los endpoints por sitio
 (`/catalog/series/doramaslat-directory.json`, etc.) siguen resolviendo en
-`src/resolve.ts` para clientes con el manifest cacheado, pero ya no se declaran
+`src/services/ (catalog.ts, meta.ts, streams.ts)` para clientes con el manifest cacheado, pero ya no se declaran
 en el manifest.
 
 ### Notas de `onetouch` (OneTouch TV)
@@ -218,7 +218,7 @@ npx wrangler deploy
 `name` en `wrangler.toml` debe coincidir con el Worker ya desplegado; si no,
 esto crea un segundo Worker en otra URL en vez de actualizar el real.
 
-`npx tsc --noEmit` es la única verificación del proyecto (cubre `src/`).
+Verificación: `npx tsc --noEmit` (cubre `src/` y `tests/`) y `npm test` (Vitest, suite offline en `tests/`).
 
 ## Comprobaciones de salud
 
@@ -234,7 +234,7 @@ esto crea un segundo Worker en otra URL en vez de actualizar el real.
 - `/debug-all` - chequea las 11 fuentes a la vez. Comportamiento estándar (dinámico): de cada catálogo propio toma las series recientes, las expande a `?n=` episodios vía meta (default 10) y llama al getter de cada fuente con esos IDs reales. Salida plana, una fila por episodio: `source/id/streamsCount/tipos/totalMs` + `sample` con cada stream (`servidor`/`tipo`/`name`/`url`); sin episodios solo muestra contexto del catálogo. `?ids=id1,id2` hace override manual. Streams crudos: sin caché ni filtro de señuelos.
 - `/cache-clear?key=<clave KV completa>` — limpia una entrada de caché
 
-### Hosts de reto (`CHALLENGE_HOSTS_RE`, src/lib/utils.ts)
+### Hosts de reto (`CHALLENGE_HOSTS_RE`, src/lib/hosts.ts)
 
 Páginas de embed con challenge activo de Cloudflare contra TLS no-navegador.
 Para estos hosts `fetchHtml` **salta la cascada de proxies públicos** (que con

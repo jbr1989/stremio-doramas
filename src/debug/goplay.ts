@@ -1,6 +1,6 @@
 import { Env } from "../lib/types";
-import { json } from "../lib/utils";
-import { gplayProbe, saveCookieJar } from "../lib/goplayClient";
+import { json } from "../lib/http";
+import { gplayProbe, saveCookieJar } from "../sources/goplay/client";
 
 /**
  * /debug-goplay — diagnóstico del jar de cookies de GoPlay.su.

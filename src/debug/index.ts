@@ -1,5 +1,6 @@
 import { Env } from "../lib/types";
-import { browserRenderingReady, json } from "../lib/utils";
+import { json } from "../lib/http";
+import { browserRenderingReady } from "../lib/render";
 import { mediaflowFromEnv } from "../lib/mediaflow";
 import { debugAll, debugExtract } from "./check";
 import { debugExtractor } from "./extractor";

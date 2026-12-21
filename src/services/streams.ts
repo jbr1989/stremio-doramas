@@ -1,70 +1,14 @@
-import { Env } from "./lib/types";
-import { makeStreamDeduper } from "./lib/utils";
-import { SOURCES, SourceDef, sourceByPrefix } from "./registry";
-import { getAllAlldoramasCatalog } from "./alldoramas";
-import { getMetaFromImdb, isImdbId, parseImdbId } from "./lib/imdb";
-import { getTmdbCatalog, getTmdbMeta } from "./lib/tmdbCatalog";
-import { isTmdbId } from "./lib/tmdb";
+import { Env, SourceStreamStatus } from "../lib/types";
+import { makeStreamDeduper } from "../lib/streams";
+import { SOURCES, sourceByPrefix } from "../registry";
+import type { SourceDef } from "../sources/types";
 import {
   parseSeasonEpisode,
   resolveIdentity,
-} from "./lib/seriesIdentity";
-import { resolveEpisodeIds } from "./lib/seriesMatch";
+} from "../lib/identity/seriesIdentity";
+import { resolveEpisodeIds } from "../lib/identity/seriesMatch";
 
-// ---------------------------------------------------------------------------
-// Camada de dispatch entre el router HTTP y las fuentes: dado un catalogId o
-// un id de stream (con prefijo p.ej. `dflix:`), determinar la(s) fuente(s)
-// que corresponden y delegar en ellas. getCatalog/getMeta resuelven a UNA
-// fuente; getStreams hace fan-out a TODAS las fuentes para reunir el máximo
-// de opciones de cada episodio.
-// ---------------------------------------------------------------------------
-
-export async function getCatalog(
-  catalogId: string,
-  extra: Record<string, string>,
-  env?: Env
-) {
-  if (catalogId.startsWith("alldoramas"))
-    return getAllAlldoramasCatalog(extra, env);
-  // Catálogo propio de TMDB ("Doramas (TMDB)"): ids "tmdb:{id}".
-  if (catalogId === "tmdb-doramas") return getTmdbCatalog(extra, env);
-  // El match exige límite de id (igualdad o "catalogId-"): un startsWith a
-  // secas hacía que "kisskhorg-directory" cayera en la fuente "kisskh"
-  // (kisskh.co) por ser prefijo, no en "kisskhorg" (kisskh.org).
-  const def = SOURCES.find(
-    (s) => catalogId === s.catalogId || catalogId.startsWith(`${s.catalogId}-`)
-  );
-  // Un catalogId desconocido responde vacío en vez de recaer en otra fuente:
-  // el fallback anterior (dflix) devolvía catálogo para id cualquiera y
-  // catalogRoute cacheaba cada clave nueva → escrituras KV ilimitadas.
-  return def ? def.getCatalog(extra, env) : { metas: [] };
-}
-
-export async function getMeta(id: string, tmdbKey: string, env?: Env) {
-  // Catálogo propio de TMDB: ficha es-ES con todos los episodios.
-  if (env && isTmdbId(id)) return getTmdbMeta(id, env);
-  // Ids IMDb ("tt…" o "tt:s:e"): meta ligera desde TMDB con videos "tt:s:e",
-  // para que Stremio pida stream por episodio con temporada y número.
-  if (env && isImdbId(id)) {
-    const ref = parseImdbId(id)!;
-    return getMetaFromImdb(ref, tmdbKey, env);
-  }
-  const def = sourceByPrefix(id.split(":")[0]);
-  return def ? def.getMeta(id, tmdbKey, env) : { meta: null };
-}
-
-/** Estado de una fuente en el fan-out de streams: cuántos streams devolvió
- *  (antes del dedupe — una fuente cuyos streams eran todos duplicados SÍ dio
- *  resultados) y si la promesa resolvió. Con esto el route puede explicar al
- *  usuario qué sitios se quedaron sin nada. */
-export type SourceStreamStatus = {
-  prefix: string;
-  label: string;
-  siteUrl: string;
-  count: number;
-  ok: boolean;
-};
-
+// Fan-out de streams: identidad canónica → resolución por fuente → dedupe.
 /** Tope del fan-out completo. El Worker tiene 30 s de muro y la fase de
  *  identidad ya gasta hasta 8-10 s: una fuente colgada no puede comerse la
  *  respuesta (antes `allSettled` esperaba para siempre). */
@@ -117,7 +61,7 @@ export async function getStreams(rawId: string, env: Env) {
 
   // Cada tarea conserva su fuente: sin esa atribución no se puede decir qué
   // sitio devolvió cero (el fan-out sigue siendo a TODAS las fuentes).
-  const tasks: { src: SourceDef; p: Promise<{ streams: any[] }> }[] = [];
+  const tasks: { src: SourceDef; p: ReturnType<SourceDef["getStreams"]> }[] = [];
 
   for (const s of SOURCES) {
     let id = "";

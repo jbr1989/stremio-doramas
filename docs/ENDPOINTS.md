@@ -59,7 +59,7 @@ Catálogo del board.
 
 Ficha + `videos[]` con los ids de episodio.
 
-- `tmdb:{id}` → identidad canónica (`src/lib/seriesIdentity.ts`) y fan-out a las
+- `tmdb:{id}` → identidad canónica (`src/lib/identity/seriesIdentity.ts`) y fan-out a las
   12 fuentes con el nombre ES/original de la ficha.
 - `tt{imdb}` → ficha ligera vía IMDb.
 - id de fuente → scrape de la página del sitio.
@@ -237,7 +237,7 @@ la misma IP estable.
 | `GET /mp4?url=&r=` | Relay de MP4 progresivo de la familia Dood, pasando el `Range` del cliente. `r` = Referer del host del embed (obligatorio, no es IP-bound). |
 
 La allowlist de `/streamwish` debe quedarse **idéntica** a `STREAMWISH_HOSTS_RE`
-de `src/lib/utils.ts`: un host que el Worker enruta y Deno rechaza es un stream
+de `src/lib/hosts.ts`: un host que el Worker enruta y Deno rechaza es un stream
 muerto sin log.
 
 ---
@@ -267,7 +267,7 @@ El inventario completo (clave, qué guarda, TTL, dónde se escribe y reglas de
 negativos) está en [`docs/CACHE.md`](CACHE.md).
 
 Resumen: un único binding `env.STREAM_CACHE`; `cacheGet`/`cacheSet`
-(`src/lib/utils.ts`) serializan a JSON con `expirationTtl`; las claves siguen
+(`src/lib/hosts.ts`) serializan a JSON con `expirationTtl`; las claves siguen
 `ns:vN:...`; la invalidación es por caducidad o
 `GET /cache-clear?key=<clave>`. No hay estado en memoria a nivel de módulo
 (un `Map` así creció sin límite y provocó crashes 1101).

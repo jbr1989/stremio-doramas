@@ -1,5 +1,5 @@
 import { Env } from "./types";
-import { cacheGet, cacheSet } from "./utils";
+import { cacheGet, cacheSet } from "./cache";
 import { scoreTokens, searchVariants, titleTokens } from "./titleMatch";
 
 // Re-export: los adapters y la capa IMDb importan searchVariants de aquí desde
@@ -34,7 +34,7 @@ export async function fetchWithSlugRescue(
 
 // ─── slug mapping entre sitios ──────────────────────────────────────────────
 //
-// El fan-out de getStreams (src/resolve.ts) reutiliza el epSlug del sitio origen en
+// El fan-out de getStreams (src/services/streams.ts) reutiliza el epSlug del sitio origen en
 // los demás sitios, pero cada DooPlay nombra sus episodios con su propio slug.
 // Cuando a un sitio le da 404, este módulo resuelve el slug correcto:
 //   buscar la serie por título en el sitio → raspar su lista de episodios →

@@ -1,15 +1,11 @@
-import { Env } from "../lib/types";
-import {
-  CHROME_UA,
-  cleanTitle,
-  decodeEntities,
-  fetchHtml,
-  netFetch,
-  fetchTmdb,
-} from "../lib/utils";
-import { buildSeriesMeta, genresFromBadgeBlock } from "../lib/dooplay";
+import { Env, MetaResult } from "../lib/types";
+import { CHROME_UA, netFetch } from "../lib/http";
+import { fetchTmdb } from "../lib/tmdb/legacy";
+import { fetchHtml } from "../lib/fetchHtml";
+import { cleanTitle, decodeEntities } from "../lib/html";
+import { buildSeriesMeta, genresFromBadgeBlock } from "./dooplay/parser";
 import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+import { SourceBase, SourceCard, SourceEpisode } from "./base";
 
 const DORAMASYT_BASE = "https://www.doramasyt.com";
 
@@ -433,7 +429,7 @@ class DoramaYtSource extends SourceBase {
     id: string,
     tmdbKey: string,
     env?: Env
-  ): Promise<{ meta: unknown }> {
+  ): Promise<MetaResult> {
     const slug = this.parseId(id);
     const fichaUrl = this.buildSeriesPageUrl!(slug);
     const { html, cookie, csrf } = await dytFichaWithCookie(fichaUrl, env!);

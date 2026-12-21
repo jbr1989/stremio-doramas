@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import {
+  decodeEmbedUrl,
+  findMediaUrl,
+  isDecoyUrl,
+} from "../../src/lib/extractors";
+
+describe("extractors puros", () => {
+  it("isDecoyUrl detecta URLs de ejemplo y no marca CDNs reales", () => {
+    for (const u of [
+      "https://big-buck-bunny.tk/video.mp4",
+      "https://test-videos.co.uk/vids/bigbuckbunny.mp4",
+      "https://sample-videos.com/video.mp4",
+      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/x.mp4",
+      encodeURIComponent("https://test-videos.co.uk/x.mp4"),
+    ])
+      expect(isDecoyUrl(u)).toBe(true);
+    expect(isDecoyUrl("https://cdn.example.com/video/1.m3u8")).toBe(false);
+  });
+
+  it("decodeEmbedUrl decodifica /e/<JWT> y tolera basura", () => {
+    expect(decodeEmbedUrl("https://host/watch/abc")).toBe(
+      "https://host/watch/abc"
+    );
+    expect(decodeEmbedUrl("https://host/e/no-es-jwt")).toBe(
+      "https://host/e/no-es-jwt"
+    );
+
+    const link = "https://real.example/video/master.m3u8";
+    const payload = btoa(JSON.stringify({ link: btoa(link) }))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(decodeEmbedUrl(`https://emb.example/e/header.${payload}.sig`)).toBe(
+      link
+    );
+  });
+
+  it("findMediaUrl encuentra HLS y MP4 y salta señuelos", () => {
+    expect(
+      findMediaUrl('<html>file: "https://cdn.example/serie/master.m3u8" ok</html>')
+    ).toEqual({ url: "https://cdn.example/serie/master.m3u8", isHls: true });
+
+    expect(
+      findMediaUrl('<html>src="https://cdn.example/serie/video.mp4"</html>')
+    ).toEqual({ url: "https://cdn.example/serie/video.mp4", isHls: false });
+
+    const mixed = `<html>
+      <script>var a = "https://test-videos.co.uk/decoy.mp4";</script>
+      <video src="https://cdn.example/real.mp4"></video>
+    </html>`;
+    expect(findMediaUrl(mixed)).toEqual({
+      url: "https://cdn.example/real.mp4",
+      isHls: false,
+    });
+
+    expect(
+      findMediaUrl('<script src="https://test-videos.co.uk/decoy.mp4"></script>')
+    ).toBeNull();
+    expect(findMediaUrl("<html>sin video</html>")).toBeNull();
+  });
+});

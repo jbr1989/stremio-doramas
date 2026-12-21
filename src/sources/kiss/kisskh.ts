@@ -1,9 +1,11 @@
-import { Env } from "../lib/types";
-import { kisskhKkeyFn } from "../vendor/kisskh/kisskhKey";
-import { cleanTitle, fetchHtml } from "../lib/utils";
-import { addEmbedStreams } from "../lib/extractors";
-import { denoBaseFromEnv, makeStreamDeduper } from "../lib/utils";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+import { Env } from "../../lib/types";
+import { kisskhKkeyFn } from "../../vendor/kisskh/kisskhKey";
+import { fetchHtml } from "../../lib/fetchHtml";
+import { cleanTitle } from "../../lib/html";
+import { addEmbedStreams } from "../../lib/extractors";
+import { denoBaseFromEnv } from "../../lib/hosts";
+import { makeStreamDeduper } from "../../lib/streams";
+import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSKH_BASE = "https://kisskh.co";
 // Constantes del cliente oficial (fijas en el bundle de Angular):

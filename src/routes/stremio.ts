@@ -1,25 +1,33 @@
 import { Env } from "../lib/types";
-import { TTL, cacheGet, cacheSet, json, safeDecode } from "../lib/utils";
-import { getCatalog, getMeta, getStreams, sourceRows } from "../resolve";
-import { indexMetaSeries } from "../lib/seriesIdentity";
+import { json, safeDecode } from "../lib/http";
+import { TTL, cacheGet, cacheSet } from "../lib/cache";
+import { getCatalog } from "../services/catalog";
+import { getMeta } from "../services/meta";
+import { getStreams, sourceRows } from "../services/streams";
+import { indexMetaSeries } from "../lib/identity/seriesIdentity";
 
 // ---------------------------------------------------------------------------
-// Endpoints de Stremio: catálogo, meta y streams. Comparten el patrón
-// check-the-cache-before-doing-the-work y fail-soft (respuesta parcial de
-// error en vez de HTTP 5xx, para que un fallo aislado no degrade el addon).
-// El dispatch real (a qué fuente(s) resolve el id) vive en ../resolve, que
-// se consume directo — resolve no importa nada de routes/, así que no hay
-// dependencia circular que evitar con inyección.
+// Endpoints de Stremio: catálogo, meta y streams. Cada handler hace su propio
+// match del path y devuelve null si la URL no es suya; el router de index.ts
+// solo los encadena. Comparten caché KV y fail-soft (respuesta parcial de
+// error en vez de HTTP 5xx).
 // ---------------------------------------------------------------------------
+
+const CATALOG_RE = /^\/catalog\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/;
+const META_RE = /^\/meta\/([^/]+)\/(.+)\.json$/;
+const STREAM_RE = /^\/stream\/([^/]+)\/(.+)\.json$/;
 
 /** /catalog/{type}/{catalogId}/{extra}.json — listado de series.
  *  Caché: alldoramas cuesta ~15 requests/página → 1h; el resto → TTL.catalog. */
 export async function catalogRoute(
-  catalogId: string,
-  extraStr: string,
-  query: URLSearchParams,
+  url: URL,
   env: Env
-): Promise<Response> {
+): Promise<Response | null> {
+  const catM = url.pathname.match(CATALOG_RE);
+  if (!catM) return null;
+  const catalogId = catM[2];
+  const extraStr = catM[3] ?? "";
+  const query = url.searchParams;
   const extra: Record<string, string> = {};
   if (extraStr)
     extraStr.split("&").forEach((p) => {
@@ -59,10 +67,13 @@ export async function catalogRoute(
  *  Clave v3: las metas de fuentes API enriquecidas (kissasia) traen géneros y
  *  año que el scraper no tenía — bump para no servir metas cacheados viejos. */
 export async function metaRoute(
-  id: string,
+  url: URL,
   tmdbKey: string,
   env: Env
-): Promise<Response> {
+): Promise<Response | null> {
+  const metaM = url.pathname.match(META_RE);
+  if (!metaM) return null;
+  const id = safeDecode(metaM[2]);
   const cached = await cacheGet(`meta:v3:${id}`, env.STREAM_CACHE);
   if (cached) return json(cached);
   try {
@@ -90,9 +101,12 @@ export async function metaRoute(
  *  Solo cachea si encontró ≥1 stream (un resultado vacío se re-prueba la
  *  próxima vez en vez de quedar castigado hasta el TTL). */
 export async function streamRoute(
-  id: string,
+  url: URL,
   env: Env
-): Promise<Response> {
+): Promise<Response | null> {
+  const streamM = url.pathname.match(STREAM_RE);
+  if (!streamM) return null;
+  const id = safeDecode(streamM[2]);
   const cached = await cacheGet(`stream:v5:${id}`, env.STREAM_CACHE);
   if (cached) return json(cached);
   try {

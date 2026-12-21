@@ -1,6 +1,8 @@
-import { Env } from "../lib/types";
-import { cleanTitle, denoBaseFromEnv, makeStreamDeduper } from "../lib/utils";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+import { Env, StreamList } from "../lib/types";
+import { cleanTitle } from "../lib/html";
+import { denoBaseFromEnv } from "../lib/hosts";
+import { makeStreamDeduper } from "../lib/streams";
+import { SourceBase, SourceCard, SourceEpisode } from "./base";
 import { genreLabelForMeta } from "../genres";
 import { resolveEpisodeSlug as slugResolve, searchVariants } from "../lib/slugmap";
 
@@ -441,7 +443,7 @@ export class OneTouchSource extends SourceBase {
   override async getStreams(
     rawId: string,
     env: Env
-  ): Promise<{ streams: any[] }> {
+  ): Promise<StreamList> {
     let identifier = "";
     let playId = "";
 

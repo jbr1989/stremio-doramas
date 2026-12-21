@@ -1,13 +1,10 @@
-import { Env } from "../lib/types";
-import {
-  cacheGet,
-  cacheSet,
-  cleanTitle,
-  fetchHtml,
-  denoBaseFromEnv,
-  makeStreamDeduper,
-} from "../lib/utils";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+import { Env, StreamList } from "../../lib/types";
+import { cacheGet, cacheSet } from "../../lib/cache";
+import { fetchHtml } from "../../lib/fetchHtml";
+import { cleanTitle } from "../../lib/html";
+import { denoBaseFromEnv } from "../../lib/hosts";
+import { makeStreamDeduper } from "../../lib/streams";
+import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 export const KISSKHCLUB_BASE = "https://kisskh.club";
 
@@ -307,7 +304,7 @@ export class KisskhClubSource extends SourceBase {
   }
 
   // ── Streams ──
-  override async getStreams(rawId: string, env: Env): Promise<{ streams: unknown[] }> {
+  override async getStreams(rawId: string, env: Env): Promise<StreamList> {
     let contentId = "";
     let episodeId = "";
     let epNum = "1";

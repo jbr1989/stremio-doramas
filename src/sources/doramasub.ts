@@ -1,13 +1,9 @@
 import { Env, MetaPreview } from "../lib/types";
-import {
-  cleanTitle,
-  decodeEntities,
-  fetchHtml,
-  toMetaPreview,
-} from "../lib/utils";
+import { fetchHtml } from "../lib/fetchHtml";
+import { cleanTitle, decodeEntities, toMetaPreview } from "../lib/html";
 import { genreSlug } from "../genres";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceEpisode } from "../lib/sourceBase";
+import { SourceBase, SourceEpisode } from "./base";
 
 const DORAMASUB_BASE = "https://www.doramasub.com";
 

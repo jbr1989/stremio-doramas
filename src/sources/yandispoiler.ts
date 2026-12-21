@@ -1,14 +1,16 @@
-import { Env } from "../lib/types";
-import { cleanTitle, fetchHtml, fetchTmdb } from "../lib/utils";
+import { Env, MetaResult } from "../lib/types";
+import { fetchTmdb } from "../lib/tmdb/legacy";
+import { fetchHtml } from "../lib/fetchHtml";
+import { cleanTitle } from "../lib/html";
 import {
   buildMovieMeta,
   buildSeriesMeta,
   dooplayEpisodeList,
   genresFromDooPlay,
   ogMetaFromHtml,
-} from "../lib/dooplay";
+} from "./dooplay/parser";
 import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceCard } from "../lib/sourceBase";
+import { SourceBase, SourceCard } from "./base";
 
 const YANDI_BASE = "https://yandispoiler.net";
 
@@ -303,7 +305,7 @@ export class YandiSource extends SourceBase {
     id: string,
     tmdbKey: string,
     env?: Env
-  ): Promise<{ meta: unknown }> {
+  ): Promise<MetaResult> {
     const parts = id.split(":");
     if (parts.length < 3) return { meta: null };
     const type = parts[1]; // "series" or "movie"

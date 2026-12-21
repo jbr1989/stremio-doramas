@@ -1,8 +1,12 @@
-import { Env } from "../lib/types";
-import { cleanTitle, decodeEntities, denoBaseFromEnv, fetchHtml, fetchTmdb, makeStreamDeduper } from "../lib/utils";
-import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../lib/dooplay";
-import { addEmbedStreams } from "../lib/extractors";
-import { SourceBase, SourceCard } from "../lib/sourceBase";
+import { Env, MetaResult, StreamList } from "../../lib/types";
+import { fetchTmdb } from "../../lib/tmdb/legacy";
+import { fetchHtml } from "../../lib/fetchHtml";
+import { cleanTitle, decodeEntities } from "../../lib/html";
+import { denoBaseFromEnv } from "../../lib/hosts";
+import { makeStreamDeduper } from "../../lib/streams";
+import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../dooplay/parser";
+import { addEmbedStreams } from "../../lib/extractors";
+import { SourceBase, SourceCard } from "../base";
 
 export const KISSKHORG_BASE = "https://kisskh.org";
 
@@ -115,7 +119,7 @@ export class KisskhOrgSource extends SourceBase {
   }
 
   // ── Meta ──
-  async getMeta(id: string, tmdbKey: string, env?: Env): Promise<{ meta: unknown }> {
+  async getMeta(id: string, tmdbKey: string, env?: Env): Promise<MetaResult> {
     const parts = id.split(":");
     if (parts.length < 3) return { meta: null };
     const type = parts[1]; // "series" or "movie"
@@ -216,7 +220,7 @@ export class KisskhOrgSource extends SourceBase {
   }
 
   // ── Streams (override getStreams) ──
-  async getStreams(rawId: string, env: Env): Promise<{ streams: any[] }> {
+  async getStreams(rawId: string, env: Env): Promise<StreamList> {
     // rawId puede ser:
     //  - korg:ep:{slug}-1x{N} (serie)
     //  - korg:movie:{slug} (película)

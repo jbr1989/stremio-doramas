@@ -1,8 +1,10 @@
-import { Env } from "./types";
-import { cacheGet, cacheSet, mapLimit } from "./utils";
-import { SOURCES, SourceDef } from "../registry";
+import { Env } from "../types";
+import { cacheGet, cacheSet } from "../cache";
+import { mapLimit } from "../streams";
+import { SOURCES } from "../../registry";
+import type { SourceDef } from "../../sources/types";
 import type { SeasonEpisode, SeriesIdentity } from "./seriesIdentity";
-import { scoreTitle, searchVariants } from "./titleMatch";
+import { scoreTitle, searchVariants } from "../titleMatch";
 
 // ─── Resolvedor entre fuentes ───────────────────────────────────────────────
 // Con la identidad canónica de la serie ({ tt/tmdb, nombres ES/original }),
@@ -137,7 +139,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 
 /** Resoluciones por prefijo SIN filtrar: incluye las fuentes que no tienen la
  *  serie o el episodio, con su motivo. Es lo que necesita el diagnóstico de
- *  cobertura (`src/lib/coverage.ts`) para poder decir POR QUÉ falta cada una;
+ *  cobertura (`src/lib/identity/coverage.ts`) para poder decir POR QUÉ falta cada una;
  *  `resolveEpisodeIds` se queda solo con los aciertos. */
 export async function resolveEpisodeResolutions(
   identity: SeriesIdentity,

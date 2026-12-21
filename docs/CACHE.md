@@ -13,15 +13,15 @@ namespace `STREAM_CACHE`.
 
 | Helper | Comportamiento |
 |---|---|
-| `cacheGet(key, kv)` (`src/lib/utils.ts`) | `kv.get(key)` → `JSON.parse`. Devuelve `null` si no hay binding, no existe la clave o el JSON está roto. |
-| `cacheSet(key, data, ttlSec, kv)` (`src/lib/utils.ts`) | `kv.put(key, JSON.stringify(data), { expirationTtl })`. Si falla, hace `console.log` y no lanza. |
+| `cacheGet(key, kv)` (`src/lib/cache.ts`) | `kv.get(key)` → `JSON.parse`. Devuelve `null` si no hay binding, no existe la clave o el JSON está roto. |
+| `cacheSet(key, data, ttlSec, kv)` (`src/lib/cache.ts`) | `kv.put(key, JSON.stringify(data), { expirationTtl })`. Si falla, hace `console.log` y no lanza. |
 | `GET /cache-clear?key=<completa>` (`src/index.ts`) | Borra **una** clave. No hay barrido por prefijo ni endpoint de listado. |
 
 Convenciones:
 
 - Formato `ns:vN:...`; la negativa se distingue por el infijo `nx`
   (p. ej. `seriesmap:v1nx:`).
-- Los TTL están repartidos entre `TTL` de `src/lib/utils.ts` y constantes
+- Los TTL están repartidos entre `TTL` de `src/lib/cache.ts` y constantes
   locales de cada módulo (`TTL.catalog` 10 min, `TTL.meta` 2 h,
   `TTL.metaNeg` 10 min, `TTL.stream` 30 min).
 - **No hay estado en memoria a nivel de módulo**: un `Map` así creció sin
@@ -52,8 +52,8 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
-| `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
-| `seriesmap:v1:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
+| `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/identity/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
+| `seriesmap:v1:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
 | `seriesmap:v1nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,5 | No se escribe si la búsqueda lanzó error/timeout. |
 | `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
 | `epmap:v1nx:{site}:{title}` | — | — | **Nunca se escribe actualmente** | El código la **lee** (`if (neg) return null`) pero no hay ningún `cacheSet` con `negKey`. Documentarla como inerte. |
@@ -69,7 +69,7 @@ Convenciones:
   `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...,"1x8":"light-shop-1x8"}`
 - `epmap:v1nx:dsub:light shop entre la vida y la muerte` → (no se escribe; si existiera, `true`)
 
-## 3. TMDB (`src/lib/tmdb.ts`, `src/lib/tmdbCatalog.ts`)
+## 3. TMDB (`src/lib/tmdb/client.ts`, `src/lib/tmdb/match.ts`, `src/lib/tmdb/catalog.ts`)
 
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ Convenciones:
 | `tmdb:detail:v1:{id}` | JSON crudo de `/tv/{id}?language=es-ES` (incluye `seasons[]`) | **7 d** | `tmdbTvDetail` | |
 | `tmdb:season:v1:{id}:{season}` | Array de episodios de la temporada (es-ES) | **7 d** | `tmdbSeason` | Solo si la temporada trae episodios. |
 | `tmdb:meta:v1:{id}` | `{ meta }` con `videos` `tmdb:{id}:{s}:{e}` | **7 d** | `getTmdbMeta` | Solo si `meta.name` tiene valor. |
-| `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) | `computeCoverage` (`src/lib/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
+| `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) | `computeCoverage` (`src/lib/identity/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
 
 **Ejemplos**
 
@@ -96,7 +96,7 @@ Convenciones:
 - `tmdb:cover:v1:291496` →
   `{"tmdbId":291496,"key":"tt:tt36955608","sxe":"1x1","at":1797281637525,"found":4,"checked":12,"sources":{"dlat":{"id":"dlat:acaramelados-1x1"},"dplay":{"reason":"no-series"},"yandi":{"id":"yandi:ep:our-sticky-love-1x1"},"dflix":{"reason":"no-series"},"tudorama":{"id":"tudorama:our-sticky-love-1x1"},"pandrama":{"reason":"no-series"},"dyt":{"id":"dyt:acaramelados-latino-1x1"},"dsub":{"reason":"no-series"},"kisskh":{"reason":"no-series"},"onetouch":{"reason":"no-series"},"korg":{"reason":"no-series"},"kclub":{"reason":"no-series"}}}`
 
-## 4. IMDb (`src/lib/imdb.ts`)
+## 4. IMDb (`src/lib/identity/imdb.ts`)
 
 | Clave | Qué guarda | TTL | Notas |
 |---|---|---|---|

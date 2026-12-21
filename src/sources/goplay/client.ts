@@ -1,13 +1,8 @@
 import puppeteer from "@cloudflare/puppeteer";
-import {
-  browserRenderingReady,
-  cacheGet,
-  cacheSet,
-  CHROME_UA,
-  netFetch,
-  renderPage,
-} from "./utils";
-import type { Env } from "./types";
+import { CHROME_UA, netFetch } from "../../lib/http";
+import { cacheGet, cacheSet } from "../../lib/cache";
+import { browserRenderingReady, renderPage } from "../../lib/render";
+import type { Env } from "../../lib/types";
 
 /**
  * Cliente GoPlay.su — toda la I/O de la fuente gplay vive aquí (la clase en

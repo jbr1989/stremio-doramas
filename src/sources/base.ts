@@ -1,15 +1,12 @@
-import { Env, MetaPreview } from "./types";
-import {
-  denoBaseFromEnv,
-  fetchHtml,
-  fetchTmdb,
-  makeStreamDeduper,
-  mapLimit,
-  toMetaPreview,
-} from "./utils";
+import { Env, MetaPreview, MetaResult, StreamList } from "../lib/types";
+import { fetchTmdb } from "../lib/tmdb/legacy";
+import { fetchHtml } from "../lib/fetchHtml";
+import { toMetaPreview } from "../lib/html";
+import { denoBaseFromEnv } from "../lib/hosts";
+import { makeStreamDeduper, mapLimit } from "../lib/streams";
 import { genreSlug } from "../genres";
-import { buildSeriesMeta, ogMetaFromHtml } from "./dooplay";
-import { addEmbedStreams } from "./extractors";
+import { buildSeriesMeta, ogMetaFromHtml } from "./dooplay/parser";
+import { addEmbedStreams } from "../lib/extractors";
 
 /** Tarjeta de catálogo del hook parseCards. El id completo lo arma la base
  * con `cardId(entry)` ("{prefix}:{slug}", con hook para ids de 3 segmentos). */
@@ -157,7 +154,7 @@ export abstract class SourceBase {
     env?: Env
   ): Promise<string[]>;
 
-  async getStreams(rawId: string, env: Env): Promise<{ streams: unknown[] }> {
+  async getStreams(rawId: string, env: Env): Promise<StreamList> {
     const slug = this.parseId(rawId);
     const html = await this.fetchEpisodePage(slug, env);
     if (!html) return { streams: [] };
@@ -334,7 +331,7 @@ export abstract class SourceBase {
     id: string,
     tmdbKey: string,
     env?: Env
-  ): Promise<{ meta: unknown }> {
+  ): Promise<MetaResult> {
     const slug = this.parseId(id);
     const data = await this.fetchMetaPage(slug, env);
     if (!data) return { meta: null };

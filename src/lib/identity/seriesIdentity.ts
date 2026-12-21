@@ -1,5 +1,5 @@
-import { Env } from "./types";
-import { cacheGet, cacheSet } from "./utils";
+import { Env } from "../types";
+import { cacheGet, cacheSet } from "../cache";
 import { getImdbSeries, isImdbId, parseImdbId } from "./imdb";
 import {
   isTmdbId,
@@ -7,8 +7,8 @@ import {
   tmdbFindByTitle,
   tmdbSeriesById,
   tmdbSlugHint,
-} from "./tmdb";
-import { normTitle } from "./titleMatch";
+} from "../tmdb";
+import { normTitle } from "../titleMatch";
 
 // ─── Identidad canónica de una serie ────────────────────────────────────────
 // Pivote entre un id de cualquier fuente y las fuentes del registro: { tt, tmdbId,

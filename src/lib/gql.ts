@@ -9,7 +9,7 @@
 //             error final, así el worst case es budgetMs y no N × timeoutMs.
 // Endpoint y lista de espejos los define el llamador (es conocimiento del
 // sitio). Único cliente hoy: doramasflix (user-api.seriesapi.co).
-import { CHROME_UA, netFetch } from "./utils";
+import { CHROME_UA, netFetch } from "./http";
 
 /** Una petición GraphQL contra UN origen. Falla (throw) si el origen no
  *  responde, responde HTTP != 2xx, o el backend devuelve errors[]. */

@@ -1,11 +1,7 @@
 import { Env } from "../lib/types";
-import {
-  browserRenderingReady,
-  denoBaseFromEnv,
-  DOOD_HOSTS_RE,
-  json,
-  STREAMWISH_HOSTS_RE,
-} from "../lib/utils";
+import { json } from "../lib/http";
+import { browserRenderingReady } from "../lib/render";
+import { denoBaseFromEnv, DOOD_HOSTS_RE, STREAMWISH_HOSTS_RE } from "../lib/hosts";
 import {
   extractSavefiles,
   extractMixdrop,
@@ -17,7 +13,7 @@ import {
   mediaflowHostForEmbed,
   mediaflowStreamUrl,
 } from "../lib/mediaflow";
-import { CHROME_UA } from "../lib/utils";
+import { CHROME_UA } from "../lib/http";
 
 // ---------------------------------------------------------------------------
 // /debug-extractor — prueba un extractor individual autodetectado por la

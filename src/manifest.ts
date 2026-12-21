@@ -1,4 +1,4 @@
-import { allDoramasGenreOptions } from "./alldoramas";
+import { allDoramasGenreOptions } from "./services/alldoramas";
 
 const ADDON_ID = "com.doramasweb.stremio";
 
@@ -6,7 +6,7 @@ const ADDON_ID = "com.doramasweb.stremio";
 // catálogo único mezcla los géneros maestros (src/genres.ts, criterio
 // Opción B: términos del registry propio de cada sitio) con un "Solo
 // <fuente>" por sitio, que filtra directamente a esa fuente sin fan-out
-// (detalle en src/alldoramas.ts).
+// (detalle en src/services/alldoramas.ts).
 type CatalogExtra = {
   name: string;
   isRequired: boolean;
@@ -34,11 +34,11 @@ export const MANIFEST = {
   resources: ["catalog", "meta", "stream"],
   types: ["series", "movie"],
   // Dos filas en el board: "Todos los Doramas" (consolida las fuentes activas
-  // del registro con fan-out + dedupe en src/alldoramas.ts, dropdown con
+  // del registro con fan-out + dedupe en src/services/alldoramas.ts, dropdown con
   // géneros maestros y un "Solo <fuente>") y "Doramas (TMDB)", catálogo
   // propio con identidad canónica. Los catálogos por sitio que había aquí
   // desaparecieron del board; sus endpoints /catalog siguen resolviendo en
-  // src/resolve.ts para clientes con el manifest cacheado.
+  // src/services/catalog.ts para clientes con el manifest cacheado.
   catalogs: [
     {
       type: "series",
@@ -48,7 +48,7 @@ export const MANIFEST = {
     },
     // Catálogo propio desde TMDB (no depende de ningún sitio): en emisión +
     // populares, ids "tmdb:{id}". Cada episodio se resuelve en las fuentes
-    // activas con el nombre ES/original de la ficha TMDB (src/lib/seriesMatch.ts).
+    // activas con el nombre ES/original de la ficha TMDB (src/lib/identity/seriesMatch.ts).
     {
       type: "series",
       id: "tmdb-doramas",

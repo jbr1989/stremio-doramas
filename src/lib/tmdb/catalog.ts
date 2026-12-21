@@ -1,6 +1,7 @@
-import { Env } from "./types";
-import { cacheGet, cacheSet, mapLimit } from "./utils";
-import { getAllAlldoramasCatalog } from "../alldoramas";
+import { Env } from "../types";
+import { cacheGet, cacheSet } from "../cache";
+import { mapLimit } from "../streams";
+import { getAllAlldoramasCatalog } from "../../services/alldoramas";
 import {
   TMDB_BACKDROP,
   TMDB_IMG,
@@ -14,7 +15,7 @@ import {
   tmdbTvDetail,
   type TmdbMatchVia,
   type TmdbSeries,
-} from "./tmdb";
+} from "./index";
 
 // ─── Catálogo "Doramas (TMDB)" ──────────────────────────────────────────────
 // El listado sale de las NOVEDADES DE LAS FUENTES (el mismo fan-out y la misma

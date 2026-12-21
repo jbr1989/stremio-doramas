@@ -303,7 +303,7 @@ async function resolveByse(embedUrl: string, H: ByseHelpers): Promise<string | n
  * también — la confirmación real la hace resolveByse sondeando
  * /api/videos/<code>/embed/details (502 "no compatible" si no es la familia).
  * Hosts prohibidos: locales/privados (cierre básico ante abuso del proxy).
- * Mantener sincronizada con BYSE_SHAPE_RE en src/lib/utils.ts. */
+ * Mantener sincronizada con BYSE_SHAPE_RE en src/lib/hosts.ts. */
 function byseAllowlisted(embedUrl: string): boolean {
   if (!/^https?:\/\/[^/"']+\/e\/[a-z0-9-]{6,20}(?:$|\/|\?|#)/i.test(embedUrl)) {
     return false;

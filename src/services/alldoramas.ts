@@ -1,10 +1,10 @@
-import { Env } from "./lib/types";
-import { cleanTitle } from "./lib/utils";
-import { genreSlug, masterGenreLabels } from "./genres";
+import { Env } from "../lib/types";
+import { cleanTitle } from "../lib/html";
+import { genreSlug, masterGenreLabels } from "../genres";
 import {
   DIRECTORY_SOURCES as SOURCES,
   DirectorySource,
-} from "./registry";
+} from "../registry";
 
 // ─── Catálogo consolidado "Todos los Doramas" ───────────────────────────────
 // Orquesta los catálogos ya existentes en paralelo, fusiona, y de-duplica por

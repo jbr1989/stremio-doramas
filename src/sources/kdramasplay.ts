@@ -1,9 +1,11 @@
 import { Env } from "../lib/types";
-import { CHROME_UA, cleanTitle, fetchHtml, netFetch } from "../lib/utils";
-import { dooPlayerEmbeds, dooplayEpisodeList, dooplayEpThumbs } from "../lib/dooplay";
+import { CHROME_UA, netFetch } from "../lib/http";
+import { fetchHtml } from "../lib/fetchHtml";
+import { cleanTitle } from "../lib/html";
+import { dooPlayerEmbeds, dooplayEpisodeList, dooplayEpThumbs } from "./dooplay/parser";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
 import { YandiSource } from "./yandispoiler";
-import { SourceCard } from "../lib/sourceBase";
+import { SourceCard } from "./base";
 
 const KPLAY_BASE = "https://kdramasplay.com";
 

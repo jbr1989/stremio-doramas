@@ -1,14 +1,15 @@
-import { Env } from "../lib/types";
-import { cleanTitle, racerFetch } from "../lib/utils";
+import { Env } from "../../lib/types";
+import { racerFetch } from "../../lib/http";
+import { cleanTitle } from "../../lib/html";
 import {
   dooPlayerEmbeds,
   dooplayEpisodeList,
   dooplayEpThumbs,
   genresFromDooPlay,
   ogMetaFromHtml,
-} from "../lib/dooplay";
-import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceCard, SourceEpisode } from "../lib/sourceBase";
+} from "./parser";
+import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../../lib/slugmap";
+import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 interface DoramaSource {
   prefix: string;

@@ -1,18 +1,11 @@
-import { Env, MetaPreview } from "../lib/types";
+import { Env, MetaPreview, MetaResult } from "../lib/types";
 import { genreLabelForMeta, genreSlug } from "../genres";
-import {
-  cacheGet,
-  cacheSet,
-  CHROME_UA,
-  decodeEntities,
-  denoBaseFromEnv,
-  DOOD_HOSTS_RE,
-  fetchTmdb,
-  makeStreamDeduper,
-  racerFetch,
-  STREAMWISH_HOSTS_RE,
-  toMetaPreview,
-} from "../lib/utils";
+import { CHROME_UA, racerFetch } from "../lib/http";
+import { cacheGet, cacheSet } from "../lib/cache";
+import { fetchTmdb } from "../lib/tmdb/legacy";
+import { decodeEntities, toMetaPreview } from "../lib/html";
+import { denoBaseFromEnv, DOOD_HOSTS_RE, STREAMWISH_HOSTS_RE } from "../lib/hosts";
+import { makeStreamDeduper } from "../lib/streams";
 import { extractDood, extractMp4upload } from "../lib/extractors";
 import {
   mediaflowExtractorUrl,
@@ -20,7 +13,7 @@ import {
   mediaflowHostForEmbed,
   mediaflowStreamUrl,
 } from "../lib/mediaflow";
-import { SourceBase } from "../lib/sourceBase";
+import { SourceBase } from "./base";
 const PANDRAMA_BASE = "https://pandrama.vip";
 
 // /explorar acepta filters=<encodeURIComponent(btoa(JSON))>. mainTypes id 2
@@ -45,7 +38,7 @@ function pandramaExplorePath(genres?: number[]): string {
 
 const PANDRAMA_PAGE_SIZE = 48;
 
-// El fan-out de src/resolve.ts consulta las demás fuentes con un slug canónico
+// El fan-out de src/services/streams.ts consulta las demás fuentes con un slug canónico
 // "titulo-NxM", pero los IDs pandrama son videos (`pandrama:{titleId}:ep:{videoId}`).
 // Resuelve el video a episodio vía /ver/{videoId} (que trae
 // episodePage.title.slug y episode.season_number/episode_number) y cachea el
@@ -211,7 +204,7 @@ class PandramaSource extends SourceBase {
     id: string,
     tmdbKey: string,
     env?: Env
-  ): Promise<{ meta: unknown }> {
+  ): Promise<MetaResult> {
     // id format: pandrama:{titleId}:{slug} or pandrama:{titleId}
     const raw = id.slice("pandrama:".length);
     const parts = raw.split(":");
