@@ -1,5 +1,6 @@
 import { Env } from "../lib/types";
 import { browserRenderingReady, json } from "../lib/utils";
+import { mediaflowFromEnv } from "../lib/mediaflow";
 import { debugAll, debugExtract } from "./check";
 import { debugExtractor } from "./extractor";
 import { debugHost, debugRender } from "./network";
@@ -47,6 +48,7 @@ export async function handleDebug(
       tmdbKey: tmdbKey ? "set" : "not set",
       kvBinding: env.STREAM_CACHE ? "set" : "not set",
       fetchProxy: (env.FETCH_PROXY_URL || "").trim() || "not set",
+      mediaflow: mediaflowFromEnv(env)?.base || "not set",
       browserRendering: browserRenderingReady(env)
         ? "enabled"
         : "disabled (manual only)",

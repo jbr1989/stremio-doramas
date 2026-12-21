@@ -14,6 +14,12 @@ import {
   toMetaPreview,
 } from "../lib/utils";
 import { extractDood, extractMp4upload } from "../lib/extractors";
+import {
+  mediaflowExtractorUrl,
+  mediaflowFromEnv,
+  mediaflowHostForEmbed,
+  mediaflowStreamUrl,
+} from "../lib/mediaflow";
 import { SourceBase } from "../lib/sourceBase";
 const PANDRAMA_BASE = "https://pandrama.vip";
 
@@ -339,10 +345,42 @@ class PandramaSource extends SourceBase {
     const epPage = data?.loaders?.episodePage;
     if (!epPage) return { streams: [] };
 
-    const altVideos: any[] = epPage.alternative_videos || [];
-    if (altVideos.length === 0 && epPage.current_video) {
-      altVideos.push(epPage.current_video);
+    const rawAlt: any[] = epPage.alternative_videos || [];
+    if (rawAlt.length === 0 && epPage.current_video) {
+      rawAlt.push(epPage.current_video);
     }
+
+    // El sitio mudó los servers a `src: ""` + `sealed_src` firmado
+    // (/api/v1/videos/{id}/source?expires=…&signature=…), que devuelve
+    // {id, src, type}. Se resuelve en paralelo (directo + relay Deno) antes
+    // de clasificar; si falla, el server se queda sin src y se salta.
+    const altVideos = await Promise.all(
+      rawAlt.map(async (v) => {
+        if (v?.src || !v?.sealed_src) return v;
+        try {
+          const sealedUrl = String(v.sealed_src).startsWith("http")
+            ? String(v.sealed_src)
+            : `${PANDRAMA_BASE}${v.sealed_src}`;
+          const txt = await racerFetch(sealedUrl, env, {
+            headers: {
+              "User-Agent": CHROME_UA,
+              Referer: `${PANDRAMA_BASE}/ver/${videoId}`,
+              Accept: "application/json, text/plain, */*",
+            },
+            minLen: 10,
+            directTimeoutMs: 7000,
+            proxyTimeoutMs: 9000,
+          });
+          const data = JSON.parse(txt);
+          if (data?.src) {
+            return { ...v, src: String(data.src), type: data.type || v.type };
+          }
+        } catch (e) {
+          console.log(`[pandrama] sealed_src falló para ${v?.id}: ${e}`);
+        }
+        return v;
+      })
+    );
 
     const denoBase = denoBaseFromEnv(env);
     const { add, streams } = makeStreamDeduper();
@@ -358,6 +396,7 @@ class PandramaSource extends SourceBase {
       if (
         src.includes(".m3u8") ||
         v.type === "shaka" ||
+        src.includes("pandrama.vip/hls") ||
         src.includes("pandrama.tv/hls")
       ) {
         add({
@@ -378,21 +417,34 @@ class PandramaSource extends SourceBase {
         continue;
       }
 
-      // Família Dood: MP4 vía pass_md5, relay /mp4 en Deno
+      // Família Dood: MP4 vía pass_md5, relay mediaflow (/proxy/stream,
+      // preferido) o /mp4 en Deno.
       if (DOOD_HOSTS_RE.test(src)) {
         const u = await extractDood(src, env);
-        if (u && denoBase) {
-          const doodOrigin = (() => {
-            try {
-              return new URL(src).origin;
-            } catch {
-              return "https://playmogo.com/";
-            }
-          })();
+        const doodOrigin = (() => {
+          try {
+            return new URL(src).origin;
+          } catch {
+            return "https://playmogo.com/";
+          }
+        })();
+        const mf = mediaflowFromEnv(env);
+        const relayUrl = u
+          ? mf
+            ? mediaflowStreamUrl(mf, u, {
+                referer: doodOrigin,
+                origin: doodOrigin,
+                "user-agent": CHROME_UA,
+              })
+            : denoBase
+              ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(
+                  doodOrigin
+                )}`
+              : ""
+          : "";
+        if (relayUrl) {
           add({
-            url: `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(
-              doodOrigin
-            )}`,
+            url: relayUrl,
             name: "Pandrama MP4",
             title: `▶ dood (${serverName}) — Pandrama`,
             behaviorHints: {
@@ -449,6 +501,24 @@ class PandramaSource extends SourceBase {
           });
           continue;
         }
+      }
+
+      // Extractor de mediaflow (mixdrop…): /extractor/video.<ext> con
+      // redirect al stream proxeado.
+      const mfTarget = mediaflowHostForEmbed(src);
+      const mf = mediaflowFromEnv(env);
+      if (mf && mfTarget) {
+        add({
+          url: mediaflowExtractorUrl(mf, mfTarget.host, src, mfTarget.ext),
+          name: `Pandrama ${mfTarget.ext === "m3u8" ? "HLS" : "MP4"}`,
+          title: `▶ ${mfTarget.label} (${serverName}) — Pandrama`,
+          behaviorHints: {
+            notWebReady: false,
+            filename: `episode.${mfTarget.ext}`,
+            bingeGroup: `pandrama-${mfTarget.binge}`,
+          },
+        });
+        continue;
       }
 
       add({

@@ -49,3 +49,12 @@ FETCH_PROXY_URL=
 # (o POST /debug-goplay con el header en el body). Ver docs/CONFIG.md.
 GOPLAY_COOKIES=
 
+# Relay mediaflow-proxy-light self-hosted (Docker) para streams: proxy de MP4
+# (Dood con Range/Referer), extractores adicionales (mixdrop) y fallback HLS.
+# Opcional: sin MEDIAFLOW_URL el Worker sigue usando denoBase/externalUrl igual
+# que antes. En local apunta al Docker de tu servidor (p. ej.
+# http://192.168.6.6:8888); en produccion define MEDIAFLOW_URL como variable y
+# MEDIAFLOW_API_PASSWORD como secret (wrangler secret put MEDIAFLOW_API_PASSWORD).
+MEDIAFLOW_URL=
+MEDIAFLOW_API_PASSWORD=
+

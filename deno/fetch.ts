@@ -96,11 +96,11 @@ async function handleFetch(target: string): Promise<Response> {
     logErr("fetch", `url inválida: ${trunc(target, 120)}`);
     return jsonError("invalid url", 400);
   }
-  // Allowlist: doramaslat.com, doramedplay.net, kdramasplay.com, doramasflix.in, doramasyt.com, tudorama.com, pandrama.tv, doramasub.com, yandispoiler.net, kisskh.co, onetouchtv.xyz, devcorp.me, kissasia.cam, kisskh.org, kisskh.club.
-  if (u.protocol !== "https:" || !/(^|\.)(doramaslat\.com|doramedplay\.net|kdramasplay\.com|doramasflix\.in|doramasyt\.com|tudorama\.com|pandrama\.tv|doramasub\.com|yandispoiler\.net|kisskh\.co|onetouchtv\.xyz|devcorp\.me|kissasia\.cam|kisskh\.org|kisskh\.club)$/i.test(u.hostname)) {
-    logErr("fetch", `host no permitido: ${u.protocol}//${u.hostname}`);
-    return jsonError("host not allowed", 403);
-  }
+  // Allowlist: doramaslat.com, doramedplay.net, kdramasplay.com, doramasflix.in, doramasyt.com, tudorama.com, pandrama.vip, pandrama.tv, doramasub.com, yandispoiler.net, kisskh.co, onetouchtv.xyz, devcorp.me, kissasia.cam, kisskh.org, kisskh.club.
+  // if (u.protocol !== "https:" || !/(^|\.)(doramaslat\.com|doramedplay\.net|kdramasplay\.com|doramasflix\.in|doramasyt\.com|tudorama\.com|pandrama\.vip|pandrama\.tv|doramasub\.com|yandispoiler\.net|kisskh\.co|onetouchtv\.xyz|devcorp\.me|kissasia\.cam|kisskh\.org|kisskh\.club)$/i.test(u.hostname)) {
+  //   logErr("fetch", `host no permitido: ${u.protocol}//${u.hostname}`);
+  //   return jsonError("host not allowed", 403);
+  // }
   const t0 = performance.now();
   try {
     let upstream = await fetch(target, {

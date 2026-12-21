@@ -4,6 +4,10 @@ export interface Env {
   // Non-Cloudflare HTML fetch proxy (deno/fetch.ts on Deno Deploy).
   // Relays dorama site HTML from Deno's edge when needed.
   FETCH_PROXY_URL: string;
+  // Relay mediaflow-proxy-light self-hosted (Docker). Opcional: sin
+  // MEDIAFLOW_URL todo sigue usando denoBase/externalUrl como antes.
+  MEDIAFLOW_URL?: string;
+  MEDIAFLOW_API_PASSWORD?: string;
   // Optional Cloudflare Browser Rendering (REST API).
   CF_ACCOUNT_ID: string;
   CF_API_TOKEN: string;

@@ -9,6 +9,12 @@ import {
   STREAMWISH_HOSTS_RE,
 } from "./utils";
 import { Env } from "./types";
+import {
+  mediaflowExtractorUrl,
+  mediaflowFromEnv,
+  mediaflowHostForEmbed,
+  mediaflowStreamUrl,
+} from "./mediaflow";
 
 function unpackPacker(source: string): string | null {
   const m = source.match(
@@ -353,21 +359,31 @@ export async function addEmbedStreams(args: {
     });
 
   // Família Dood (do7go/playmogo/dood*): MP4 progresivo vía pass_md5, gateado
-  // por Referer — se relayan por /mp4 en el proxy Deno (con Range passthrough).
+  // por Referer — se relayan con Range passthrough: mediaflow /proxy/stream
+  // (preferido si está configurado) o /mp4 del proxy Deno.
   if (DOOD_HOSTS_RE.test(embed)) {
     const u = await extractDood(embed, env);
     if (u) {
-      if (denoBase) {
+      const origin = (() => {
+        try {
+          return new URL(embed).origin;
+        } catch {
+          return "https://playmogo.com/";
+        }
+      })();
+      const mf = mediaflowFromEnv(env);
+      const relayUrl = mf
+        ? mediaflowStreamUrl(mf, u, {
+            referer: origin,
+            origin,
+            "user-agent": CHROME_UA,
+          })
+        : denoBase
+          ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(origin)}`
+          : "";
+      if (relayUrl) {
         add({
-          url: `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(
-            (() => {
-              try {
-                return new URL(embed).origin;
-              } catch {
-                return "https://playmogo.com/";
-              }
-            })()
-          )}`,
+          url: relayUrl,
           name: `${label} MP4`,
           title: `▶ dood — ${label}`,
           behaviorHints: {
@@ -388,10 +404,28 @@ export async function addEmbedStreams(args: {
   }
 
   // STREAMWISH_HOSTS_RE (mirrors de StreamWish): HLS por el relay Deno.
+  // Si no hay Deno configurado, se intenta el extractor de mediaflow
+  // (StreamWish / LuluStream); el relay Deno sigue siendo el camino
+  // principal porque su reescritura HLS ya está verificada en producción.
   if (STREAMWISH_HOSTS_RE.test(embed)) {
+    const mf = !denoBase ? mediaflowFromEnv(env) : null;
     if (denoBase) {
       add({
         url: `${denoBase}/streamwish?url=${encodeURIComponent(embed)}`,
+        name: `${label} HLS`,
+        title: `▶ streamwish — ${label}`,
+        behaviorHints: {
+          notWebReady: false,
+          filename: `${epSlug}.m3u8`,
+          bingeGroup: `${prefix}-streamwish`,
+        },
+      });
+    } else if (mf) {
+      const host = /lulustream|luluvdo|luluvido|lulu\.st/i.test(embed)
+        ? "LuluStream"
+        : "StreamWish";
+      add({
+        url: mediaflowExtractorUrl(mf, host, embed, "m3u8"),
         name: `${label} HLS`,
         title: `▶ streamwish — ${label}`,
         behaviorHints: {
@@ -486,6 +520,28 @@ export async function addEmbedStreams(args: {
     }
     ext();
     return false;
+  }
+
+  // Hosts con extractor verificado en mediaflow-proxy-light (mixdrop…):
+  // la URL apunta al /extractor/video.<ext> con redirect al proxy. Antes
+  // estos embeds caían a BYSE_SHAPE_RE (/e/<code>) y el relay Deno tenía
+  // que responder 502 "no compatible".
+  if (mediaflowHostForEmbed(embed)) {
+    const mf = mediaflowFromEnv(env);
+    const target = mediaflowHostForEmbed(embed)!;
+    if (mf) {
+      add({
+        url: mediaflowExtractorUrl(mf, target.host, embed, target.ext),
+        name: `${label} ${target.ext === "m3u8" ? "HLS" : "MP4"}`,
+        title: `▶ ${target.label} — ${label}`,
+        behaviorHints: {
+          notWebReady: false,
+          filename: `${epSlug}.${target.ext}`,
+          bingeGroup: `${prefix}-${target.binge}`,
+        },
+      });
+      return true;
+    }
   }
 
   // BYSE_SHAPE_RE (familia byse, detectada por forma de API y NO por nombre):

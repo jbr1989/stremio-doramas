@@ -1,5 +1,5 @@
 import { Env } from "../lib/types";
-import { TTL, cacheGet, cacheSet, json } from "../lib/utils";
+import { TTL, cacheGet, cacheSet, json, safeDecode } from "../lib/utils";
 import { getCatalog, getMeta, getStreams, sourceRows } from "../resolve";
 import { indexMetaSeries } from "../lib/seriesIdentity";
 
@@ -16,9 +16,18 @@ import { indexMetaSeries } from "../lib/seriesIdentity";
  *  Caché: alldoramas cuesta ~15 requests/página → 1h; el resto → TTL.catalog. */
 export async function catalogRoute(
   catalogId: string,
-  extra: Record<string, string>,
+  extraStr: string,
+  query: URLSearchParams,
   env: Env
 ): Promise<Response> {
+  const extra: Record<string, string> = {};
+  if (extraStr)
+    extraStr.split("&").forEach((p) => {
+      const [k, v] = p.split("=");
+      if (k && v) extra[k] = safeDecode(v);
+    });
+  if (query.get("search")) extra.search = query.get("search")!;
+  if (query.get("genre")) extra.genre = query.get("genre")!;
   const cacheKey = `catalog:${catalogId}:${extra.search || ""}:${
     extra.genre || ""
   }:${extra.skip || ""}`;

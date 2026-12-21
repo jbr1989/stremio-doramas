@@ -11,6 +11,13 @@ import {
   extractMixdrop,
   extractStreamwish,
 } from "../lib/extractors";
+import {
+  mediaflowExtractorUrl,
+  mediaflowFromEnv,
+  mediaflowHostForEmbed,
+  mediaflowStreamUrl,
+} from "../lib/mediaflow";
+import { CHROME_UA } from "../lib/utils";
 
 // ---------------------------------------------------------------------------
 // /debug-extractor — prueba un extractor individual autodetectado por la
@@ -71,7 +78,18 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "mixdrop",
     match: (u) => /mixdrop/i.test(u),
-    run: async (testUrl) => ({ streamUrl: await extractMixdrop(testUrl) }),
+    run: async (testUrl, _request, env) => {
+      const streamUrl = await extractMixdrop(testUrl);
+      const mf = mediaflowFromEnv(env);
+      const target = mediaflowHostForEmbed(testUrl);
+      return {
+        streamUrl,
+        mediaflowUrl:
+          mf && target
+            ? mediaflowExtractorUrl(mf, target.host, testUrl, target.ext)
+            : null,
+      };
+    },
   },
   {
     name: "dood",
@@ -81,6 +99,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
       const { extractDood } = await import("../lib/extractors");
       const mp4 = await extractDood(testUrl, env);
       const denoBase = denoBaseFromEnv(env);
+      const mf = mediaflowFromEnv(env);
       const origin = (() => {
         try {
           return new URL(testUrl).origin;
@@ -92,6 +111,13 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
         streamUrl: mp4,
         proxyUrl: mp4 && denoBase
           ? `${denoBase}/mp4?url=${encodeURIComponent(mp4)}&r=${encodeURIComponent(origin)}`
+          : null,
+        mediaflowUrl: mp4 && mf
+          ? mediaflowStreamUrl(mf, mp4, {
+              referer: origin,
+              origin,
+              "user-agent": CHROME_UA,
+            })
           : null,
         browserRendering: browserRenderingReady(env) ? "enabled" : "disabled",
       };

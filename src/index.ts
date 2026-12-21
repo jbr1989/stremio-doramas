@@ -70,27 +70,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  const catM = path.match(
-    /^\/catalog\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/
-  );
-  if (catM) {
-    const [, , catalogId, extraStr] = catM;
-    const extra: Record<string, string> = {};
-    if (extraStr)
-      extraStr.split("&").forEach((p) => {
-        const [k, v] = p.split("=");
-        if (k && v) extra[k] = safeDecode(v);
-      });
-    if (url.searchParams.get("search"))
-      extra.search = url.searchParams.get("search")!;
-    if (url.searchParams.get("genre"))
-      extra.genre = url.searchParams.get("genre")!;
-    return catalogRoute(catalogId, extra, env);
-  }
+  const catM = path.match(/^\/catalog\/([^/]+)\/([^/]+?)(?:\/([^/]+))?\.json$/);
+  if (catM) return catalogRoute(catM[2], catM[3] ?? "", url.searchParams, env);
 
   const metaM = path.match(/^\/meta\/([^/]+)\/(.+)\.json$/);
-  if (metaM)
-    return metaRoute(safeDecode(metaM[2]), tmdbKey, env);
+  if (metaM) return metaRoute(safeDecode(metaM[2]), tmdbKey, env);
 
   const streamM = path.match(/^\/stream\/([^/]+)\/(.+)\.json$/);
   if (streamM) return streamRoute(safeDecode(streamM[2]), env);

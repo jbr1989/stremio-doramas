@@ -22,6 +22,12 @@ TMDB_KEY     = ""
 FETCH_PROXY_URL = "http://localhost:8000/fetch"
 # FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
 
+# Relay mediaflow-proxy-light self-hosted (Docker). Opcional: sin
+# MEDIAFLOW_URL el Worker usa denoBase/externalUrl como antes. En local se
+# define en .dev.vars; en produccion, MEDIAFLOW_URL como variable y
+# MEDIAFLOW_API_PASSWORD como secret (wrangler secret put MEDIAFLOW_API_PASSWORD).
+# MEDIAFLOW_URL = "http://192.168.6.6:8888"
+
 # For production, override it in the Cloudflare dashboard (Settings >
 # Variables) or with `wrangler deploy --var FETCH_PROXY_URL:<url>`.
 # Cloudflare Browser Rendering (optional). Set your account id here (or via

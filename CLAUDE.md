@@ -2,7 +2,7 @@
 
 Cloudflare Worker que sirve el protocolo de addon de Stremio (`com.doramas.stremio`,
 v1.0.0) para **fuentes de doramas**: doramaslat.com, doramedplay.net,
-kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.tv, doramasyt.com y doramasub.com. Archivo
+kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com y doramasub.com. Archivo
 principal: `src/index.ts` (router HTTP), con la camada de dispatch a fuentes en
 `src/resolve.ts`, las rutas de producción en `src/routes/` (`stremio.ts`,
 `proxy.ts`) y el tooling de diagnóstico en `src/debug/`; más un servicio
@@ -189,6 +189,13 @@ dejes la variante vieja detrás:
   `<li class="dooplay_player_option" data-post data-nume data-type>` → POST a
   `admin-ajax.php` con `action=doo_player_ajax` → `{"embed_url": "…"}` → resolver
   el host del embed (`resolveDoramaEmbed` / `resolveKplayEmbed`).
+- **Pandrama**: el sitio es `pandrama.vip` (el `/fetch` de `deno/fetch.ts`
+  mantiene `pandrama.vip` y el viejo `pandrama.tv` en su allowlist). Sus
+  `alternative_videos` llegan con `src: ""` y un `sealed_src` firmado
+  (`/api/v1/videos/{id}/source?expires=…&signature=…`) que devuelve
+  `{id, src, type}`: `getStreams` lo resuelve en paralelo con `racerFetch`
+  (`minLen: 10`) antes de clasificar cada server (si no, todos los servers se
+  saltan y la fuente da 0 streams).
 - Extractores por host en `src/lib/extractors.ts` (`extractMp4upload`, `extractHexload`,
   `extractSavefiles`, `extractMixdrop`, `extractStreamwish`, `extractDood`).
   Añade un host nuevo escribiendo otro extractor manual, no buscando un navegador.
@@ -202,9 +209,22 @@ dejes la variante vieja detrás:
   `deno/fetch.ts`), así la extracción y cada segmento comparten la única IP estable
   de Deno; el Worker solo apunta a Stremio hacia `${denoBase}/savefiles?code=…` o
   `${denoBase}/streamwish?url=…` (`denoBase` se deriva recortando `/fetch` del
-  final de `FETCH_PROXY_URL`). mixdrop queda como `externalUrl` (la IP del usuario
-  lo resuelve). El CDN HLS de StreamWish (`premilkyway.com`) ya está en la
-  allowlist de `/hls`.
+  final de `FETCH_PROXY_URL`). El CDN HLS de StreamWish (`premilkyway.com`) ya está
+  en la allowlist de `/hls`.
+- **Relay mediaflow-proxy-light (opcional, `MEDIAFLOW_URL` + `MEDIAFLOW_API_PASSWORD`)**:
+  `src/lib/mediaflow.ts` construye URLs hacia un Docker self-hosted (por ahora en
+  LAN, `http://192.168.6.6:8888`). Sin `MEDIAFLOW_URL` todo cae a `denoBase`/
+  `externalUrl` como antes. Cuando está configurado: (1) los MP4 de la familia Dood
+  (tras `extractDood` del Worker) se relayan por `/proxy/stream` con
+  `h_referer`/`h_origin`/`h_user-agent` (Range/206 verificado) en vez de
+  `${denoBase}/mp4`; (2) los embeds mixdrop reconocidos por
+  `mediaflowHostForEmbed` (probado con `mixdrop.top` y `m1xdrop.bz`) se sirven vía
+  `/extractor/video.mp4?host=Mixdrop&…&redirect_stream=true`, antes de la rama
+  `BYSE_SHAPE_RE` (que antes los capturaba por forma `/e/<code>`); (3) fallback de
+  StreamWish si no hay Deno. Solo se exponen extractores verificados en vivo:
+  Voe/Okru/Streamtape/FileLions fallaron en la prueba local (no añadirlos sin
+  re-verificar). `/debug` muestra `mediaflow` y `/debug-extractor` devuelve
+  `mediaflowUrl` para mixdrop/dood.
 - `unpackPacker` revierte el packing `eval(function(p,a,c,k,e,d){…})` de Dean
   Edwards — reúsalo para cualquier host que mande su config así. Existe una copia
   en `deno/fetch.ts` para StreamWish; las dos copias hoy no resuelven el diccionario
@@ -246,8 +266,10 @@ es IP-bound** (con Referer responde 206 sin token query). Flujo:
 si hay challenge) → rama `DOOD_HOSTS_RE` en `addEmbedStreams` y en el loop de
 pandrama → stream `url = ${denoBase}/mp4?url=…&r=<origin>` → relay `/mp4` en
 deno/fetch.ts (pasa el `Range` del cliente, sin timeout para no cortar el
-body; allowlist `doodMp4HostAllowed`). Sin denoBase queda como externalUrl.
-Sincronizado con la allowlist de /mp4 en deno/fetch.ts.
+body; allowlist `doodMp4HostAllowed`). Si `MEDIAFLOW_URL` está configurado, el
+relay es `${MEDIAFLOW_URL}/proxy/stream?d=…&h_referer=<origin>&h_origin=<origin>&h_user-agent=<UA>`
+(`mediaflowStreamUrl`, 206 con Range verificado); sin denoBase ni mediaflow
+queda como externalUrl. Sincronizado con la allowlist de /mp4 en deno/fetch.ts.
 
 ## Allowlist de StreamWish (un contrato, 2 copias)
 
