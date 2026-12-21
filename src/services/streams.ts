@@ -7,6 +7,7 @@ import {
   resolveIdentity,
 } from "../lib/identity/seriesIdentity";
 import { resolveEpisodeIds } from "../lib/identity/seriesMatch";
+import { normTitle } from "../lib/titleMatch";
 
 // Fan-out de streams: identidad canónica → resolución por fuente → dedupe.
 /** Tope del fan-out completo. El Worker tiene 30 s de muro y la fase de
@@ -42,6 +43,16 @@ export async function getStreams(rawId: string, env: Env) {
   let epSlug = "";
   if (def) {
     epSlug = (await def.toEpSlug(rawId, env)) || "";
+  } else if (identity) {
+    // Id sin fuente (tt/tmdb): mismo fallback de slug que los ids de fuente,
+    // usando el primer nombre que produzca un slug ASCII válido.
+    for (const name of identity.names) {
+      const slug = normTitle(name).replace(/\s+/g, "-");
+      if (slug) {
+        epSlug = `${slug}-${sxe.s}x${sxe.e}`;
+        break;
+      }
+    }
   }
 
   // Resolución por fuente ANTES del fan-out; la de origen se salta porque su
@@ -53,8 +64,8 @@ export async function getStreams(rawId: string, env: Env) {
         sxe,
         env,
         new Set([originPrefix]),
-        // Sin slug canónico de respaldo (ids `tmdb:`) no hay segunda
-        // oportunidad: se le da algo más de presupuesto a la resolución.
+        // Con slug canónico de respaldo hay segunda oportunidad en el fan-out;
+        // sin él se da algo más de presupuesto a la resolución.
         epSlug ? 8000 : 10000
       )
     : new Map<string, string>();

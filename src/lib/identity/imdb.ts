@@ -80,20 +80,31 @@ export async function fetchImdbSeries(
       const hit = data.tv_results?.[0];
       if (!hit?.id) throw new Error("sin tv_results");
 
-      const details = await netFetch(
-        "tmdb",
-        `${TMDB_BASE}/tv/${hit.id}?api_key=${tmdbKey}&language=es-ES&append_to_response=alternative_titles`,
-        { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
-      ).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const [details, detailsEn]: [any, any] = await Promise.all([
+        netFetch(
+          "tmdb",
+          `${TMDB_BASE}/tv/${hit.id}?api_key=${tmdbKey}&language=es-ES&append_to_response=alternative_titles`,
+          { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
+        ).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        // El nombre en inglés (el que usan los sitios) solo sale con en-US:
+        // en es-ES TMDB devuelve el título doblado/coreano y alternative_titles
+        // no siempre incluye el inglés.
+        netFetch(
+          "tmdb",
+          `${TMDB_BASE}/tv/${hit.id}?api_key=${tmdbKey}&language=en-US`,
+          { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
+        ).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      ]);
       const d: any = details;
       const name = (d?.name || hit.name || "").trim();
       const originalName = (d?.original_name || hit.original_name || "").trim();
+      const enName = String(detailsEn?.name || "").trim();
       const alt = Array.isArray(d?.alternative_titles?.results)
         ? d.alternative_titles.results
             .map((r: any) => String(r?.title || "").trim())
             .filter(Boolean)
         : [];
-      const names = [...new Set([name, originalName, ...alt].filter(Boolean))];
+      const names = [...new Set([enName, name, originalName, ...alt].filter(Boolean))];
 
       return {
         imdbId,
@@ -152,14 +163,14 @@ export async function fetchImdbSeries(
   }
 }
 
-/** Ficha IMDb → nombre, con caché KV `imdb:v2:{tt}` y caché negativa
+/** Ficha IMDb → nombre, con caché KV `imdb:v3:{tt}` y caché negativa
  *  explícita (`name` vacío = el tt no es una serie conocida). */
 export async function getImdbSeries(
   imdbId: string,
   tmdbKey: string,
   env: Env
 ): Promise<ImdbSeriesInfo | null> {
-  const key = `imdb:v2:${imdbId}`;
+  const key = `imdb:v3:${imdbId}`;
   const cached = (await cacheGet(key, env.STREAM_CACHE)) as ImdbSeriesInfo | null;
   if (cached) return cached.name ? cached : null;
   const info = await fetchImdbSeries(imdbId, tmdbKey);

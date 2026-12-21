@@ -120,7 +120,7 @@ export async function resolveIdentity(
       env
     );
     if (!s?.name) return null;
-    let names = [s.name, s.originalName, ...(s.names || [])];
+    let names = [...(s.names || []), s.name, s.originalName];
     // Si la entrada no trae names: completar con la ficha TMDB cacheada
     // (alternative_titles incluidos).
     if (!s.names?.length && s.tmdbId) {
@@ -193,7 +193,24 @@ export async function resolveIdentity(
   }
 
   const title = titleFromSlug(rawId);
-  return title ? makeIdentity({ names: [title] }) : null;
+  if (!title) return null;
+  // Sin índice (p. ej. /stream directo sin abrir antes la ficha): intentar
+  // TMDB por el slug para que la identidad sea la misma que la del id IMDb.
+  const s = await tmdbFindByTitle(
+    title,
+    undefined,
+    env,
+    tmdbSlugHint(videoBase(rawId))
+  );
+  if (s) {
+    return makeIdentity({
+      imdbId: s.imdbId || undefined,
+      tmdbId: s.tmdbId,
+      names: [title, ...s.names],
+      year: s.year,
+    });
+  }
+  return makeIdentity({ names: [title] });
 }
 
 /** Escribe el índice seriesinfo para una ficha ya construida (metaRoute):

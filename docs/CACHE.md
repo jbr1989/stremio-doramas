@@ -100,12 +100,12 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Notas |
 |---|---|---|---|
-| `imdb:v2:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) | El negativo se devuelve como `null` al leer. |
+| `imdb:v3:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) | El negativo se devuelve como `null` al leer. |
 | `imdb:v1eps:{tt}` | `videos[]`: `{ id: "tt:s:e", name, season, episode }` | **30 d** | Se genera desde Cinemeta o desde `/tv/{id}` de TMDB en `getMetaFromImdb`. |
 
 **Ejemplos**
 
-- `imdb:v2:tt20877972` →
+- `imdb:v3:tt20877972` →
   `{"imdbId":"tt20877972","tmdbId":0,"name":"The Office (SA)","originalName":"The Office (SA)","poster":"https://live.metahub.space/poster/small/tt20877972/img","background":"...","description":"In a postal service company in Riyadh...","year":"2022","cinemetaVideos":[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1}, ...]}`
 - `imdb:v1eps:tt20877972` →
   `[{"id":"tt20877972:1:1","name":"The Office (SA) · Episodio 1","season":1,"episode":1},{"id":"tt20877972:1:2","name":"The Office (SA) · Episodio 2","season":1,"episode":2}, ...]`
@@ -151,7 +151,7 @@ Convenciones:
   aceptable. Error de red ⇒ no se cachea.
 - `seriesmap:v2nx`: `true` solo en `no-series` limpio (todas las búsquedas
   respondieron y ninguna llegó a 0,5). Error/timeout ⇒ no.
-- `imdb:v2`: objeto vacío con `name: ""`.
+- `imdb:v3`: objeto vacío con `name: ""`.
 - `stream:v5`: no se escribe si no hay streams reales.
 - `catalog:`: no se escribe si no hay metas.
 - `epmap:v1nx`: declarada y leída, sin escritura.
