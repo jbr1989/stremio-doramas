@@ -7,3 +7,4 @@ https://github.com/kunolabs/yukistreams-addon
 https://github.com/dudu-martins/brazilcam4-nuvio
 https://github.com/Pigamer37/animeflv-stremio-addon
 https://github.com/bruizr/AnimeLatam
+https://github.com/palinko91/nuvio-magyar-http

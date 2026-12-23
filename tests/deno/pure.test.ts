@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeVoePayload,
+  embedRouteFor,
+  savefilesCodeFrom,
+  mediaflowExtractorUrl,
+  mediaflowHostFor,
   doodMp4HostAllowed,
   famRe,
   hlsHostAllowed,
   rewriteM3u8,
   unpackPacker,
+  voeFileCode,
+  voeHopTarget,
+  voePayloadFrom,
 } from "../../deno/pure";
+import { VOE_EMBED_RE } from "../../src/lib/hosts";
 
 describe("famRe — ancla por etiqueta", () => {
   it("acepta la familia y rechaza substrings", () => {
@@ -66,5 +75,112 @@ describe("rewriteM3u8", () => {
         "&r=" +
         encodeURIComponent("https://ref.example/")
     );
+  });
+});
+
+// ─── VOE ─────────────────────────────────────────────────────────────────────
+// Encoder inverso de decodeVoePayload: JSON → b64 → invertir → +3 → b64 → ROT13.
+function b64EncUtf8(s: string): string {
+  let bin = "";
+  for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function voeEncode(obj: unknown): string {
+  const x1 = b64EncUtf8(JSON.stringify(obj));
+  const x2 = x1.split("").reverse().join("");
+  const x3 = x2.split("").map((c) => String.fromCharCode(c.charCodeAt(0) + 3)).join("");
+  const x4 = b64EncUtf8(x3);
+  return x4.replace(/[a-zA-Z]/g, (c) => {
+    const base = c <= "Z" ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+}
+
+describe("VOE", () => {
+  const obj = { file_code: "sbkdfn6ud5b3", source: "https://cdn.example/master.m3u8?x=1", title: "Episodio ñ" };
+
+  it("decodeVoePayload invierte el encoder (roundtrip, UTF-8 incluido)", () => {
+    expect(decodeVoePayload(voeEncode(obj))).toEqual(obj);
+  });
+  it("decodeVoePayload devuelve null con basura", () => {
+    expect(decodeVoePayload("!!!no-es-payload!!!")).toBeNull();
+    expect(decodeVoePayload("")).toBeNull();
+  });
+  it("voePayloadFrom saca el payload del <script type=application/json>", () => {
+    const html = '<html><script type="application/json">["ABC123"]</script></html>';
+    expect(voePayloadFrom(html)).toBe("ABC123");
+    expect(voePayloadFrom("<html>sin payload</html>")).toBeNull();
+  });
+  it("voeHopTarget saca el destino del redirect por JavaScript", () => {
+    const html = "<script>window.location.href = 'https://brittanytotalunder.com/e/sbkdfn6ud5b3';</script>";
+    expect(voeHopTarget(html)).toBe("https://brittanytotalunder.com/e/sbkdfn6ud5b3");
+    expect(voeHopTarget("<html></html>")).toBeNull();
+  });
+  it("voeFileCode normaliza el código del embed", () => {
+    expect(voeFileCode("https://voe.sx/e/SBKDFN6UD5B3")).toBe("sbkdfn6ud5b3");
+    expect(voeFileCode("https://voe.sx/inicio")).toBeNull();
+  });
+  it("VOE_EMBED_RE reconoce voe.sx/e/<code> y no byse", () => {
+    expect(VOE_EMBED_RE.test("https://voe.sx/e/sbkdfn6ud5b3")).toBe(true);
+    expect(VOE_EMBED_RE.test("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBe(false);
+  });
+  it("el CDN de VOE está en la allowlist de /hls y rechaza suplantaciones", () => {
+    expect(hlsHostAllowed("usercontent-media-cdn-abc.latencywriter-uplink.com")).toBe(true);
+    expect(hlsHostAllowed("latencywriter-uplink.evil.com")).toBe(false);
+  });
+});
+
+describe("embedRouteFor", () => {
+  it("voe.sx/e/<code> va a voe (también con www)", () => {
+    expect(embedRouteFor("https://voe.sx/e/sbkdfn6ud5b3")).toBe("voe");
+    expect(embedRouteFor("https://www.voe.sx/e/sbkdfn6ud5b3")).toBe("voe");
+  });
+  it("voe.sx con forma no válida no cae en byse", () => {
+    expect(embedRouteFor("https://voe.sx/e/bad-dash")).toBeNull();
+  });
+  it("otro host /e/<code> va a byse", () => {
+    expect(embedRouteFor("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBe("byse");
+  });
+  it("rechaza http, rutas sin /e/ y basura", () => {
+    expect(embedRouteFor("http://bysevepoin.com/e/sbkdfn6ud5b3")).toBeNull();
+    expect(embedRouteFor("https://example.com/inicio")).toBeNull();
+    expect(embedRouteFor("no es url")).toBeNull();
+  });
+});
+
+describe("mixdrop vía mediaflow", () => {
+  it("embedRouteFor manda mixdrop a mixdrop", () => {
+    expect(embedRouteFor("https://mixdrop.top/e/abc123")).toBe("mixdrop");
+    expect(embedRouteFor("https://m1xdrop.bz/e/abc123")).toBe("mixdrop");
+  });
+  it("mediaflowExtractorUrl construye el extractor con contraseña y redirect", () => {
+    const u = mediaflowExtractorUrl("https://mf.example/", "p w", "Mixdrop", "https://mixdrop.top/e/abc123", "mp4");
+    expect(u).toBe("https://mf.example/extractor/video.mp4?host=Mixdrop&d=https%3A%2F%2Fmixdrop.top%2Fe%2Fabc123&api_password=p%20w&redirect_stream=true");
+    expect(mediaflowHostFor("https://example.com/e/abc")).toBeNull();
+  });
+});
+
+describe("streamwish vía embedRouteFor", () => {
+  it("familia StreamWish y espejos lulu van a streamwish", () => {
+    expect(embedRouteFor("https://streamwish.to/e/abc123")).toBe("streamwish");
+    expect(embedRouteFor("https://www.lulu.st/e/abc123")).toBe("streamwish");
+    expect(embedRouteFor("https://luluvdo.com/e/abc123")).toBe("streamwish");
+  });
+  it("no confunde substrings", () => {
+    expect(embedRouteFor("https://evilstreamwish.example/e/abc123")).toBe("byse");
+    expect(embedRouteFor("https://do7go.com/e/abc123")).toBe("byse");
+  });
+});
+
+describe("savefiles vía embedRouteFor", () => {
+  it("savefiles y streamhls van a savefiles, antes que byse", () => {
+    expect(embedRouteFor("https://savefiles.com/e/abc123xyz")).toBe("savefiles");
+    expect(embedRouteFor("https://streamhls.to/e/abc123xyz")).toBe("savefiles");
+  });
+  it("extrae el código con los prefijos conocidos", () => {
+    expect(savefilesCodeFrom("https://streamhls.to/e/abc123xyz")).toBe("abc123xyz");
+    expect(savefilesCodeFrom("https://savefiles.com/embed-abc123xyz.html")).toBe("abc123xyz");
+    expect(savefilesCodeFrom("https://savefiles.com/abc123?x=1")).toBe("abc123");
+    expect(savefilesCodeFrom("https://savefiles.com/ab")).toBeNull();
   });
 });

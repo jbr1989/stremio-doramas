@@ -3,13 +3,6 @@ import { Env } from "./types";
 export const CHALLENGE_HOSTS_RE =
   /(?:^|\.)(?:dsvplay\.com|do7go\.com|playmogo\.com)$/i;
 
-/** Hosts/mirrors de StreamWish admitidos por el relay Deno (/streamwish).
- * Incluye la familia "filelions" (lulu) — embeds que hace hop entre dominios
- * (lulustream→luluvdo) y sirve master.m3u8 en CDN cdn-tnmr.* (verificado en
- * sondas reales: unresolved con extractStreamwish tal cual).
- * Mantener sincronizada con la allowlist de /streamwish en deno/fetch.ts. */
-export const STREAMWISH_HOSTS_RE =
-  /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido|lulu\.st/i;
 
 /**.Hosts de la família Dood (do7go/playmogo/dood*): NO son StreamWish — sirven
  * un MP4 progresivo vía pass_md5 y el gate del MP4 es Referer (no IP-bound).
@@ -18,7 +11,7 @@ export const STREAMWISH_HOSTS_RE =
 export const DOOD_HOSTS_RE = /dood|do7go|playmogo|ds2play|dsvplay/i;
 
 /** Familia "byse": la puerta del player hace challenge/attest (ECDSA P-256) +
- * PoW y devuelve el m3u8 cifrado, que el relay Deno resuelve íntegro (/byse,
+ * PoW y devuelve el m3u8 cifrado, que el relay Deno resuelve íntegro (/embed,
  * ver deno/byse.ts) porque el token es ASN-bound.
  *
  * Detección POR FORMA de API (clones y dominios rotando incluidos), no por
@@ -27,7 +20,11 @@ export const DOOD_HOSTS_RE = /dood|do7go|playmogo|ds2play|dsvplay/i;
  * rama byse se evalúa AL FINAL de addEmbedStreams (extractors.ts), cuando ya
  * ninguna otra familia matcheó, y el relay Deno confirma el host sondeando
  * /api/videos/<code>/embed/details (502 "no compatible" si no es la familia).
- * Mantener sincronizada con la allowlist de /byse en deno/byse.ts. */
+ * Mantener sincronizada con la lógica de embedRouteFor en deno/pure.ts. */
+/** Embed público de VOE (voe.sx/e/<code>): la fuente sale del payload de la página
+ * y la resuelve el relay Deno (/embed). */
+export const VOE_EMBED_RE = /^https?:\/\/(?:www\.)?voe\.sx\/e\/[a-z0-9]{6,20}(?:$|[/?#])/i;
+
 export const BYSE_SHAPE_RE =
   /^https?:\/\/[^/"']+\/e\/[a-z0-9-]{6,20}(?:$|\/|\?|#)/i;
 

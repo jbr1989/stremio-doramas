@@ -104,6 +104,13 @@ export abstract class SourceBase {
 
   /** Fetch genérico de página (default fetchHtml; sobrecargar si la fuente
    * tiene fetcher propio — racer, GraphQL, bootstrapData…). */
+  /** Cuerpo de la búsqueda. Sin try/catch: un fallo de red debe propagarse
+   *  (findSeriesId lo trata como error y no escribe la caché negativa).
+   *  Las fuentes con API propia (onetouch) lo sobrescriben. */
+  protected async fetchSearchBody(url: string, env: Env): Promise<string> {
+    return fetchHtml(url, env);
+  }
+
   protected async fetchBody(url: string, env: Env): Promise<string> {
     try {
       return await fetchHtml(url, env);
@@ -252,7 +259,7 @@ export abstract class SourceBase {
       // de red debe propagarse para que findSeriesId no lo tome por "sin resultados"
       // y no escriba la caché negativa de 7 días.
       const cards = this.parseCards(
-        await fetchHtml(this.buildSearchUrl(q), env!)
+        await this.fetchSearchBody(this.buildSearchUrl(q), env!)
       );
       const filtered = this.filterCards
         ? this.filterCards(cards, q, true)

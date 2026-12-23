@@ -1,35 +1,13 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   BYSE_SHAPE_RE,
   DOOD_HOSTS_RE,
-  STREAMWISH_HOSTS_RE,
   denoBaseFromEnv,
   hostFromEmbed,
 } from "../../src/lib/hosts";
 import type { Env } from "../../src/lib/types";
 
 describe("hosts", () => {
-  it("STREAMWISH_HOSTS_RE acepta mirrors de StreamWish y rechaza Dood", () => {
-    for (const host of [
-      "streamwish.to",
-      "embedwish.com",
-      "wishfast.net",
-      "sfastwish.com",
-      "swishsrv.com",
-      "streamaly.com",
-      "streamis.com",
-      "flaswish.com",
-      "lulustream.com",
-      "luluvdo.com",
-      "luluvido.com",
-      "lulu.st",
-    ])
-      expect(STREAMWISH_HOSTS_RE.test(host)).toBe(true);
-    expect(STREAMWISH_HOSTS_RE.test("do7go.com")).toBe(false);
-    expect(STREAMWISH_HOSTS_RE.test("playmogo.com")).toBe(false);
-    expect(STREAMWISH_HOSTS_RE.test("example.com")).toBe(false);
-  });
 
   it("DOOD_HOSTS_RE acepta la familia Dood", () => {
     for (const host of [
@@ -74,17 +52,6 @@ describe("hosts", () => {
     expect(denoBaseFromEnv(undefined)).toBe("");
   });
 
-  it("la allowlist de /streamwish en deno/fetch.ts está sincronizada", () => {
-    const deno = readFileSync(
-      new URL("../../deno/fetch.ts", import.meta.url),
-      "utf8"
-    );
-    const m = deno.match(/famRe\("(streamwish[^"]+)"\)/);
-    expect(m).not.toBeNull();
-    // Worker: STREAMWISH_HOSTS_RE sin anclar sobre URL; Deno: tokens anclados.
-    // Las listas de tokens deben coincidir (lulu\.st va aparte en Deno).
-    expect(m![1]).toBe(STREAMWISH_HOSTS_RE.source.replace("|lulu\\.st", ""));
-  });
 });
 // Regresión: la allowlist de Deno ancla por etiqueta (mismo helper famRe).
 describe("allowlist anclada de deno/fetch.ts", () => {

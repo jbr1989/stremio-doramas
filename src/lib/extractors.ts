@@ -1,13 +1,7 @@
 import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
 import { fetchHtml } from "./fetchHtml";
-import { hostFromEmbed, DOOD_HOSTS_RE, BYSE_SHAPE_RE, STREAMWISH_HOSTS_RE } from "./hosts";
+import { hostFromEmbed, DOOD_HOSTS_RE, VOE_EMBED_RE } from "./hosts";
 import { Env } from "./types";
-import {
-  mediaflowExtractorUrl,
-  mediaflowFromEnv,
-  mediaflowHostForEmbed,
-  mediaflowStreamUrl,
-} from "./mediaflow";
 
 function unpackPacker(source: string): string | null {
   const m = source.match(
@@ -364,16 +358,9 @@ export async function addEmbedStreams(args: {
           return "https://playmogo.com/";
         }
       })();
-      const mf = mediaflowFromEnv(env);
-      const relayUrl = mf
-        ? mediaflowStreamUrl(mf, u, {
-            referer: origin,
-            origin,
-            "user-agent": CHROME_UA,
-          })
-        : denoBase
-          ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(origin)}`
-          : "";
+      const relayUrl = denoBase
+        ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(origin)}`
+        : "";
       if (relayUrl) {
         add({
           url: relayUrl,
@@ -394,71 +381,6 @@ export async function addEmbedStreams(args: {
     }
     ext();
     return false;
-  }
-
-  // STREAMWISH_HOSTS_RE (mirrors de StreamWish): HLS por el relay Deno.
-  // Si no hay Deno configurado, se intenta el extractor de mediaflow
-  // (StreamWish / LuluStream); el relay Deno sigue siendo el camino
-  // principal porque su reescritura HLS ya está verificada en producción.
-  if (STREAMWISH_HOSTS_RE.test(embed)) {
-    const mf = !denoBase ? mediaflowFromEnv(env) : null;
-    if (denoBase) {
-      add({
-        url: `${denoBase}/streamwish?url=${encodeURIComponent(embed)}`,
-        name: `${label} HLS`,
-        title: `▶ streamwish — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.m3u8`,
-          bingeGroup: `${prefix}-streamwish`,
-        },
-      });
-    } else if (mf) {
-      const host = /lulustream|luluvdo|luluvido|lulu\.st/i.test(embed)
-        ? "LuluStream"
-        : "StreamWish";
-      add({
-        url: mediaflowExtractorUrl(mf, host, embed, "m3u8"),
-        name: `${label} HLS`,
-        title: `▶ streamwish — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.m3u8`,
-          bingeGroup: `${prefix}-streamwish`,
-        },
-      });
-    } else {
-      ext();
-    }
-    return true;
-  }
-
-  // savefiles/streamhls → HLS firmado al relay Deno. El strip de "embed-"/
-  // ".html" lo necesita doramasyt; en los demás códigos es no-op.
-  if (/savefiles\.com|streamhls\.to/i.test(embed)) {
-    const code = embed
-      .split(/savefiles\.com\/|streamhls\.to\//)
-      .pop()
-      ?.replace(/^e\//, "")
-      .replace(/^embed-/, "")
-      .replace(/\.html$/, "")
-      .split(/[/?]/)[0]
-      ?.trim();
-    if (denoBase && code && code.length > 3) {
-      add({
-        url: `${denoBase}/savefiles?code=${encodeURIComponent(code)}`,
-        name: `${label} HLS`,
-        title: `▶ savefiles — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.m3u8`,
-          bingeGroup: `${prefix}-savefiles`,
-        },
-      });
-    } else {
-      ext();
-    }
-    return true;
   }
 
   if (embed.includes("mp4upload.com")) {
@@ -519,38 +441,35 @@ export async function addEmbedStreams(args: {
   // la URL apunta al /extractor/video.<ext> con redirect al proxy. Antes
   // estos embeds caían a BYSE_SHAPE_RE (/e/<code>) y el relay Deno tenía
   // que responder 502 "no compatible".
-  if (mediaflowHostForEmbed(embed)) {
-    const mf = mediaflowFromEnv(env);
-    const target = mediaflowHostForEmbed(embed)!;
-    if (mf) {
-      add({
-        url: mediaflowExtractorUrl(mf, target.host, embed, target.ext),
-        name: `${label} ${target.ext === "m3u8" ? "HLS" : "MP4"}`,
-        title: `▶ ${target.label} — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.${target.ext}`,
-          bingeGroup: `${prefix}-${target.binge}`,
-        },
-      });
-      return true;
-    }
-  }
 
-  // BYSE_SHAPE_RE (familia byse, detectada por forma de API y NO por nombre):
-  // rama de ÚLTIMA opción — otras familias (streamwish/dood/streamtape) usan
-  // /e/ también, así que solo se evalúa cuando ninguna matcheó. El relay Deno
-  // confirma el host sondeando /api/videos/<code>/embed/details y responde 502
-  // "no compatible" si no es la familia, para que Stremio ofrezca otra ruta.
-  if (denoBase && BYSE_SHAPE_RE.test(embed)) {
+
+  // VOE: la fuente está en el payload cifrado de la página; el relay Deno
+  // (/embed) la decodifica. Va antes que byse para no caer en su regla genérica.
+  if (denoBase && VOE_EMBED_RE.test(embed)) {
     add({
-      url: `${denoBase}/byse?url=${encodeURIComponent(embed)}`,
+      url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
       name: `${label} HLS`,
-      title: `▶ byse — ${label}`,
+      title: `▶ voe — ${label}`,
       behaviorHints: {
         notWebReady: false,
         filename: `${epSlug}.m3u8`,
-        bingeGroup: `${prefix}-byse`,
+        bingeGroup: `${prefix}-voe`,
+      },
+    });
+    return true;
+  }
+
+  // Lo que no tiene extractor propio (byse, VOE y cualquier embed nuevo) va a Deno:
+  // /embed decide con embedRouteFor si lo puede resolver y responde 404 si no.
+  if (denoBase) {
+    add({
+      url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
+      name: `${label} HLS`,
+      title: `▶ ${label}`,
+      behaviorHints: {
+        notWebReady: false,
+        filename: `${epSlug}.m3u8`,
+        bingeGroup: `${prefix}-embed`,
       },
     });
     return true;

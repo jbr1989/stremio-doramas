@@ -31,6 +31,13 @@ class KisskhSource extends SourceBase {
   // son "kisskh:{dramaId}" y no llevan el marcador "ep:".
   readonly epIdPattern = "ep:\\d+";
 
+  // El id de episodio es numérico (API). Un slug no se puede convertir en id:
+  // el fan-out (streams.ts) usaba el default "kisskh:{slug}" y pedía
+  // Episode/<slug>.png (400). Sin id → la fuente se salta.
+  override buildId(_epSlug: string): string {
+    return "";
+  }
+
   // ── Fetch: toda la fuente narra el API con allowShort (respuestas cortas
   // válidas del JSON — el default de fetchHtml las trataría como fracaso). ──
   protected override async fetchBody(url: string, env: Env): Promise<string> {
@@ -153,6 +160,8 @@ class KisskhSource extends SourceBase {
     }
 
     if (!epId) return { streams: [] };
+    // Solo ids numéricos: cualquier otra cosa no existe en la API.
+    if (!/^\d+$/.test(epId)) return { streams: [] };
 
     // (2026) /api/Episode/<id> fue retirada del sitio (responde la SPA HTML).
     // Endpoint firmado: /api/DramaList/Episode/<epId>.png con kkey calculado

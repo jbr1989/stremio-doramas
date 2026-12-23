@@ -1,7 +1,7 @@
 import { Env } from "../lib/types";
 import { json } from "../lib/http";
 import { browserRenderingReady } from "../lib/render";
-import { denoBaseFromEnv, DOOD_HOSTS_RE, STREAMWISH_HOSTS_RE } from "../lib/hosts";
+import { denoBaseFromEnv, DOOD_HOSTS_RE } from "../lib/hosts";
 import {
   extractSavefiles,
   extractMixdrop,
@@ -57,15 +57,15 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   },
   {
     name: "streamwish",
-    // Mirrors de StreamWish (ver STREAMWISH_HOSTS_RE): HLS por el relay Deno.
-    match: (u) => STREAMWISH_HOSTS_RE.test(u),
+    // Mirrors de StreamWish: el relay Deno (/embed) decide la familia.
+    match: (u) => /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido|lulu\.st/i.test(u),
     run: async (testUrl, _request, env) => {
       const streamUrl = await extractStreamwish(testUrl);
       const denoBase = denoBaseFromEnv(env);
       return {
         streamUrl,
         denoUrl: denoBase
-          ? `${denoBase}/streamwish?url=${encodeURIComponent(testUrl)}`
+          ? `${denoBase}/embed?url=${encodeURIComponent(testUrl)}`
           : null,
         ipBound: true,
       };

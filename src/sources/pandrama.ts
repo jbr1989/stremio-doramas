@@ -4,13 +4,11 @@ import { CHROME_UA, racerFetch } from "../lib/http";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { decodeEntities, toMetaPreview } from "../lib/html";
-import { denoBaseFromEnv, DOOD_HOSTS_RE, STREAMWISH_HOSTS_RE } from "../lib/hosts";
+import { denoBaseFromEnv, DOOD_HOSTS_RE } from "../lib/hosts";
 import { makeStreamDeduper } from "../lib/streams";
 import { extractDood, extractMp4upload } from "../lib/extractors";
 import {
-  mediaflowExtractorUrl,
   mediaflowFromEnv,
-  mediaflowHostForEmbed,
   mediaflowStreamUrl,
 } from "../lib/mediaflow";
 import { SourceBase } from "./base";
@@ -456,28 +454,6 @@ class PandramaSource extends SourceBase {
         continue;
       }
 
-      // StreamWish & mirrors (sincronizado con deno/fetch.ts)
-      if (STREAMWISH_HOSTS_RE.test(src)) {
-        if (denoBase) {
-          add({
-            url: `${denoBase}/streamwish?url=${encodeURIComponent(src)}`,
-            name: "Pandrama HLS",
-            title: `▶ ${serverName} — Pandrama`,
-            behaviorHints: {
-              notWebReady: false,
-              filename: "episode.m3u8",
-              bingeGroup: "pandrama-streamwish",
-            },
-          });
-        } else {
-          add({
-            externalUrl: src,
-            name: "Pandrama 🌐",
-            title: `🌐 ${serverName} — Pandrama`,
-          });
-        }
-        continue;
-      }
 
       if (src.includes("mp4upload.com")) {
         const u = await extractMp4upload(src);
@@ -496,20 +472,13 @@ class PandramaSource extends SourceBase {
         }
       }
 
-      // Extractor de mediaflow (mixdrop…): /extractor/video.<ext> con
-      // redirect al stream proxeado.
-      const mfTarget = mediaflowHostForEmbed(src);
-      const mf = mediaflowFromEnv(env);
-      if (mf && mfTarget) {
+      // Sin extractor propio: Deno decide (/embed).
+      if (denoBase) {
         add({
-          url: mediaflowExtractorUrl(mf, mfTarget.host, src, mfTarget.ext),
-          name: `Pandrama ${mfTarget.ext === "m3u8" ? "HLS" : "MP4"}`,
-          title: `▶ ${mfTarget.label} (${serverName}) — Pandrama`,
-          behaviorHints: {
-            notWebReady: false,
-            filename: `episode.${mfTarget.ext}`,
-            bingeGroup: `pandrama-${mfTarget.binge}`,
-          },
+          url: `${denoBase}/embed?url=${encodeURIComponent(src)}`,
+          name: "Pandrama",
+          title: `▶ ${serverName} — Pandrama`,
+          behaviorHints: { notWebReady: false, filename: "episode.mp4", bingeGroup: "pandrama-embed" },
         });
         continue;
       }

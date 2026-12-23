@@ -258,6 +258,16 @@ export class OneTouchSource extends SourceBase {
     }
   }
 
+  // Búsqueda: misma ruta que fetchBody (base de API + descifrado), pero sin
+  // tragarse el error: la ruta relativa antes llegaba a fetchHtml y daba
+  // "Invalid URL" para cualquier título (regresión de fcdcb91).
+  protected override async fetchSearchBody(pathOrUrl: string, env: Env): Promise<string> {
+    const path = pathOrUrl.startsWith("http")
+      ? new URL(pathOrUrl).pathname + new URL(pathOrUrl).search
+      : pathOrUrl;
+    return JSON.stringify(await fetchDecrypted(path, env));
+  }
+
   protected override parseCards(resText: string): SourceCard[] {
     try {
       const data = JSON.parse(resText || "{}");

@@ -21,7 +21,9 @@ export function hlsHostAllowed(host: string): boolean {
     /^[a-z0-9-]*(?:sprintcdn|owphbf24)\.[a-z0-9-]+\.[a-z]+$/i.test(host) ||
     // sooplive.com sirve los m3u8 de las películas de kisskh.club
     // (verificado in-vivo: no exige Referer, responde 200 sin él).
-    /(^|\.)sooplive\.com$/i.test(host);
+    /(^|\.)sooplive\.com$/i.test(host) ||
+    // CDN de VOE: el master va firmado con la IP de quien lo pide (&i=IP).
+    famRe("latencywriter-uplink").test(host);
 }
 
 // Dean Edwards p.a.c.k.e.r unpacker
@@ -70,4 +72,122 @@ export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, r
     const abs = t.startsWith("http") ? t : base + t;
     return proxied(abs);
   }).join("\n");
+}
+
+// ─── VOE: payload cifrado en la página del embed ─────────────────────────────
+// Espejo de decodeVoePayload (palinko91/nuvio-magyar-http, src/utils/crypto_decoders.js):
+// ROT13 → quitar símbolos → base64 → restar 3 a cada carácter → invertir → base64 → JSON.
+function b64DecodeUtf8(s: string): string {
+  const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function decodeVoePayload(encoded: string): any | null {
+  try {
+    const rot13 = encoded.replace(/[a-zA-Z]/g, (c) => {
+      const base = c <= "Z" ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    });
+    const cleaned = rot13.replace(/(@\$|\^\^|~@|%\?|\*~|!!|#&)/g, "");
+    const step3 = b64DecodeUtf8(cleaned);
+    let step4 = "";
+    for (let i = 0; i < step3.length; i++) step4 += String.fromCharCode(step3.charCodeAt(i) - 3);
+    const reversed = step4.split("").reverse().join("");
+    return JSON.parse(b64DecodeUtf8(reversed));
+  } catch {
+    return null;
+  }
+}
+
+/** Payload de la página final: <script type="application/json">["…"]</script>. */
+export function voePayloadFrom(html: string): string | null {
+  const m = html.match(/<script[^>]*type=["']application\/json["'][^>]*>\s*\["([^"]+)"\]\s*<\/script>/i);
+  return m ? m[1] : null;
+}
+
+/** Salto de redirect por JavaScript (voe.sx → host del reproductor). */
+export function voeHopTarget(html: string): string | null {
+  const m = html.match(/window\.location\.href\s*=\s*['"]([^'"]+)['"]/);
+  return m ? m[1] : null;
+}
+
+/** Código del embed: https://voe.sx/e/<code> → <code>. */
+export function voeFileCode(embedUrl: string): string | null {
+  const m = embedUrl.match(/\/e\/([a-z0-9]{6,20})/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+// Decide qué backend resuelve un embed genérico /e/<code>. VOE tiene su propio
+// payload; el resto de la familia /e/ va a byse (que devuelve 502 si el host no
+// habla su API). voe.sx nunca cae en byse, aunque la forma de la ruta no encaje.
+export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "streamwish" | "savefiles" | null {
+  let u: URL;
+  try {
+    u = new URL(embedUrl);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:") return null;
+  if (mediaflowHostFor(embedUrl)) return "mixdrop";
+  if (famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido").test(u.hostname) || /(^|\.)lulu\.st$/i.test(u.hostname)) return "streamwish";
+  if (/(^|\.)(savefiles\.com|streamhls\.to)$/i.test(u.hostname)) return "savefiles";
+  if (/^(www\.)?voe\.sx$/i.test(u.hostname)) {
+    return /^\/e\/[a-z0-9]{6,20}\/?$/i.test(u.pathname) ? "voe" : null;
+  }
+  return /^\/e\/[a-z0-9-]{6,20}\/?$/i.test(u.pathname) ? "byse" : null;
+}
+
+/** URL de /proxy/stream de mediaflow con headers de upstream (h_<name>=<value>).
+ *  Espejo de mediaflowStreamUrl (src/lib/mediaflow.ts). */
+export function mediaflowProxyUrl(
+  base: string,
+  password: string,
+  url: string,
+  headers: Record<string, string>
+): string {
+  let out = base.replace(/\/+$/, "") + "/proxy/stream?d=" + encodeURIComponent(url);
+  if (password) out += "&api_password=" + encodeURIComponent(password);
+  for (const [k, v] of Object.entries(headers)) {
+    out += "&h_" + encodeURIComponent(k.toLowerCase()) + "=" + encodeURIComponent(v);
+  }
+  return out;
+}
+
+/** Host que resuelve el extractor de mediaflow (espejo de mediaflowHostForEmbed). */
+export function mediaflowHostFor(embed: string): { host: string; ext: "m3u8" | "mp4" } | null {
+  let h = "";
+  try {
+    h = new URL(embed).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+  if (/(^|\.)mixdrop\./.test(h) || h.includes("m1xdrop")) return { host: "Mixdrop", ext: "mp4" };
+  return null;
+}
+
+/** URL del extractor de mediaflow con redirect al stream proxeado. */
+export function mediaflowExtractorUrl(
+  base: string,
+  password: string,
+  host: string,
+  embed: string,
+  ext: "m3u8" | "mp4"
+): string {
+  let out = base.replace(/\/+$/, "") + "/extractor/video." + ext + "?host=" + encodeURIComponent(host) + "&d=" + encodeURIComponent(embed);
+  if (password) out += "&api_password=" + encodeURIComponent(password);
+  return out + "&redirect_stream=true";
+}
+
+/** Código de archivo de savefiles/streamhls (espejo de la extracción del Worker).
+ *  Quita el prefijo /e/, "embed-" y ".html" que usan algunas páginas. */
+export function savefilesCodeFrom(embedUrl: string): string | null {
+  const code = embedUrl
+    .split(/savefiles\.com\/|streamhls\.to\//)
+    .pop()
+    ?.replace(/^e\//, "")
+    .replace(/^embed-/, "")
+    .replace(/\.html$/, "")
+    .split(/[/?]/)[0]
+    ?.trim();
+  return code && code.length > 3 ? code : null;
 }
