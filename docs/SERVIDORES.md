@@ -10,6 +10,7 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | `streamwish.*` (familia StreamWish) | Validado | Deno | `extractStreamwish` (`extractors.ts:191`) → `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Regex `STREAMWISH_HOSTS_RE`. Allowlist sincronizada Worker/Deno. |
 | `embedwish.*`, `wishfast.*`, `sfastwish.*`, `swishsrv.*` | Validado (familia) | Deno | `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Sin prueba individual; cubiertos por la familia StreamWish. |
 | `streamaly.*`, `streamis.*`, `flaswish.*` | Validado (familia) | Deno | `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Sin prueba individual. Fallaron antes por allowlist (ver CLAUDE.md). |
+| `luluvdo.com/e/<código>` | Validado | Deno (`/streamwish` + `/hls`) | `handleHls` (`deno/routes/hls.ts:6`) | HLS verificado (10). Referer = URL exacta del embed + UA Chrome. |
 | `lulu.st` | Validado (familia) | Deno | `handleHls` (`deno/routes/hls.ts:6`) | Sin prueba individual. |
 | `mixdrop.top/e/<código>` | Validado | Worker (mediaflow) + Deno | `extractMixdrop` (`extractors.ts:173`) → `handleMixdrop` (`deno/routes/mixdrop.ts:5`) | HLS vía mediaflow (10). Requiere `MEDIAFLOW_URL`. |
 | `m1xdrop.bz/e/<código>` | Validado (familia) | Worker (mediaflow) + Deno | `extractMixdrop` (`extractors.ts:173`) | Probado con mediaflow. |
@@ -30,5 +31,6 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | `bysesukior.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
 | `bysevepoin.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
 | `bysefujedu.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
+| `lulustream.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#lulustreamcom-descartado-de-momento) |
 | `primeload.co/embed/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#primeloadco-no-se-resuelve) |
 | `vk.com/video_ext.php?oid=…&id=…` | Descartado | — | — | [Ver decisión](../DECISIONES.md#vkcomvideo_extphp-sin-backend) |
