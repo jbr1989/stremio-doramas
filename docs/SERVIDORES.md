@@ -26,6 +26,7 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | `mp4upload.com/embed-<código>` | Parcial | Worker | `extractMp4upload` (`extractors.ts:28`) | `external` (10) en muestra. |
 | `hexload.*` | Pendiente | Worker | `extractHexload` (`extractors.ts:50`, no exportada) | Sin filas en docs. |
 | `morencius.com` | Parcial | Deno | `handleMorencius` (`deno/routes/morencius.ts:7`) | HLS 11 y MP4 6 en prueba local; `external` en otra muestra. |
+| `streamtape.com/e/<código>` | Pendiente | Worker (sin relay) | `extractStreamtape` (`src/lib/extractors.ts`) → `decodeStreamtapeRobotlink` | Resuelve `get_video` → 302 al CDN `tapecontent.net`. Verificado solo desde local; pendiente comprobar desde el Worker que el CDN acepte la URL del cliente (`ip=` ligado). Si falla, volver a externalUrl. |
 | `ok.ru/videoembed/<id>` | Desactivado (410) | Deno | `handleOkru` (`deno/routes/okru.ts:8`); gate en `deno/routes/embed.ts:14` | [Ver decisión](../DECISIONES.md#okru-desactivado-en-deno) |
 | `bysekoze.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
 | `bysesukior.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
