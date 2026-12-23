@@ -248,8 +248,11 @@ export abstract class SourceBase {
     const q = (extra.search || "").trim();
     if (q) {
       if (!this.buildSearchUrl || !this.parseCards) return { metas: [] };
+      // Búsqueda: sin fetchBody (que traga el error y devuelve ""). Un fallo
+      // de red debe propagarse para que findSeriesId no lo tome por "sin resultados"
+      // y no escriba la caché negativa de 7 días.
       const cards = this.parseCards(
-        await this.fetchBody(this.buildSearchUrl(q), env!)
+        await fetchHtml(this.buildSearchUrl(q), env!)
       );
       const filtered = this.filterCards
         ? this.filterCards(cards, q, true)

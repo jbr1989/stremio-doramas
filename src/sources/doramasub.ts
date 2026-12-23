@@ -105,17 +105,24 @@ class DoramaSubSource extends SourceBase {
     }
 
     let text = "";
+    // En búsqueda un fallo de red/parseo se propaga (no es "sin resultados"):
+    // findSeriesId lo trata como error y no escribe la caché negativa.
     try {
       text = await fetchHtml(feedUrl, env);
-    } catch {
+    } catch (e) {
+      if (q) throw e;
       return { metas: [] };
     }
-    if (!text) return { metas: [] };
+    if (!text) {
+      if (q) throw new Error("doramasub: respuesta vacía en búsqueda");
+      return { metas: [] };
+    }
 
     let data: any = null;
     try {
       data = JSON.parse(text);
-    } catch {
+    } catch (e) {
+      if (q) throw e;
       return { metas: [] };
     }
 
