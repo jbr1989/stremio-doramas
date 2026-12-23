@@ -278,7 +278,7 @@ la comparten (directamente `pandrama.ts` o vía `addEmbedStreams`). Debe
 quedarse idéntica a la allowlist de `/streamwish` en `deno/fetch.ts`:
 
 ```
-streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|lulu\.st
+streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|lulu\.st
 ```
 
 (`do7go|playmogo` salieron — son familia Dood, van por `/mp4` con

@@ -133,7 +133,7 @@ export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish
   }
   if (u.protocol !== "https:") return null;
   if (mediaflowHostFor(embedUrl)) return "mixdrop";
-  if (famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido").test(u.hostname) || /(^|\.)lulu\.st$/i.test(u.hostname)) return "streamwish";
+  if (famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido").test(u.hostname) || /(^|\.)lulu\.st$/i.test(u.hostname)) return "streamwish";
   if (/(^|\.)(savefiles\.com|streamhls\.to)$/i.test(u.hostname)) return "savefiles";
   if (/(^|\.)ok\.ru$/i.test(u.hostname)) {
     return /^\/videoembed\/\d+\/?$/.test(u.pathname) ? "okru" : null;

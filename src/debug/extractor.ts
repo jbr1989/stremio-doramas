@@ -59,7 +59,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "streamwish",
     // Mirrors de StreamWish: el relay Deno (/embed) decide la familia.
-    match: (u) => /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido|lulu\.st/i.test(u),
+    match: (u) => /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido|lulu\.st/i.test(u),
     run: async (testUrl, _request, env) => {
       const streamUrl = await extractStreamwish(testUrl);
       const denoBase = denoBaseFromEnv(env);

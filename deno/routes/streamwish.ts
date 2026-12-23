@@ -49,7 +49,7 @@ export async function handleStreamwish(embedUrl: string, selfBase: string): Prom
   // Espejos de StreamWish admitidos. Mantén sincronizado con las regex de
   // src/sources/{doramas,kdramasplay,doramasflix}.ts — un host que el Worker
   // enruta aquí y no esté en esta allowlist muere con 403 silencioso.
-  try { host = new URL(embedUrl).hostname; ok = famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido").test(host) || /(^|\.)lulu\.st$/i.test(host); } catch { /* invalid */ }
+  try { host = new URL(embedUrl).hostname; ok = famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido").test(host) || /(^|\.)lulu\.st$/i.test(host); } catch { /* invalid */ }
   if (!ok) {
     logErr("streamwish", `host no permitted / url inválida: ${trunc(embedUrl, 160)}`);
     return jsonError("host not allowed", 403);
@@ -60,7 +60,7 @@ export async function handleStreamwish(embedUrl: string, selfBase: string): Prom
   // exige Referer = la propia URL del embed (https://luluvdo.com/e/<code>)
   // con UA Chrome para sus variantes/segmentos (verificado: origin/ o
   // streamwish.top → 403); los espejos de StreamWish siguen con streamwish.top.
-  const isLulu = /lulustream|luluvdo|lulu\.st/i.test(embedUrl);
+  const isLulu = /luluvdo|lulu\.st/i.test(embedUrl);
   const hlsReferer = isLulu ? embedUrl : STREAMWISH_REFERER;
   const t0 = performance.now();
   try {

@@ -156,7 +156,7 @@ Autodetecta la familia del extractor y la ejecuta:
 | Familia | Hosts |
 |---|---|
 | savefiles | `savefiles.com`, `streamhls.to` |
-| streamwish | `STREAMWISH_HOSTS_RE` (streamwish, embedwish, wishfast, sfastwish, swishsrv, streamaly, streamis, flaswish, lulustream, luluvdo, lulu.st) |
+| streamwish | `STREAMWISH_HOSTS_RE` (streamwish, embedwish, wishfast, sfastwish, swishsrv, streamaly, streamis, flaswish, luluvdo, lulu.st) |
 | mixdrop | `mixdrop*` |
 | dood | `DOOD_HOSTS_RE` (do7go, playmogo, dood.*, dsvplay) |
 

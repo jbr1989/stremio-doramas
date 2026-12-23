@@ -32,3 +32,10 @@
 - **Por qué no se fuerza:** el token es anónimo, pero replicar la llamada privada sería ingeniería inversa de una API que no es pública. Si el vídeo exigiera sesión, tampoco se usaría una sesión ajena.
 - **Para reabrirlo:** confirmar que `video.getEmbed` responde desde Deno con un vídeo público, y aceptar que puede romperse en cualquier momento.
 - **Pendiente relacionado:** que `src/sources/pandrama.ts` (~475-482) pase por `embedProbe` para no generar el 404 de `/embed` en el log.
+
+## lulustream.com descartado de momento
+
+- **Decisión:** `lulustream.com` queda fuera del addon. Se quita de todas las allowlists y regex (`deno/pure.ts`, `deno/routes/streamwish.ts`, `src/debug/extractor.ts`, `CLAUDE.md`, `docs/ENDPOINTS.md`, `README.md`). `luluvdo.com` y `lulu.st` siguen activos.
+- **Motivo:** `lulustream.com/e/<código>` responde 301 a `lplaygo.com`, así que el dominio ha cambiado. El relay `/hls` para la familia lulu exige el Referer exacto del embed, y con el cambio de dominio no está verificado.
+- **Mediaflow:** el extractor `FileLions` de mediaflow devuelve un master m3u8 para `lulustream.com/e/d1hwi9oipe2o` (200), pero `Lulustream` responde 502 `source URL not found`. El master no se pudo reproducir desde fuera de la LAN (403 también con Referer), así que no se considera validado y no se añade a mediaflow.
+- **Para reabrirlo:** confirmar el dominio actual del embed, probar el relay `/hls` con el Referer correcto desde Deno y, si hace falta, pasar por mediaflow `FileLions` desde la LAN.
