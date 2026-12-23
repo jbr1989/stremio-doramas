@@ -20,6 +20,8 @@ export function hlsHostAllowed(host: string): boolean {
     famRe("okcdn").test(host) ||
     // CDN owphbf24 (origen de la familia byse; se conserva por si lo usa otra fuente)
     /^[a-z0-9-]*owphbf24\.[a-z0-9-]+\.[a-z]+$/i.test(host) ||
+    // CDN de Morencius (acek-cdn.com): master y segmentos con token propio.
+    /(^|\.)acek-cdn\.com$/i.test(host) ||
     // sooplive.com sirve los m3u8 de las películas de kisskh.club
     // (verificado in-vivo: no exige Referer, responde 200 sin él).
     /(^|\.)sooplive\.com$/i.test(host) ||
@@ -122,7 +124,7 @@ export function voeFileCode(embedUrl: string): string | null {
 
 // Decide qué backend resuelve un embed. Los hosts de la familia byse no tienen
 // backend (ver ERRORES.md): se devuelve null y /embed responde 404.
-export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish" | "savefiles" | "okru" | null {
+export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish" | "savefiles" | "okru" | "morencius" | null {
   let u: URL;
   try {
     u = new URL(embedUrl);
@@ -139,6 +141,7 @@ export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish
   if (/^(www\.)?voe\.sx$/i.test(u.hostname)) {
     return /^\/e\/[a-z0-9]{6,20}\/?$/i.test(u.pathname) ? "voe" : null;
   }
+  if (/(^|\.)morencius\.com$/i.test(u.hostname) && /^\/embed\/[a-z0-9]{6,20}\/?$/i.test(u.pathname)) return "morencius";
   return null;
 }
 
@@ -252,4 +255,16 @@ export function okruPickUrl(videos: { name: string; url: string }[]): string | n
     if (v) return v.url;
   }
   return videos[0].url;
+}
+
+// Morencius: el reproductor va en un script empaquetado (Dean Edwards) cuyo
+// objeto `links` trae los masters HLS. Se prueban hls2, hls3 y hls4 en ese orden;
+// hls4 viene como ruta relativa, así que se resuelve contra el origen del embed.
+export function morenciusMasterFrom(js: string, embedOrigin: string): string | null {
+  for (const key of ["hls2", "hls3", "hls4"]) {
+    const m = js.match(new RegExp(`"${key}"\\s*:\\s*"([^"]+)"`));
+    if (!m) continue;
+    try { return new URL(m[1], embedOrigin).href; } catch { /* siguiente */ }
+  }
+  return null;
 }

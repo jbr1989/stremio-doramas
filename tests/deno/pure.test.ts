@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeVoePayload,
   embedRouteFor,
+  morenciusMasterFrom,
   savefilesCodeFrom,
   okruPickUrl,
   okruVideosFromHtml,
@@ -227,5 +228,23 @@ describe("ok.ru MP4", () => {
   it("doodMp4HostAllowed acepta el CDN de ok.ru", () => {
     expect(doodMp4HostAllowed("vd400.okcdn.ru")).toBe(true);
     expect(doodMp4HostAllowed("okcdn.ru.evil.com")).toBe(false);
+  });
+});
+
+describe("morencius", () => {
+  it("embedRouteFor manda /embed/<code> de morencius.com a morencius", () => {
+    expect(embedRouteFor("https://morencius.com/embed/c0f8aipxst1m")).toBe("morencius");
+    expect(embedRouteFor("https://morencius.com/e/c0f8aipxst1m")).toBeNull();
+    expect(embedRouteFor("https://evilmorencius.com/embed/c0f8aipxst1m")).toBeNull();
+  });
+  it("morenciusMasterFrom prefiere hls2 y resuelve hls4 relativa", () => {
+    const js = 'var links={"hls3":"https://h3.example/master.txt","hls2":"https://cdn.acek-cdn.com/hls2/x/master.m3u8?t=1"};';
+    expect(morenciusMasterFrom(js, "https://morencius.com")).toBe("https://cdn.acek-cdn.com/hls2/x/master.m3u8?t=1");
+    expect(morenciusMasterFrom('var links={"hls4":"/stream/ABC"};', "https://morencius.com")).toBe("https://morencius.com/stream/ABC");
+    expect(morenciusMasterFrom("var x=1;", "https://morencius.com")).toBeNull();
+  });
+  it("hlsHostAllowed acepta el CDN de morencius", () => {
+    expect(hlsHostAllowed("1hyahuwewhyvwmq.acek-cdn.com")).toBe(true);
+    expect(hlsHostAllowed("acek-cdn.com.evil.net")).toBe(false);
   });
 });
