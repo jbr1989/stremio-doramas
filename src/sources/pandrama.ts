@@ -23,6 +23,13 @@ const PANDRAMA_BASE = "https://pandrama.vip";
 // Formato confirmado in-vivo (oct. 2026): el propio SPA compone
 // encodeURIComponent(btoa(JSON.stringify(filters))) y el filtro de género
 // devuelve catálogos propios (romance/boys-love/animación verificados).
+// Servidor "Brocoli" de Pandrama (type shaka): su HLS en pandrama.vip/hls/ es
+// la playlist de anuncios (segmentos ad-site / tiktokcdn), no el episodio.
+// Se descarta por origen, sin descargar el m3u8.
+export function isPandramaAdHls(src: string): boolean {
+  return /^https?:\/\/pandrama\.(vip|tv)\/hls\//i.test(src);
+}
+
 function pandramaExplorePath(genres?: number[]): string {
   const filters: { key: string; value: number[]; operator: "hasAll" }[] = [
     { key: "mainTypes", value: [2], operator: "hasAll" },
@@ -382,6 +389,11 @@ class PandramaSource extends SourceBase {
       if (src.startsWith("/")) src = `${PANDRAMA_BASE}${src}`;
 
       const serverName = v.server_info?.display_name || v.name || "Pandrama";
+
+      if (isPandramaAdHls(src)) {
+        console.log(`[pandrama] servidor de anuncios omitido: ${serverName}`);
+        continue;
+      }
 
       // Direct HLS stream
       if (

@@ -15,7 +15,6 @@ Notas:
 | localhost → bysekoze.com | 25 | mp4 17, hls 8 |
 | localhost → vk.com | 21 | mp4 21 |
 | localhost → morencius.com | 17 | hls 11, mp4 6 |
-| pandrama.vip | 17 | hls 17 |
 | streamtape | 16 | external 16 |
 | bysesukior | 15 | external 15 |
 | goofy-banana | 15 | external 15 |
@@ -200,28 +199,6 @@ Notas:
 | pandrama | pandrama:4797:ep:173222 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Fmorencius.com%2Fembed%2Fci31giw1husu |
 | pandrama | pandrama:4797:ep:175406 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Fmorencius.com%2Fembed%2Fdx0vy1grs8en |
 | pandrama | pandrama:4797:ep:175406 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Fmorencius.com%2Fembed%2F36ffbfc787o4 |
-
-## pandrama.vip (17)
-
-| Fuente | Episodio | Tipo | Nombre | URL |
-|---|---|---|---|---|
-| pandrama | pandrama:4662:ep:161507 | hls | Pandrama HLS | https://pandrama.vip/hls/fool-in-love/fbba8412eb0316406d2935f91d3aeb67.m3u8 |
-| pandrama | pandrama:4662:ep:161548 | hls | Pandrama HLS | https://pandrama.vip/hls/fool-in-love/e3b4f0dbb6208bd46de801edd612bff6.m3u8 |
-| pandrama | pandrama:4662:ep:161569 | hls | Pandrama HLS | https://pandrama.vip/hls/fool-in-love/107e8f37897b094a852581e62cf88eef.m3u8 |
-| pandrama | pandrama:4797:ep:173135 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six-latino/6f847e27ed8e8828ce82ad5c3c9bc758.m3u8 |
-| pandrama | pandrama:4797:ep:173135 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six/64772f8eb56bea56a2945d5ad245d3f2.m3u8 |
-| pandrama | pandrama:4797:ep:173222 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six/4f208b18a1b322f1a5f266c8535dfcd9.m3u8 |
-| pandrama | pandrama:4797:ep:173222 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six-latino/ddbcb142aa197d84cd3e9e895aaff30a.m3u8 |
-| pandrama | pandrama:4797:ep:175406 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six/40712060994260eeea265ab336fd9641.m3u8 |
-| pandrama | pandrama:4797:ep:175406 | hls | Pandrama HLS | https://pandrama.vip/hls/nine-to-six-latino/d382221026429dc122aadc55f8b994dd.m3u8 |
-| pandrama | pandrama:3025:ep:161907 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress/87f1c10f7cf947816ef71030bbeff3d3.m3u8 |
-| pandrama | pandrama:3025:ep:161907 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress-latino/556addc0969db9475b7c9754cf5348e4.m3u8 |
-| pandrama | pandrama:3025:ep:161914 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress/e530f750cbec364c60f44e604b6c9bb1.m3u8 |
-| pandrama | pandrama:3025:ep:161914 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress-latino/4809afce0aecf8f91fdf8987ec8b3870.m3u8 |
-| pandrama | pandrama:3025:ep:161920 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress-latino/330ea32863862764fd54326b44d84747.m3u8 |
-| pandrama | pandrama:3025:ep:161920 | hls | Pandrama HLS | https://pandrama.vip/hls/the-remarried-empress/ff21c869304012263436fc6e687cbe11.m3u8 |
-| pandrama | pandrama:4636:ep:157572 | hls | Pandrama HLS | https://pandrama.vip/hls/love-in-disguise-spanish/00be900bdd91e9ac774ccffcdeed1022.m3u8 |
-| pandrama | pandrama:4636:ep:157572 | hls | Pandrama HLS | https://pandrama.vip/hls/love-in-disguise/57b9a00ec6310104c097b16e8ae0ca0d.m3u8 |
 
 ## streamtape (16)
 
