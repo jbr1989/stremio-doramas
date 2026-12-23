@@ -12,13 +12,9 @@
 //       extraction, so doing the extraction AND all playback fetches here — on
 //       Deno's single stable IP — keeps the token valid.
 //
-//   GET /embed?url=https://<host>/e/<code>   (VOE o byse, decide embedRouteFor)
-//       Resuelve la cadena anti-bot de la familia byse (attest ECDSA P-256 +
-//       PoW hash propio + payload AES-256-GCM) y sirve el master reescrito por
-//       /hls. Detección POR FORMA de API (cualquier host público con /e/<code>,
-//       sondeo embed/details incluido — 502 si el host no es compatible), NO
-//       por nombre: los dominios/clones rotan libremente. El token del CDN es
-//       ASN-bound y expira a 3 h: resolver Y servir en el mismo egress.
+//   GET /embed?url=<embed>   (VOE, StreamWish, savefiles, mixdrop u ok.ru)
+//       Decide el backend con embedRouteFor y sirve el resultado. Los hosts de
+//       la familia byse quedaron fuera (ver ERRORES.md).
 //
 //   GET /hls?u=<abs-url>&r=<referer>
 //       Fetches a variant playlist (rewriting it recursively) or a segment
@@ -33,8 +29,6 @@
 // Every request is console-logged with a [tag] prefix ([req]/[fetch]/
 // [savefiles]/[streamwish]/[hls]) — visible live in the Deno Deploy dashboard.
 
-// byse.ts recibe los helpers comunes por inyección (ByseHelpers).
-import type { ByseHelpers } from "./byse.ts";
 import { cors, jsonError, errText, trunc, ms, log, logErr } from "./common.ts";
 import { rewriteM3u8 } from "./pure.ts";
 import { handleFetch } from "./routes/fetch.ts";
@@ -55,8 +49,7 @@ async function handler(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return cors(null, { status: 204 });
 
   if (url.pathname === "/embed") {
-    const H: ByseHelpers = { cors, jsonError, rewriteM3u8, log, logErr, ms, errText, trunc };
-    return handleEmbed((url.searchParams.get("url") || "").trim(), selfBase, H, url.searchParams.get("probe") === "1");
+    return handleEmbed((url.searchParams.get("url") || "").trim(), selfBase, url.searchParams.get("probe") === "1");
   }
 
   if (url.pathname === "/mp4") {

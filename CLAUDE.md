@@ -220,7 +220,7 @@ dejes la variante vieja detrás:
   `${denoBase}/mp4`; (2) los embeds mixdrop reconocidos por
   `mediaflowHostForEmbed` (probado con `mixdrop.top` y `m1xdrop.bz`) se sirven vía
   `/extractor/video.mp4?host=Mixdrop&…&redirect_stream=true`, antes de la rama
-  `BYSE_SHAPE_RE` (que antes los capturaba por forma `/e/<code>`); (3) fallback de
+  una regla genérica `/e/<code>` (ya eliminada); (3) fallback de
   StreamWish si no hay Deno. Solo se exponen extractores verificados en vivo:
   Voe/Okru/Streamtape/FileLions fallaron en la prueba local (no añadirlos sin
   re-verificar). `/debug` muestra `mediaflow` y `/debug-extractor` devuelve

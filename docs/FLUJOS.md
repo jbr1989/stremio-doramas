@@ -181,7 +181,6 @@ flowchart TD
   G1 -->|STREAMWISH_HOSTS_RE| G2["denoBase/streamwish?url=embed"]
   G1 -->|DOOD_HOSTS_RE| G3["extractDood()<br/>denoBase/mp4?url=...&r=origin"]
   G1 -->|savefiles / streamhls| G4["extractSavefiles()<br/>denoBase/savefiles?code=..."]
-  G1 -->|byse / yandispoiler| G5["denoBase/byse?url=embed"]
   G1 -->|mp4upload / hexload| G6["extractMp4upload / extractHexload"]
   G1 -->|otro o fallo| G7["externalUrl = embed"]
   G2 --> H["dedupe por embed"]
@@ -318,7 +317,7 @@ flowchart TD
 ## 7. Servicio Deno — `deno/fetch.ts`
 
 El servicio auxiliar en Deno Deploy: un router por `pathname` que resuelve y
-sirve los hosts IP-bound (savefiles, StreamWish, Byse, MP4 Dood con `Range`) y
+sirve los hosts IP-bound (savefiles, StreamWish, MP4 Dood con `Range`) y
 hace de relay HTML con allowlist de dominios.
 
 ```mermaid
@@ -327,8 +326,6 @@ flowchart TD
   K1 -->|sí| S1["handleSavefiles(code)<br/>resolve + rewrite → /hls"]
   H --> K2{"/streamwish"}
   K2 -->|sí| S2["handleStreamwish(url)<br/>unpackPacker + resolve → /hls"]
-  H --> K3{"/byse"}
-  K3 -->|sí| S3["handleByse(url) → rewrite m3u8"]
   H --> K4{"/mp4"}
   K4 -->|sí| S4["handleDoodMp4(url, r, req)<br/>range relay, Referer obligatorio"]
   H --> K5{"/hls"}

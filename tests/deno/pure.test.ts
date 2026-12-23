@@ -34,7 +34,7 @@ describe("hlsHostAllowed", () => {
     expect(hlsHostAllowed("cdn.savefiles.com")).toBe(true);
     expect(hlsHostAllowed("premilkyway.com")).toBe(true);
     expect(hlsHostAllowed("cdn-tnmr.org")).toBe(true);
-    expect(hlsHostAllowed("edge3-sprintcdn.example.com")).toBe(true);
+    expect(hlsHostAllowed("edge3-sprintcdn.example.com")).toBe(false); // familia byse eliminada
     expect(hlsHostAllowed("www.sooplive.com")).toBe(true);
   });
   it("rechaza hosts ajenos y substrings", () => {
@@ -140,8 +140,9 @@ describe("embedRouteFor", () => {
   it("voe.sx con forma no válida no cae en byse", () => {
     expect(embedRouteFor("https://voe.sx/e/bad-dash")).toBeNull();
   });
-  it("otro host /e/<code> va a byse", () => {
-    expect(embedRouteFor("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBe("byse");
+  it("otro host /e/<code> no tiene backend", () => {
+    expect(embedRouteFor("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBeNull();
+    expect(embedRouteFor("https://bysefujedu.com/e/lwbbrcs4ojbj")).toBeNull();
   });
   it("rechaza http, rutas sin /e/ y basura", () => {
     expect(embedRouteFor("http://bysevepoin.com/e/sbkdfn6ud5b3")).toBeNull();
@@ -169,13 +170,13 @@ describe("streamwish vía embedRouteFor", () => {
     expect(embedRouteFor("https://luluvdo.com/e/abc123")).toBe("streamwish");
   });
   it("no confunde substrings", () => {
-    expect(embedRouteFor("https://evilstreamwish.example/e/abc123")).toBe("byse");
-    expect(embedRouteFor("https://do7go.com/e/abc123")).toBe("byse");
+    expect(embedRouteFor("https://evilstreamwish.example/e/abc123")).toBeNull();
+    expect(embedRouteFor("https://do7go.com/e/abc123")).toBeNull();
   });
 });
 
 describe("savefiles vía embedRouteFor", () => {
-  it("savefiles y streamhls van a savefiles, antes que byse", () => {
+  it("savefiles y streamhls van a savefiles", () => {
     expect(embedRouteFor("https://savefiles.com/e/abc123xyz")).toBe("savefiles");
     expect(embedRouteFor("https://streamhls.to/e/abc123xyz")).toBe("savefiles");
   });
@@ -189,7 +190,7 @@ describe("savefiles vía embedRouteFor", () => {
 
 describe("formas de embed en embedRouteFor", () => {
   it("acepta /embed/ y /videoembed/ con código", () => {
-    expect(embedRouteFor("https://dhtpre.com/embed/4yd0vp9f3tjb")).toBe("byse");
+    expect(embedRouteFor("https://dhtpre.com/embed/4yd0vp9f3tjb")).toBeNull();
     expect(embedRouteFor("https://ok.ru/videoembed/9375515216431")).toBe("okru");
   });
   it("rechaza páginas de episodio", () => {

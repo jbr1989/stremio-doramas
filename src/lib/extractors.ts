@@ -441,12 +441,12 @@ export async function addEmbedStreams(args: {
 
   // Hosts con extractor verificado en mediaflow-proxy-light (mixdrop…):
   // la URL apunta al /extractor/video.<ext> con redirect al proxy. Antes
-  // estos embeds caían a BYSE_SHAPE_RE (/e/<code>) y el relay Deno tenía
-  // que responder 502 "no compatible".
+  // estos embeds caían en una regla genérica /e/<code> del relay Deno y
+  // allí daban error.
 
 
   // VOE: la fuente está en el payload cifrado de la página; el relay Deno
-  // (/embed) la decodifica. Va antes que byse para no caer en su regla genérica.
+  // (/embed) la decodifica.
   if (denoBase && VOE_EMBED_RE.test(embed)) {
     add({
       url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
@@ -461,7 +461,7 @@ export async function addEmbedStreams(args: {
     return true;
   }
 
-  // Lo que no tiene extractor propio (byse, VOE y cualquier embed nuevo) va a Deno:
+  // Lo que no tiene extractor propio (VOE y cualquier embed nuevo) va a Deno:
   // /embed decide con embedRouteFor si lo puede resolver y responde 404 si no.
   // Google Drive: el Worker resuelve la descarga directa (no necesita relay).
   if (driveFileId(embed)) {

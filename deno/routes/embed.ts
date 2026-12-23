@@ -1,6 +1,5 @@
-// GET /embed?url=<embed> → decide el backend (embedRouteFor) y delega en VOE o byse.
+// GET /embed?url=<embed> → decide el backend (embedRouteFor) y delega en él.
 // El Worker manda aquí los embeds sin extractor propio; Deno decide si puede resolverlos.
-import { handleByse, type ByseHelpers } from "../byse.ts";
 import { cors, jsonError, log } from "../common.ts";
 import { embedRouteFor, savefilesCodeFrom } from "../pure.ts";
 import { handleVoe } from "./voe.ts";
@@ -13,7 +12,7 @@ import { handleOkru } from "./okru.ts";
 // Reactivar solo si se asume ese coste (ver ERRORES.md).
 const OKRU_ENABLED = false;
 
-export async function handleEmbed(embedUrl: string, selfBase: string, H: ByseHelpers, probe = false): Promise<Response> {
+export async function handleEmbed(embedUrl: string, selfBase: string, probe = false): Promise<Response> {
   const route = embedRouteFor(embedUrl);
   if (!route) {
     log("embed", "sin backend para " + embedUrl.slice(0, 120));
@@ -35,5 +34,5 @@ export async function handleEmbed(embedUrl: string, selfBase: string, H: ByseHel
     if (!code) return jsonError("savefiles: sin código", 400);
     return handleSavefiles(code, selfBase);
   }
-  return route === "voe" ? handleVoe(embedUrl, selfBase) : handleByse(embedUrl, selfBase, H);
+  return handleVoe(embedUrl, selfBase);
 }

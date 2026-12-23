@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   isEmbedShape,
-  BYSE_SHAPE_RE,
   DOOD_HOSTS_RE,
   denoBaseFromEnv,
   hostFromEmbed,
@@ -22,16 +21,6 @@ describe("hosts", () => {
     expect(DOOD_HOSTS_RE.test("streamwish.to")).toBe(false);
   });
 
-  it("BYSE_SHAPE_RE detecta embeds /e/<code> por forma", () => {
-    expect(BYSE_SHAPE_RE.test("https://player.example/e/abc123")).toBe(true);
-    expect(BYSE_SHAPE_RE.test("https://x.com/e/abc-123-456")).toBe(true);
-    expect(BYSE_SHAPE_RE.test("https://x.com/e/abc123?x=1")).toBe(true);
-    expect(BYSE_SHAPE_RE.test("https://x.com/e/abc12")).toBe(false);
-    expect(BYSE_SHAPE_RE.test("https://x.com/e/abcdefghij12345678901")).toBe(
-      false
-    );
-    expect(BYSE_SHAPE_RE.test("https://x.com/watch/abc123")).toBe(false);
-  });
 
   it("hostFromEmbed extrae el host plano con fallback", () => {
     expect(hostFromEmbed("https://www.streamwish.to/e/abc")).toBe("streamwish");

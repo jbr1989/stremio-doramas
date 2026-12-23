@@ -18,9 +18,8 @@ export function hlsHostAllowed(host: string): boolean {
     famRe("cdn-tnmr").test(host) ||
     // CDN de ok.ru (vd400.okcdn.ru): los m3u8 van firmados con la IP de quien los pide.
     famRe("okcdn").test(host) ||
-    // CDN de la familia byse (el edge rota: edge*-sprintcdn.<dominio>.com)
-    // (el edge rota con prefijo: edge<N>-sprintcdn.<dominio>.com)
-    /^[a-z0-9-]*(?:sprintcdn|owphbf24)\.[a-z0-9-]+\.[a-z]+$/i.test(host) ||
+    // CDN owphbf24 (origen de la familia byse; se conserva por si lo usa otra fuente)
+    /^[a-z0-9-]*owphbf24\.[a-z0-9-]+\.[a-z]+$/i.test(host) ||
     // sooplive.com sirve los m3u8 de las películas de kisskh.club
     // (verificado in-vivo: no exige Referer, responde 200 sin él).
     /(^|\.)sooplive\.com$/i.test(host) ||
@@ -121,10 +120,9 @@ export function voeFileCode(embedUrl: string): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
-// Decide qué backend resuelve un embed genérico /e/<code>. VOE tiene su propio
-// payload; el resto de la familia /e/ va a byse (que devuelve 502 si el host no
-// habla su API). voe.sx nunca cae en byse, aunque la forma de la ruta no encaje.
-export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "streamwish" | "savefiles" | "okru" | null {
+// Decide qué backend resuelve un embed. Los hosts de la familia byse no tienen
+// backend (ver ERRORES.md): se devuelve null y /embed responde 404.
+export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish" | "savefiles" | "okru" | null {
   let u: URL;
   try {
     u = new URL(embedUrl);
@@ -141,7 +139,7 @@ export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "s
   if (/^(www\.)?voe\.sx$/i.test(u.hostname)) {
     return /^\/e\/[a-z0-9]{6,20}\/?$/i.test(u.pathname) ? "voe" : null;
   }
-  return /^\/(?:e|embed|videoembed)\/[a-z0-9_-]{4,}\/?$/i.test(u.pathname) ? "byse" : null;
+  return null;
 }
 
 /** URL de /proxy/stream de mediaflow con headers de upstream (h_<name>=<value>).
