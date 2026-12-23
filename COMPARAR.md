@@ -1,5 +1,7 @@
 ## COMPARAR MI REPOSITORIO CON
 
+Son repositorios de proyectos en Github similares a este proyecto. Para recoger ideas de implementaciones que puedan ayudar a este preyecto.
+
 https://github.com/qwertyuiop8899/streamvix
 https://github.com/qwertyuiop8899/tvvoo
 https://github.com/newman2x/WebStreamrMBG
