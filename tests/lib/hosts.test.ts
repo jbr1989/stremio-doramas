@@ -79,9 +79,24 @@ describe("hosts", () => {
       new URL("../../deno/fetch.ts", import.meta.url),
       "utf8"
     );
-    const m = deno.match(/ok = \/(streamwish[^/]+)\/i/);
+    const m = deno.match(/famRe\("(streamwish[^"]+)"\)/);
     expect(m).not.toBeNull();
-    expect(m!.length).toBeGreaterThan(1);
-    expect(m![1]).toBe(STREAMWISH_HOSTS_RE.source);
+    // Worker: STREAMWISH_HOSTS_RE sin anclar sobre URL; Deno: tokens anclados.
+    // Las listas de tokens deben coincidir (lulu\.st va aparte en Deno).
+    expect(m![1]).toBe(STREAMWISH_HOSTS_RE.source.replace("|lulu\\.st", ""));
+  });
+});
+// Regresión: la allowlist de Deno ancla por etiqueta (mismo helper famRe).
+describe("allowlist anclada de deno/fetch.ts", () => {
+  const famRe = (tokens: string) => new RegExp(`(^|[.-])(?:${tokens})[a-z0-9-]*\\.[a-z]+$`, "i");
+  it("acepta familias reales y rechaza substrings", () => {
+    expect(famRe("dood").test("dood.stream")).toBe(true);
+    expect(famRe("dood").test("edge2-dood.watch")).toBe(true);
+    expect(famRe("dood").test("evildood.example")).toBe(false);
+    expect(famRe("dood").test("dood.attacker.com")).toBe(false);
+    expect(famRe("cdn-tnmr").test("cdn-tnmr.org")).toBe(true);
+    expect(famRe("cdn-tnmr").test("x.cdn-tnmr.attacker.com")).toBe(false);
+    expect(famRe("zudrama").test("hlsz.zudrama.top")).toBe(true);
+    expect(famRe("zudrama").test("zudrama.attacker.top")).toBe(false);
   });
 });

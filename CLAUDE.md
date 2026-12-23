@@ -1,6 +1,6 @@
 # Addon Stremio de Doramas
 
-Cloudflare Worker que sirve el protocolo de addon de Stremio (`com.doramas.stremio`,
+Cloudflare Worker que sirve el protocolo de addon de Stremio (`com.doramasweb.stremio`,
 v1.0.0) para **fuentes de doramas**: doramaslat.com, doramedplay.net,
 kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com y doramasub.com. Archivo
 principal: `src/index.ts` (router HTTP), con la camada de dispatch a fuentes en

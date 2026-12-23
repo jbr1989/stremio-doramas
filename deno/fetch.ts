@@ -154,12 +154,20 @@ async function handleFetch(target: string): Promise<Response> {
 // ─── savefiles / streamhls / streamwish HLS ─────────────────────────────────
 // premilkyway.com is StreamWish's HLS CDN. Its playlist/segment tokens
 // are IP-bound, so they must be fetched from this same Deno IP that resolved the embed.
+// Host de familia: el token debe empezar una etiqueta (tras ".", "-" o al
+// inicio) y el host acabar en ".<tld>" sin etiquetas extra. Antes eran
+// substrings sin anclar: "evildood.example" o "dood.attacker.com" pasaban.
+// Residual conocido: un dominio propio tipo "dood-algo.com" aún casa.
+function famRe(tokens: string): RegExp {
+  return new RegExp(`(^|[.-])(?:${tokens})[a-z0-9-]*\\.[a-z]+$`, "i");
+}
+
 function hlsHostAllowed(host: string): boolean {
   return /(^|\.)(savefiles\.com|streamhls\.to|premilkyway\.com|devcorp\.me)$/i.test(host) ||
     // CDN de la familia filelions (lulu): cdn-tnmr.org / .1x / .1y — TLDs raros que rotan.
-    /cdn-tnmr/i.test(host) ||
+    famRe("cdn-tnmr").test(host) ||
     // CDN de la familia byse (el edge rota: edge*-sprintcdn.<dominio>.com)
-    /(sprintcdn|owphbf24)/i.test(host) ||
+    famRe("sprintcdn|owphbf24").test(host) ||
     // sooplive.com sirve los m3u8 de las películas de kisskh.club
     // (verificado in-vivo: no exige Referer, responde 200 sin él).
     /(^|\.)sooplive\.com$/i.test(host);
@@ -227,7 +235,7 @@ async function handleStreamwish(embedUrl: string, selfBase: string): Promise<Res
   // Espejos de StreamWish admitidos. Mantén sincronizado con las regex de
   // src/sources/{doramas,kdramasplay,doramasflix}.ts — un host que el Worker
   // enruta aquí y no esté en esta allowlist muere con 403 silencioso.
-  try { host = new URL(embedUrl).hostname; ok = /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido|lulu\.st/i.test(host); } catch { /* invalid */ }
+  try { host = new URL(embedUrl).hostname; ok = famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido").test(host) || /(^|\.)lulu\.st$/i.test(host); } catch { /* invalid */ }
   if (!ok) {
     logErr("streamwish", `host no permitted / url inválida: ${trunc(embedUrl, 160)}`);
     return jsonError("host not allowed", 403);
@@ -281,7 +289,7 @@ function doodMp4HostAllowed(host: string): boolean {
   // zudrama.* sirve los mp4 de kisskh.org (hlsz.zudrama.top) y exige
   // Referer https://kisskh.org/ (verificado: sin él → 403).
   // hlscdn.vip sirve los mp4 de kisskh.club y exige Referer: https://kisskh.club/.
-  return /(?:cloudatacdn|doodcdn|dscdn|dood|zudrama\.|hlscdn\.vip)/i.test(host);
+  return famRe("cloudatacdn|doodcdn|dscdn|dood|zudrama|hlscdn").test(host);
 }
 
 // GET /mp4?url=<mp4>&r=<referer> → re-sirve el MP4 con Referer y Range
