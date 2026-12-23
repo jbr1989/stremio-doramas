@@ -5,7 +5,6 @@ import { cleanTitle, decodeEntities } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
 import { makeStreamDeduper } from "../../lib/streams";
 import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../dooplay/parser";
-import { addEmbedStreams } from "../../lib/extractors";
 import { SourceBase, SourceCard } from "../base";
 
 export const KISSKHORG_BASE = "https://kisskh.org";
@@ -15,6 +14,22 @@ export const KISSKHORG_BLOG_IDS = [
   "7579509578995758860",
   "7770980406614294729",
 ];
+
+/** Destino de un id de korg. kisskh.org publica cada temporada N>1 como ficha
+ *  propia (`{base}-season-N`, con su propio post de Blogger); la temporada 1 es
+ *  la ficha base. Antes se descartaba la temporada y `2x1` daba el 1x1. */
+export function korgStreamTarget(rawId: string) {
+  const withoutPrefix = rawId.replace(/^korg:/, "");
+  const isMovie = withoutPrefix.startsWith("movie:");
+  const base = isMovie
+    ? withoutPrefix.slice(6)
+    : withoutPrefix.replace(/^ep:/, "").replace(/-\d+x\d+$/, "");
+  const m = withoutPrefix.match(/-(\d+)x(\d+)$/);
+  const season = isMovie || !m ? 1 : parseInt(m[1], 10);
+  const epNum = isMovie || !m ? 1 : parseInt(m[2], 10);
+  const pageSlug = season > 1 ? `${base}-season-${season}` : base;
+  return { isMovie, base, season, epNum, pageSlug, epSlug: `${base}-${season}x${epNum}` };
+}
 
 export class KisskhOrgSource extends SourceBase {
   readonly prefix = "korg";
@@ -221,21 +236,12 @@ export class KisskhOrgSource extends SourceBase {
 
   // ── Streams (override getStreams) ──
   async getStreams(rawId: string, env: Env): Promise<StreamList> {
-    // rawId puede ser:
-    //  - korg:ep:{slug}-1x{N} (serie)
-    //  - korg:movie:{slug} (película)
-    const withoutPrefix = rawId.replace(/^korg:/, "");
-    const isMovie = withoutPrefix.startsWith("movie:");
-    const slug = isMovie
-      ? withoutPrefix.slice(6)
-      : withoutPrefix.replace(/^ep:/, "").replace(/-\d+x\d+$/, "");
-
-    const mEp = withoutPrefix.match(/-(\d+)x(\d+)$/);
-    const epNum = mEp ? parseInt(mEp[2], 10) : 1;
+    // rawId: korg:ep:{slug}-{s}x{e} (serie) o korg:movie:{slug} (película)
+    const { isMovie, pageSlug, epSlug, epNum, season } = korgStreamTarget(rawId);
 
     const pageUrl = isMovie
-      ? `${KISSKHORG_BASE}/movies/${slug}/`
-      : `${KISSKHORG_BASE}/tvshows/${slug}/`;
+      ? `${KISSKHORG_BASE}/movies/${pageSlug}/`
+      : `${KISSKHORG_BASE}/tvshows/${pageSlug}/`;
 
     let html = "";
     try {
@@ -249,43 +255,8 @@ export class KisskhOrgSource extends SourceBase {
     const denoBase = denoBaseFromEnv(env);
     const { add, streams } = makeStreamDeduper();
 
-    if (isMovie) {
-      // Película: extraer iframe jwplayer u opciones dooplay
-      // 1. Iframe directo: /jwplayer/?source=...
-      const jwMatch = html.match(/src=["'](?:https?:\/\/kisskh\.org)?\/jwplayer\/\?source=([^&"']+)/i);
-      if (jwMatch) {
-        const sourceUrl = decodeURIComponent(jwMatch[1]);
-        if (/^https?:\/\//i.test(sourceUrl)) {
-          this.addMediaStream({
-            url: sourceUrl,
-            label: "KissKH.org",
-            epSlug: `${slug}-movie`,
-            denoBase,
-            add,
-          });
-        }
-      }
-
-      // 2. Extraer otros embeds e iframes
-      for (const m of html.matchAll(/<iframe[^>]+src=["'](https?:\/\/[^"']+)["']/gi)) {
-        const embedUrl = m[1].trim();
-        if (!/youtube\.com|google\.com|facebook\.com|kisskh\.org\/jwplayer/i.test(embedUrl)) {
-          await addEmbedStreams({
-            embed: embedUrl,
-            epSlug: `${slug}-movie`,
-            label: "KissKH.org",
-            prefix: "korg",
-            denoBase,
-            add,
-            env,
-          });
-        }
-      }
-
-      return { streams };
-    }
-
-    // Serie: buscar data-post-id para consultar el feed de Blogger
+    // Películas y series usan el mismo feed de Blogger (ERRORES.md E-04):
+    // películas = una sección (epNum 1).
     const postIdMatch = html.match(/data-post-id=["'](\d+)["']/i);
     const postId = postIdMatch?.[1] || "";
     if (!postId) return { streams: [] };
@@ -295,6 +266,9 @@ export class KisskhOrgSource extends SourceBase {
 
     const sections = rawContent.split(";").map((s) => s.trim()).filter((s) => s.startsWith("http"));
     if (epNum < 1 || epNum > sections.length) {
+      if (season > 1) {
+        console.log(`[kisskhorg] ${pageSlug}: sin episodio ${epNum} (temporada ${season})`);
+      }
       return { streams: [] };
     }
 
@@ -342,7 +316,7 @@ export class KisskhOrgSource extends SourceBase {
       this.addMediaStream({
         url: videoUrl,
         label: "KissKH.org",
-        epSlug: `${slug}-1x${epNum}`,
+        epSlug,
         denoBase,
         add,
         subtitles: subTracks.slice(0, 5),
