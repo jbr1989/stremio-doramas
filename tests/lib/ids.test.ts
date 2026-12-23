@@ -40,6 +40,10 @@ describe("ids", () => {
   });
 
   it("parseSeasonEpisode cubre tmdb y slugs con -SxE", () => {
+    expect(parseSeasonEpisode("tt1234567")).toEqual({ s: 1, e: 1 });
+    expect(parseSeasonEpisode("tt1234567:1:5")).toEqual({ s: 1, e: 5 });
+    expect(parseSeasonEpisode("tt1234567:2:5")).toEqual({ s: 2, e: 5 });
+    expect(parseSeasonEpisode("tt1234567:3")).toEqual({ s: 3, e: 1 });
     expect(parseSeasonEpisode("tmdb:123:2:5")).toEqual({ s: 2, e: 5 });
     expect(parseSeasonEpisode("tmdb:123")).toEqual({ s: 1, e: 1 });
     expect(parseSeasonEpisode("tmdb:123:0:0")).toEqual({ s: 1, e: 1 });

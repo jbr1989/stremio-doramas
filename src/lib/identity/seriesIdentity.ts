@@ -246,6 +246,11 @@ export async function indexMetaSeries(meta: any, env: Env): Promise<void> {
 /** SxE del id pedido: "…-1x2" en las fuentes, "tmdb:ID:1:2" en el catálogo
  *  propio. Las películas de los sitios (ids sin SxE) se tratan como 1x1. */
 export function parseSeasonEpisode(rawId: string): SeasonEpisode {
+  if (isImdbId(rawId)) {
+    const p = parseImdbId(rawId);
+    if (p && p.season > 0 && p.episode > 0) return { s: p.season, e: p.episode };
+    return { s: 1, e: 1 };
+  }
   if (isTmdbId(rawId)) {
     const p = parseTmdbId(rawId);
     if (p && p.s > 0 && p.e > 0) return { s: p.s, e: p.e };
