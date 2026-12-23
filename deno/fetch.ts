@@ -56,7 +56,7 @@ async function handler(req: Request): Promise<Response> {
 
   if (url.pathname === "/embed") {
     const H: ByseHelpers = { cors, jsonError, rewriteM3u8, log, logErr, ms, errText, trunc };
-    return handleEmbed((url.searchParams.get("url") || "").trim(), selfBase, H);
+    return handleEmbed((url.searchParams.get("url") || "").trim(), selfBase, H, url.searchParams.get("probe") === "1");
   }
 
   if (url.pathname === "/mp4") {

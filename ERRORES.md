@@ -145,3 +145,10 @@ Ver arriba (arreglado en la temporada; la meta sigue en temporada 1).
 - Verificación estática: `npx tsc --noEmit`, `npm test` (22 archivos, 104 tests) y `deno check deno/fetch.ts` pasan en `main`.
 - Las pruebas en vivo de esta revisión (temporadas, películas, playlists de dramasub) se hicieron contra kisskh.org y el proxy local (`localhost:8000`); no contra el despliegue de Deno.
 - Commits relevantes: `44f4809` (E-01), `118cfbb` (E-02), `bdf4a30` (E-03), `f9ac1d2` (E-04/E-15), `5441445` (E-18 parcial), `fcdcb91` (propagación de errores de búsqueda, relacionado con el negativo de 7 días).
+
+## ok.ru desactivado en Deno
+
+- **Decisión:** `/embed` responde 410 para `ok.ru/videoembed/<id>` (`OKRU_ENABLED = false` en `deno/routes/embed.ts`). El handler `deno/routes/okru.ts` se conserva para reactivarlo.
+- **Motivo:** el MP4 de ok.ru va firmado con la IP de quien lo pide, así que tiene que relayarse desde Deno. Cada reproducción consume cuota de salida de Deno Deploy (un episodio ronda los 500 MB).
+- **Por qué no mediaflow:** el extractor `Okru` de mediaflow-proxy-light falla con `metadata not found` en dos vídeos distintos (probado el 23/12/2026). Su URL local (`192.168.6.6`) tampoco es alcanzable desde Deno Deploy.
+- **Para reactivar:** asumir el coste de salida, o tener mediaflow público con un extractor de ok.ru que funcione. Entonces poner `OKRU_ENABLED = true`.

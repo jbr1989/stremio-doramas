@@ -1,6 +1,8 @@
 import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
 import { fetchHtml } from "./fetchHtml";
-import { hostFromEmbed, DOOD_HOSTS_RE, VOE_EMBED_RE } from "./hosts";
+import { hostFromEmbed, DOOD_HOSTS_RE, VOE_EMBED_RE, isEmbedShape } from "./hosts";
+import { embedProbe } from "./embedProbe";
+import { extractDriveStream, driveFileId } from "./drive";
 import { Env } from "./types";
 
 function unpackPacker(source: string): string | null {
@@ -461,8 +463,25 @@ export async function addEmbedStreams(args: {
 
   // Lo que no tiene extractor propio (byse, VOE y cualquier embed nuevo) va a Deno:
   // /embed decide con embedRouteFor si lo puede resolver y responde 404 si no.
-  if (denoBase) {
-    add({
+  // Google Drive: el Worker resuelve la descarga directa (no necesita relay).
+  if (driveFileId(embed)) {
+    const u = await extractDriveStream(embed);
+    if (u) {
+      add({
+        url: u,
+        name: `${label} MP4`,
+        title: `▶ drive — ${label}`,
+        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: `${prefix}-drive` },
+      });
+    }
+    ext();
+    return true;
+  }
+
+  // Solo la forma de embed (/e/, /embed/, /videoembed/ + código) va a Deno; lo demás
+  // no es un stream (páginas de navegación) y queda como enlace externo.
+  if (denoBase && isEmbedShape(embed)) {
+    if (await embedProbe(denoBase, embed, env)) add({
       url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
       name: `${label} HLS`,
       title: `▶ ${label}`,
@@ -472,6 +491,7 @@ export async function addEmbedStreams(args: {
         bingeGroup: `${prefix}-embed`,
       },
     });
+    ext();
     return true;
   }
 

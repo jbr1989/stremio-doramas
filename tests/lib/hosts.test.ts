@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isEmbedShape,
   BYSE_SHAPE_RE,
   DOOD_HOSTS_RE,
   denoBaseFromEnv,
@@ -65,5 +66,18 @@ describe("allowlist anclada de deno/fetch.ts", () => {
     expect(famRe("cdn-tnmr").test("x.cdn-tnmr.attacker.com")).toBe(false);
     expect(famRe("zudrama").test("hlsz.zudrama.top")).toBe(true);
     expect(famRe("zudrama").test("zudrama.attacker.top")).toBe(false);
+  });
+});
+
+describe("isEmbedShape", () => {
+  it("reconoce /e/, /embed/ y /videoembed/ con código", () => {
+    expect(isEmbedShape("https://iplayerhls.com/e/w0ck44c4cha7")).toBe(true);
+    expect(isEmbedShape("https://dhtpre.com/embed/4yd0vp9f3tjb")).toBe(true);
+    expect(isEmbedShape("https://ok.ru/videoembed/9375515216431")).toBe(true);
+  });
+  it("rechaza páginas y basura", () => {
+    expect(isEmbedShape("https://yandispoiler.net/episodios/light-shop-1x8/")).toBe(false);
+    expect(isEmbedShape("https://x.com/e/ab")).toBe(false);
+    expect(isEmbedShape("no es url")).toBe(false);
   });
 });

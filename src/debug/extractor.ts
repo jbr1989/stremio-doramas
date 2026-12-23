@@ -2,6 +2,7 @@ import { Env } from "../lib/types";
 import { json } from "../lib/http";
 import { browserRenderingReady } from "../lib/render";
 import { denoBaseFromEnv, DOOD_HOSTS_RE } from "../lib/hosts";
+import { extractDriveStream } from "../lib/drive";
 import {
   extractSavefiles,
   extractMixdrop,
@@ -69,6 +70,14 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
           : null,
         ipBound: true,
       };
+    },
+  },
+  {
+    name: "drive",
+    match: (h) => h === "drive.google.com",
+    run: async (testUrl) => {
+      const streamUrl = await extractDriveStream(testUrl);
+      return { streamUrl, denoUrl: null, ipBound: false };
     },
   },
   {

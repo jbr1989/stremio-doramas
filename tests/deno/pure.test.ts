@@ -3,6 +3,8 @@ import {
   decodeVoePayload,
   embedRouteFor,
   savefilesCodeFrom,
+  okruPickUrl,
+  okruVideosFromHtml,
   mediaflowExtractorUrl,
   mediaflowHostFor,
   doodMp4HostAllowed,
@@ -182,5 +184,47 @@ describe("savefiles vía embedRouteFor", () => {
     expect(savefilesCodeFrom("https://savefiles.com/embed-abc123xyz.html")).toBe("abc123xyz");
     expect(savefilesCodeFrom("https://savefiles.com/abc123?x=1")).toBe("abc123");
     expect(savefilesCodeFrom("https://savefiles.com/ab")).toBeNull();
+  });
+});
+
+describe("formas de embed en embedRouteFor", () => {
+  it("acepta /embed/ y /videoembed/ con código", () => {
+    expect(embedRouteFor("https://dhtpre.com/embed/4yd0vp9f3tjb")).toBe("byse");
+    expect(embedRouteFor("https://ok.ru/videoembed/9375515216431")).toBe("okru");
+  });
+  it("rechaza páginas de episodio", () => {
+    expect(embedRouteFor("https://yandispoiler.net/episodios/light-shop-1x8/")).toBeNull();
+  });
+});
+
+describe("ok.ru", () => {
+  it("embedRouteFor: /videoembed/<id> de ok.ru va a okru; otras rutas de ok.ru no", () => {
+    expect(embedRouteFor("https://ok.ru/videoembed/9375514888751")).toBe("okru");
+    expect(embedRouteFor("https://ok.ru/video/9375514888751")).toBeNull();
+  });
+  it("saca los vídeos del data-options (JSON con entidades HTML)", () => {
+    const opts = '{&quot;flashvars&quot;:{&quot;metadata&quot;:{&quot;videos&quot;:[{&quot;name&quot;:&quot;sd&quot;,&quot;url&quot;:&quot;//vd1.okcdn.ru/?a=1&quot;},{&quot;name&quot;:&quot;full&quot;,&quot;url&quot;:&quot;//vd2.okcdn.ru/?b=2&amp;c=3&quot;}]}}}';
+    const html = '<div data-options="' + opts + '"></div>';
+    const videos = okruVideosFromHtml(html);
+    expect(videos).toEqual([
+      { name: "sd", url: "https://vd1.okcdn.ru/?a=1" },
+      { name: "full", url: "https://vd2.okcdn.ru/?b=2&c=3" },
+    ]);
+    expect(okruPickUrl(videos)).toBe("https://vd2.okcdn.ru/?b=2&c=3");
+  });
+  it("sin data-options no hay vídeos", () => {
+    expect(okruVideosFromHtml("<html></html>")).toEqual([]);
+    expect(okruPickUrl([])).toBeNull();
+  });
+  it("hlsHostAllowed acepta el CDN de ok.ru y rechaza suplantaciones", () => {
+    expect(hlsHostAllowed("vd400.okcdn.ru")).toBe(true);
+    expect(hlsHostAllowed("okcdn.ru.evil.com")).toBe(false);
+  });
+});
+
+describe("ok.ru MP4", () => {
+  it("doodMp4HostAllowed acepta el CDN de ok.ru", () => {
+    expect(doodMp4HostAllowed("vd400.okcdn.ru")).toBe(true);
+    expect(doodMp4HostAllowed("okcdn.ru.evil.com")).toBe(false);
   });
 });

@@ -159,7 +159,14 @@ export class YandiSource extends SourceBase {
     const embeds: string[] = [];
     for (const m of html.matchAll(/data-url=["'](https?:\/\/[^"']+)["']/gi)) {
       const u = m[1].trim();
-      if (u && !embeds.includes(u)) embeds.push(u);
+      if (!u || embeds.includes(u)) continue;
+      // Navegación de la propia web (otros episodios): no son embeds.
+      try {
+        if (new URL(u).hostname.replace(/^www\./, "") === "yandispoiler.net") continue;
+      } catch {
+        continue;
+      }
+      embeds.push(u);
     }
     return embeds;
   }

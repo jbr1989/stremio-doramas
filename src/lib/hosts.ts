@@ -50,3 +50,13 @@ export function denoBaseFromEnv(env?: Env): string {
  * url/externalUrl. Uso: `const { add, streams } = makeStreamDeduper();`.
  * Antes copiado ×6 como `const add = (s: any) => …` (pandrama lo usaba vía
  * `seen`) + el filtrado final de getStreams en index.ts. */
+
+/** Forma de un embed reproducible: /e/<código>, /embed/<código> o /videoembed/<código>.
+ *  Solo mira el path (sin listas de hosts): decidir si el host se resuelve es de Deno. */
+export function isEmbedShape(url: string): boolean {
+  try {
+    return /^\/(?:e|embed|videoembed)\/[A-Za-z0-9_-]{4,}\/?$/i.test(new URL(url).pathname);
+  } catch {
+    return false;
+  }
+}

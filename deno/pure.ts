@@ -16,6 +16,8 @@ export function hlsHostAllowed(host: string): boolean {
   return /(^|\.)(savefiles\.com|streamhls\.to|premilkyway\.com|devcorp\.me)$/i.test(host) ||
     // CDN de la familia filelions (lulu): cdn-tnmr.org / .1x / .1y — TLDs raros que rotan.
     famRe("cdn-tnmr").test(host) ||
+    // CDN de ok.ru (vd400.okcdn.ru): los m3u8 van firmados con la IP de quien los pide.
+    famRe("okcdn").test(host) ||
     // CDN de la familia byse (el edge rota: edge*-sprintcdn.<dominio>.com)
     // (el edge rota con prefijo: edge<N>-sprintcdn.<dominio>.com)
     /^[a-z0-9-]*(?:sprintcdn|owphbf24)\.[a-z0-9-]+\.[a-z]+$/i.test(host) ||
@@ -48,6 +50,8 @@ export function unpackPacker(source: string): string | null {
 // IP-bound, pero el player de Stremio no envía Referer. Este relay lo añade y
 // pasa Range para el seeking (respuesta 206 upstream).
 export function doodMp4HostAllowed(host: string): boolean {
+  // CDN de ok.ru: MP4 firmado con la IP de quien lo pide (se relaya desde Deno).
+  if (famRe("okcdn").test(host)) return true;
   // CDN generoso: los MP4 de Dood viven en cloudatacdn.com y dominios
   // doodcdn/dscdn/dl-*; también acepta CNAMEs con "dood" en el host.
   // zudrama.* sirve los mp4 de kisskh.org (hlsz.zudrama.top) y exige
@@ -120,7 +124,7 @@ export function voeFileCode(embedUrl: string): string | null {
 // Decide qué backend resuelve un embed genérico /e/<code>. VOE tiene su propio
 // payload; el resto de la familia /e/ va a byse (que devuelve 502 si el host no
 // habla su API). voe.sx nunca cae en byse, aunque la forma de la ruta no encaje.
-export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "streamwish" | "savefiles" | null {
+export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "streamwish" | "savefiles" | "okru" | null {
   let u: URL;
   try {
     u = new URL(embedUrl);
@@ -131,10 +135,13 @@ export function embedRouteFor(embedUrl: string): "voe" | "byse" | "mixdrop" | "s
   if (mediaflowHostFor(embedUrl)) return "mixdrop";
   if (famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|lulustream|luluvdo|luluvido").test(u.hostname) || /(^|\.)lulu\.st$/i.test(u.hostname)) return "streamwish";
   if (/(^|\.)(savefiles\.com|streamhls\.to)$/i.test(u.hostname)) return "savefiles";
+  if (/(^|\.)ok\.ru$/i.test(u.hostname)) {
+    return /^\/videoembed\/\d+\/?$/.test(u.pathname) ? "okru" : null;
+  }
   if (/^(www\.)?voe\.sx$/i.test(u.hostname)) {
     return /^\/e\/[a-z0-9]{6,20}\/?$/i.test(u.pathname) ? "voe" : null;
   }
-  return /^\/e\/[a-z0-9-]{6,20}\/?$/i.test(u.pathname) ? "byse" : null;
+  return /^\/(?:e|embed|videoembed)\/[a-z0-9_-]{4,}\/?$/i.test(u.pathname) ? "byse" : null;
 }
 
 /** URL de /proxy/stream de mediaflow con headers de upstream (h_<name>=<value>).
@@ -190,4 +197,61 @@ export function savefilesCodeFrom(embedUrl: string): string | null {
     .split(/[/?]/)[0]
     ?.trim();
   return code && code.length > 3 ? code : null;
+}
+
+/** Decodifica el data-options de la página de ok.ru y saca la lista de vídeos
+ *  ({ name, url }). Busca la clave "videos" en cualquier nivel del JSON. */
+export function okruVideosFromHtml(html: string): { name: string; url: string }[] {
+  const m = html.match(/data-options="([^"]+)"/);
+  if (!m) return [];
+  const decoded = m[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&").replace(/&#39;/g, "'");
+  let data: unknown;
+  try {
+    data = JSON.parse(decoded);
+  } catch {
+    return [];
+  }
+  const found = findOkruVideos(data, 0);
+  return found
+    .filter((v) => v && typeof v.url === "string")
+    .map((v) => ({
+      name: String(v.name || ""),
+      url: v.url.startsWith("//") ? "https:" + v.url : v.url,
+    }));
+}
+
+function findOkruVideos(node: any, depth: number): any[] {
+  if (depth > 12 || node == null) return [];
+  if (typeof node === "string" && (node.startsWith("{") || node.startsWith("["))) {
+    try {
+      return findOkruVideos(JSON.parse(node), depth + 1);
+    } catch {
+      return [];
+    }
+  }
+  if (Array.isArray(node)) {
+    for (const x of node) {
+      const r = findOkruVideos(x, depth + 1);
+      if (r.length) return r;
+    }
+    return [];
+  }
+  if (typeof node === "object") {
+    if (Array.isArray(node.videos)) return node.videos;
+    for (const k of Object.keys(node)) {
+      const r = findOkruVideos(node[k], depth + 1);
+      if (r.length) return r;
+    }
+  }
+  return [];
+}
+
+/** Elige la calidad: full > hd > sd > mobile; si no hay ninguna conocida, la primera. */
+export function okruPickUrl(videos: { name: string; url: string }[]): string | null {
+  if (!videos.length) return null;
+  for (const want of ["full", "hd", "sd", "mobile"]) {
+    const v = videos.find((x) => x.name === want);
+    if (v) return v.url;
+  }
+  return videos[0].url;
 }
