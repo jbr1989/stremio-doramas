@@ -14,7 +14,6 @@ Notas:
 | ok | 32 | external 32 |
 | localhost → bysekoze.com | 25 | mp4 17, hls 8 |
 | localhost → vk.com | 21 | mp4 21 |
-| localhost → lulustream.com | 17 | mp4 17 |
 | localhost → morencius.com | 17 | hls 11, mp4 6 |
 | pandrama.vip | 17 | hls 17 |
 | streamtape | 16 | external 16 |
@@ -176,27 +175,9 @@ Notas:
 | pandrama | pandrama:4636:ep:157572 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Fvk.com%2Fvideo_ext.php%3Foid%3D484380196%26id%3D456242671 |
 | pandrama | pandrama:4636:ep:157572 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Fvk.com%2Fvideo_ext.php%3Foid%3D-242698466%26id%3D456239061 |
 
-## localhost → lulustream.com (17)
 
 | Fuente | Episodio | Tipo | Nombre | URL |
 |---|---|---|---|---|
-| pandrama | pandrama:4662:ep:161507 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fd1hwi9oipe2o |
-| pandrama | pandrama:4662:ep:161548 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fh3rry26cxyaw |
-| pandrama | pandrama:4662:ep:161569 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fnip2zznk3nen |
-| pandrama | pandrama:4797:ep:173135 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F4fqtt5jvb80z |
-| pandrama | pandrama:4797:ep:173135 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fc4x4bl693m03 |
-| pandrama | pandrama:4797:ep:173222 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fcmr7hac237oo |
-| pandrama | pandrama:4797:ep:173222 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F8ebdl3vt2myf |
-| pandrama | pandrama:4797:ep:175406 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fl2hplv92x6gc |
-| pandrama | pandrama:4797:ep:175406 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F2j32sabfwyrk |
-| pandrama | pandrama:3025:ep:161907 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fldv0mvkr2qgl |
-| pandrama | pandrama:3025:ep:161907 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F7o2qjivl6ix2 |
-| pandrama | pandrama:3025:ep:161914 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F3eqqpkcl95oc |
-| pandrama | pandrama:3025:ep:161914 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2F50xrsfpyotna |
-| pandrama | pandrama:3025:ep:161920 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Flb828nolbh6b |
-| pandrama | pandrama:3025:ep:161920 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fikw785z4sqfk |
-| pandrama | pandrama:4636:ep:157572 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fhh5py0j859go |
-| pandrama | pandrama:4636:ep:157572 | mp4 | Pandrama | http://localhost:8000/embed?url=https%3A%2F%2Flulustream.com%2Fe%2Fjlvmowyhvn19 |
 
 ## localhost → morencius.com (17)
 
