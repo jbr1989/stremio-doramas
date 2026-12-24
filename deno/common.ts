@@ -1,11 +1,7 @@
 // Helpers compartidos del servicio Deno: cabeceras, respuestas JSON y logging.
 
-export const CHROME_UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-  "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-export const MOBILE_UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 " +
-  "(KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+// UA y cabeceras de navegador viven en shared/headers.ts (fuente única).
+export { CHROME_UA, MOBILE_UA } from "./shared/headers.ts";
 
 export const STREAMHLS_REFERER = "https://streamhls.to/";
 

@@ -1,5 +1,6 @@
 // Resolución y relay de StreamWish (/streamwish).
-import { CHROME_UA, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
+import { cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
+import { browserHeaders } from "../shared/headers.ts";
 import { famRe, unpackPacker, rewriteM3u8 } from "../pure.ts";
 
 const STREAMWISH_REFERER = "https://streamwish.top/";
@@ -12,7 +13,7 @@ async function resolveStreamwish(embedUrl: string): Promise<string | null> {
   const t0 = performance.now();
   try {
     const r = await fetch(embed, {
-      headers: { "User-Agent": CHROME_UA, "Referer": `${origin}/` },
+      headers: browserHeaders("desktop", `${origin}/`),
       redirect: "follow",
       signal: AbortSignal.timeout(11000),
     });
@@ -65,7 +66,7 @@ export async function handleStreamwish(embedUrl: string, selfBase: string): Prom
   const t0 = performance.now();
   try {
     let masterRes = await fetch(master, {
-      headers: { "User-Agent": CHROME_UA, "Referer": hlsReferer, "Origin": new URL(hlsReferer).origin },
+      headers: { ...browserHeaders("desktop", hlsReferer), "Origin": new URL(hlsReferer).origin },
       signal: AbortSignal.timeout(12000),
     });
     // Fallback sin Referer: el CDN de filelions (lulu/família) sirve el master
@@ -73,7 +74,7 @@ export async function handleStreamwish(embedUrl: string, selfBase: string): Prom
     if (!masterRes.ok) {
       logErr("streamwish", `master con referer → ${masterRes.status}; reintento sin referer`);
       masterRes = await fetch(master, {
-        headers: { "User-Agent": CHROME_UA },
+        headers: browserHeaders("desktop"),
         signal: AbortSignal.timeout(12000),
       });
     }

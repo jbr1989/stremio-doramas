@@ -1,5 +1,6 @@
 // Proxy de playlists y segmentos HLS (/hls).
-import { CHROME_UA, MOBILE_UA, STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
+import { STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
+import { browserHeaders, type HeaderProfile } from "../shared/headers.ts";
 import { hlsHostAllowed, isPlaylistUrl, isValidHlsPlaylist, rewriteM3u8 } from "../pure.ts";
 
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
@@ -16,18 +17,17 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     return jsonError("host not allowed", 403);
   }
   const t0 = performance.now();
-  const tryHeaders = (ua: string): Record<string, string> => ({
-    "User-Agent": ua,
-    "Referer": referer || STREAMHLS_REFERER,
-    "Origin": new URL(referer || STREAMHLS_REFERER).origin,
-  });
+  const tryHeaders = (profile: HeaderProfile): Record<string, string> => {
+    const ref = referer || STREAMHLS_REFERER;
+    return { ...browserHeaders(profile, ref), "Origin": new URL(ref).origin };
+  };
   try {
-    let r = await fetch(rawUrl, { headers: tryHeaders(MOBILE_UA), signal: AbortSignal.timeout(15000) });
+    let r = await fetch(rawUrl, { headers: tryHeaders("mobile"), signal: AbortSignal.timeout(15000) });
     // Reintento con UA Chrome: la CDN de filelions (lulu) rechaza el móvil
     // aunque el Referer sea correcto (verificado; Chrome desktop sí pasa).
     if (!r.ok) {
       logErr("hls", `UA móvil → ${r.status}, reintento con Chrome: ${u.hostname}`);
-      r = await fetch(rawUrl, { headers: tryHeaders(CHROME_UA), signal: AbortSignal.timeout(15000) });
+      r = await fetch(rawUrl, { headers: tryHeaders("desktop"), signal: AbortSignal.timeout(15000) });
     }
     if (!r.ok) {
       logErr("hls", `FAIL ${u.pathname} → ${r.status} (${ms(t0)})`);
