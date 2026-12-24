@@ -25,17 +25,17 @@ export function unpackPacker(source: string): string | null {
 export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, referer: string): string {
   const proxied = (abs: string) =>
     `${selfBase}/hls?u=${encodeURIComponent(abs)}&r=${encodeURIComponent(referer)}`;
-  return text.split("\n").map((line) => {
+  // \r\n → \n antes de partir, para que no quede \r al final de los tags.
+  return text.replace(/\r\n/g, "\n").split("\n").map((line) => {
     const t = line.trim();
     if (t === "") return line;
     if (t.startsWith("#")) {
-      const uriM = line.match(/URI="([^"]+)"/);
-      if (!uriM) return line;
-      const absUri = uriM[1].startsWith("http") ? uriM[1] : new URL(uriM[1], sourceUrl).toString();
-      return line.replace(uriM[1], proxied(absUri));
+      // Todas las URI="..." de la línea (no solo la primera), ancladas al
+      // inicio de atributo para no tocar X-ASSET-URI u otros nombres.
+      return line.replace(/(^|[,:])URI="([^"]+)"/g, (_, sep, raw) =>
+        `${sep}URI="${proxied(new URL(raw, sourceUrl).toString())}"`);
     }
-    const abs = t.startsWith("http") ? t : new URL(t, sourceUrl).toString();
-    return proxied(abs);
+    return proxied(new URL(t, sourceUrl).toString());
   }).join("\n");
 }
 

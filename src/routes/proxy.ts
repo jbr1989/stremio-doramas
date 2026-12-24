@@ -55,12 +55,10 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
         if (trimmed === "") return line;
         if (trimmed.startsWith("#")) {
           // URI="..." dentro de #EXT-X-KEY / #EXT-X-MEDIA / #EXT-X-MAP etc.
-          const uriM = line.match(/URI="([^"]+)"/);
-          if (!uriM) return line;
-          const absUri = uriM[1].startsWith("http")
-            ? uriM[1]
-            : new URL(uriM[1], finalUrl).toString();
-          return line.replace(uriM[1], proxied(absUri));
+          // Todas las URI="..." de la línea, no solo la primera; anclado al
+          // inicio de atributo para no tocar X-ASSET-URI.
+          return line.replace(/(^|[,:])URI="([^"]+)"/g, (_, sep, raw) =>
+            `${sep}URI="${proxied(new URL(raw, finalUrl).toString())}"`);
         }
         // Línea normal: playlist o segmento (relativa al m3u8 que la traía)
         const absUrl = trimmed.startsWith("http")
