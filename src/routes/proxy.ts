@@ -49,6 +49,7 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
     const m3u8Text = await r.text();
     const isMaster = m3u8Text.includes("#EXT-X-STREAM-INF");
     const rewritten = m3u8Text
+      .replace(/\r\n/g, "\n")
       .split("\n")
       .map((line) => {
         const trimmed = line.trim();
