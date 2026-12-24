@@ -15,6 +15,7 @@ describe("página de instalación", () => {
     const body = await r.text();
     expect(body).toContain("https://addon.example/manifest.json");
     expect(body).toContain("stremio://addon.example/manifest.json");
+    expect(body).toContain("prefers-color-scheme: dark");
     expect(r.headers.get("Access-Control-Allow-Origin")).toBeNull();
   });
 
