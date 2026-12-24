@@ -2,7 +2,7 @@ import { Env, MetaResult, StreamLink } from "../../lib/types";
 import { fetchTmdb } from "../../lib/tmdb/legacy";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle, decodeEntities } from "../../lib/html";
-import { denoBaseFromEnv } from "../../lib/hosts";
+import { relayBaseFromEnv } from "../../lib/hosts";
 import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../dooplay/parser";
 import { SourceBase, SourceCard } from "../base";
 
@@ -290,14 +290,16 @@ export class KisskhOrgSource extends SourceBase {
       return prio(a.lang) - prio(b.lang);
     });
 
-    const denoBase = denoBaseFromEnv(env);
+    // Sin relay activo (RELAY_ENABLED) se devuelve la página del sitio → externalUrl.
+    const relayBase = relayBaseFromEnv(env);
     const ref = encodeURIComponent("https://kisskh.org/");
+    const sitePage = `${KISSKHORG_BASE}/`;
     let url = videoUrl;
-    if (/\.m3u8/i.test(videoUrl) && denoBase) {
-      url = `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}`;
-    } else if (/zudrama\.top/i.test(videoUrl) && denoBase) {
+    if (/\.m3u8/i.test(videoUrl)) {
+      url = relayBase ? `${relayBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}` : sitePage;
+    } else if (/zudrama\.top/i.test(videoUrl)) {
       // zudrama.top requiere Referer: https://kisskh.org/
-      url = `${denoBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}`;
+      url = relayBase ? `${relayBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}` : sitePage;
     }
     const subs = subtitles.slice(0, 5);
     return [{ source: this.prefix, url, ...(subs.length ? { subtitles: subs } : {}) }];

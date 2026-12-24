@@ -2,7 +2,7 @@ import { Env, StreamLink } from "../../lib/types";
 import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
-import { denoBaseFromEnv } from "../../lib/hosts";
+import { relayBaseFromEnv } from "../../lib/hosts";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSASIA_BASE = "https://kissasia.cam";
@@ -615,10 +615,10 @@ export class KissAsiaSource extends SourceBase {
       return [];
     }
 
-    const denoBase = denoBaseFromEnv(env);
-    // HLS: relay /hls del Deno (CORS); el resto es directo.
-    const url = /\.m3u8/i.test(videoUrl) && denoBase
-      ? `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(KISSASIA_BASE + "/")}`
+    const relayBase = relayBaseFromEnv(env);
+    // HLS: relay /hls del Deno (CORS). Sin relay activo, la página del sitio → externalUrl.
+    const url = /\.m3u8/i.test(videoUrl)
+      ? (relayBase ? `${relayBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(KISSASIA_BASE + "/")}` : `${KISSASIA_BASE}/`)
       : videoUrl;
     // Subtítulos: vienen en la misma respuesta de get-media (sin petición extra).
     const subtitles = (mediaData?.subtitles || [])

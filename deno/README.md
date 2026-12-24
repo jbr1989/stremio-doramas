@@ -43,6 +43,15 @@ a consola con tags `[req]`, `[fetch]`, `[savefiles]`, `[streamwish]`,
 Alternativa: pegar `fetch.ts` en un **playground de Deno Deploy** (setup sin
 repo), o usar `deployctl deploy --entrypoint deno/fetch.ts`.
 
+## Relay de media (`RELAY_ENABLED`)
+
+Las rutas de relay de media (`/embed`, `/mp4`, `/hls`) solo responden si la
+variable `RELAY_ENABLED` vale `true` (sin distinguir mayúsculas). Por defecto está
+desactivada y esas rutas devuelven **503** `relay disabled` sin llamar al
+proveedor. `/fetch` (HTML) no es relay de media y sigue activo. Definir la variable
+en Deno Deploy (Settings > Environment Variables) con el mismo valor que en el
+Worker. Documentado en `CLAUDE.md` (sección de relays).
+
 ## Notas
 
 - El free tier de Deno Deploy es generoso (muy por encima del tráfico de un addon

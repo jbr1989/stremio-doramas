@@ -8,6 +8,10 @@ export interface Env {
   // MEDIAFLOW_URL todo sigue usando denoBase/externalUrl como antes.
   MEDIAFLOW_URL?: string;
   MEDIAFLOW_API_PASSWORD?: string;
+  // Interruptor de los relays de media en Deno (/embed, /mp4, /hls) y de
+  // mediaflow. Por defecto desactivado; "true" lo activa. Debe coincidir con
+  // RELAY_ENABLED del servicio Deno. Sin relay, los streams salen como externalUrl.
+  RELAY_ENABLED?: string;
   // Optional Cloudflare Browser Rendering (REST API).
   CF_ACCOUNT_ID: string;
   CF_API_TOKEN: string;

@@ -18,6 +18,18 @@ export function denoBaseFromEnv(env?: Env): string {
     .replace(/\/$/, "");
 }
 
+/** Interruptor RELAY_ENABLED: solo \"true\" (sin distinguir mayúsculas) lo activa. */
+export function relayEnabledFromEnv(env?: Env): boolean {
+  return (env?.RELAY_ENABLED || "").trim().toLowerCase() === "true";
+}
+
+/** Base del relay de media: vacía si el relay está desactivado. Las ramas que
+ *  construyen /embed, /mp4 o /hls la usan; con \"\" caen a externalUrl.
+ *  denoBaseFromEnv sigue sirviendo para /fetch (HTML), que no es relay. */
+export function relayBaseFromEnv(env?: Env): string {
+  return relayEnabledFromEnv(env) ? denoBaseFromEnv(env) : "";
+}
+
 /** Fábrica del deduper de streams compartido: ignora las repeticiones por
  * url/externalUrl. Uso: `const { add, streams } = makeStreamDeduper();`.
  * Antes copiado ×6 como `const add = (s: any) => …` (pandrama lo usaba vía

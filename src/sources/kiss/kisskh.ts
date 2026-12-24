@@ -2,7 +2,7 @@ import { Env, StreamLink } from "../../lib/types";
 import { kisskhKkeyFn } from "../../vendor/kisskh/kisskhKey";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
-import { denoBaseFromEnv } from "../../lib/hosts";
+import { relayBaseFromEnv } from "../../lib/hosts";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSKH_BASE = "https://kisskh.co";
@@ -265,12 +265,13 @@ class KisskhSource extends SourceBase {
       console.error(`[kisskh] subs falló para ep ${epId}: ${e}`);
     }
 
-    const denoBase = denoBaseFromEnv(env);
+    const relayBase = relayBaseFromEnv(env);
     const links: StreamLink[] = [];
     for (const url of directMp4) {
-      // HLS: Stremio exige CORS → relay /hls del Deno (si hay).
-      const relayed = /\.m3u8/i.test(url) && denoBase
-        ? `${denoBase}/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent("https://kisskh.co/")}`
+      // HLS: Stremio exige CORS → relay /hls del Deno. Sin relay activo, la
+      // página del sitio (→ externalUrl) en vez de un m3u8 directo sin CORS.
+      const relayed = /\.m3u8/i.test(url)
+        ? (relayBase ? `${relayBase}/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent("https://kisskh.co/")}` : `${KISSKH_BASE}/`)
         : url;
       links.push({
         source: this.prefix,

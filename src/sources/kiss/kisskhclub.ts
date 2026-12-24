@@ -2,7 +2,7 @@ import { Env, StreamLink } from "../../lib/types";
 import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
-import { denoBaseFromEnv } from "../../lib/hosts";
+import { relayBaseFromEnv } from "../../lib/hosts";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 export const KISSKHCLUB_BASE = "https://kisskh.club";
@@ -362,14 +362,17 @@ export class KisskhClubSource extends SourceBase {
     const videoUrl = playData?.episode?.video_url?.trim();
     if (!videoUrl) return [];
 
-    const denoBase = denoBaseFromEnv(env);
+    // Relay sin activar (RELAY_ENABLED): la URL directa no reproduce, así que
+    // se devuelve la página del sitio, que se sirve como externalUrl.
+    const relayBase = relayBaseFromEnv(env);
     const ref = encodeURIComponent(`${KISSKHCLUB_BASE}/`);
+    const sitePage = `${KISSKHCLUB_BASE}/`;
     let url = videoUrl;
-    if (/\.m3u8/i.test(videoUrl) && denoBase) {
-      url = `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}`;
-    } else if (/hlscdn\.vip/i.test(videoUrl) && denoBase) {
+    if (/\.m3u8/i.test(videoUrl)) {
+      url = relayBase ? `${relayBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}` : sitePage;
+    } else if (/hlscdn\.vip/i.test(videoUrl)) {
       // hlscdn.vip exige Referer: https://kisskh.club/
-      url = `${denoBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}`;
+      url = relayBase ? `${relayBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}` : sitePage;
     }
     // Subtítulos: tracks del episodio (o main_sub_url si no hay), es → en → resto.
     const subtitles: { id: string; url: string; lang: string }[] = (playData?.episode?.tracks || [])

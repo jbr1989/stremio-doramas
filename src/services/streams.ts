@@ -1,6 +1,6 @@
 import { Env, SourceStreamStatus, StreamLink, StreamObject } from "../lib/types";
 import { makeStreamDeduper, mapLimit, bingeGroupOf } from "../lib/streams";
-import { denoBaseFromEnv, hostFromEmbed } from "../lib/hosts";
+import { relayBaseFromEnv, hostFromEmbed } from "../lib/hosts";
 import { resolveEmbed, type EmbedResult } from "../lib/extractors";
 import {
   dedupeLinks,
@@ -164,7 +164,8 @@ export async function resolveStreamLinks(
   groups: { links: StreamLink[] }[],
   ctx: { env: Env; epSlug: string; budgetMs: number }
 ): Promise<StreamObject[]> {
-  const denoBase = denoBaseFromEnv(ctx.env);
+  // Sin relay activo la base es "": los embeds salen como externalUrl.
+  const denoBase = relayBaseFromEnv(ctx.env);
   const epSlug = ctx.epSlug || "episode";
   const entries = dedupeLinks(groups, denoBase);
   const embeds = entries.filter((e) => e.kind === "embed");

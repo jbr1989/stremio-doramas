@@ -30,6 +30,7 @@ ajusta en **tu copia local**:
 |---|---|
 | `kv_namespaces.id` | Tu propio namespace KV (binding: `STREAM_CACHE`) |
 | `FETCH_PROXY_URL` | URL de tu proxy de fetch (ver sección 3) |
+| `RELAY_ENABLED` | `true` para activar los relays de media (Deno `/embed`, `/mp4`, `/hls` y mediaflow). Por defecto desactivado: sin él, los streams que requieren relay salen como `externalUrl`. Mismo valor en el Worker y en Deno Deploy. |
 | `CF_ACCOUNT_ID` | Déjalo vacío o pon tu account id |
 
 > Consejo: no hagas commit de esos valores. Puedes sobreescribir el

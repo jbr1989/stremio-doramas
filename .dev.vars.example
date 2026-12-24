@@ -50,3 +50,9 @@ FETCH_PROXY_URL=
 MEDIAFLOW_URL=
 MEDIAFLOW_API_PASSWORD=
 
+# Interruptor de los relays de media (Deno /embed, /mp4, /hls y mediaflow).
+# Por defecto DESACTIVADO: sin RELAY_ENABLED=true los streams que necesitan
+# relay salen como externalUrl (la página del sitio), y Deno responde 503 en
+# esas rutas. Debe valer lo mismo en el Worker y en el servicio Deno.
+RELAY_ENABLED=
+

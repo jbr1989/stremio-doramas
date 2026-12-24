@@ -1,4 +1,5 @@
 import { Env } from "./types";
+import { relayEnabledFromEnv } from "./hosts";
 
 /** Config del relay mediaflow-proxy-light (Docker self-hosted). */
 export type MediaflowConfig = { base: string; password: string };
@@ -6,6 +7,7 @@ export type MediaflowConfig = { base: string; password: string };
 /** Config desde env. null si no hay MEDIAFLOW_URL: las ramas que lo usan
  *  caen a denoBase/externalUrl como antes (rollback = quitar la variable). */
 export function mediaflowFromEnv(env?: Env): MediaflowConfig | null {
+  if (!relayEnabledFromEnv(env)) return null;
   const base = (env?.MEDIAFLOW_URL || "").trim().replace(/\/+$/, "");
   if (!base) return null;
   return {

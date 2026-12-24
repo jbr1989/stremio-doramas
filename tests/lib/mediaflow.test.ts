@@ -8,11 +8,16 @@ import {
 
 describe("mediaflowFromEnv", () => {
   it("null sin MEDIAFLOW_URL (rollback = quitar la variable)", () => {
-    expect(mediaflowFromEnv({} as any)).toBeNull();
+    expect(mediaflowFromEnv({ RELAY_ENABLED: "true" } as any)).toBeNull();
     expect(mediaflowFromEnv(undefined)).toBeNull();
+  });
+  it("null con relay desactivado aunque haya MEDIAFLOW_URL", () => {
+    expect(mediaflowFromEnv({ MEDIAFLOW_URL: "http://mf" } as any)).toBeNull();
+    expect(mediaflowFromEnv({ RELAY_ENABLED: "false", MEDIAFLOW_URL: "http://mf" } as any)).toBeNull();
   });
   it("quita barras finales y recorta la contraseña", () => {
     const cfg = mediaflowFromEnv({
+      RELAY_ENABLED: "true",
       MEDIAFLOW_URL: "http://192.168.6.6:8888///",
       MEDIAFLOW_API_PASSWORD: "  secreto  ",
     } as any);

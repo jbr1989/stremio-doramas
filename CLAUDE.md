@@ -212,7 +212,17 @@ dejes la variante vieja detrás:
   `${denoBase}/streamwish?url=…` (`denoBase` se deriva recortando `/fetch` del
   final de `FETCH_PROXY_URL`). El CDN HLS de StreamWish (`premilkyway.com`) ya está
   en la allowlist de `/hls`.
-- **Relay mediaflow-proxy-light (opcional, `MEDIAFLOW_URL` + `MEDIAFLOW_API_PASSWORD`)**:
+- **Interruptor `RELAY_ENABLED` (desactivado por defecto)**: solo `"true"` activa los
+  relays de media. Worker: `relayEnabledFromEnv` / `relayBaseFromEnv` (`src/lib/hosts.ts`)
+  y `mediaflowFromEnv` devuelven vacío/null sin él, así que Dood, VOE, embeds genéricos
+  y KissKH/KissAsia salen como `externalUrl` (KissKH/KissAsia devuelven la página del
+  sitio, que `isFinalMediaUrl` clasifica como embed). Deno: `/embed`, `/mp4` y `/hls`
+  responden 503 `relay disabled` sin tocar el proveedor; `/fetch` (HTML) sigue activo.
+  `denoBaseFromEnv` NO se gatea: lo usa el scraping de HTML vía `/fetch`. Decisión
+  del 2026-12-24: el relay sale apagado por defecto; en producción hay que definir
+  `RELAY_ENABLED=true` en Worker y Deno antes de desplegar, o los streams de relay
+  dejan de reproducirse.
+- **Relay mediaflow-proxy-light (opcional, `MEDIAFLOW_URL` + `MEDIAFLOW_API_PASSWORD`, requiere `RELAY_ENABLED=true`)**:
   `src/lib/mediaflow.ts` construye URLs hacia un Docker self-hosted (por ahora en
   LAN, `http://192.168.6.6:8888`). Sin `MEDIAFLOW_URL` todo cae a `denoBase`/
   `externalUrl` como antes. Cuando está configurado: (1) los MP4 de la familia Dood
