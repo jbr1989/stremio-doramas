@@ -17,7 +17,7 @@ Verificación: `npx tsc --noEmit` (cubre `src/` y `tests/`) y `npm test` (Vitest
 Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
 (https://github.com/Stremio/stremio-addon-sdk/tree/master/docs):
 
-- **Rutas**: `/manifest.json`, `/catalog/...`, `/meta/...`, `/stream/...`, más
+- **Rutas**: `/manifest.json`, `/install` (página HTML; `/` redirige a ella solo si el cliente acepta `text/html`), `/catalog/...`, `/meta/...`, `/stream/...`, más
   `/proxy/m3u8` + `/proxy/seg` (proxy de reescritura HLS), `/catalog-all`
   (primera página del catálogo de cada fuente del registry, `?source=` opcional)
   y `/catalog-all-tmdb` (lo mismo + `tmdbId`/`tmdb`/`tmdbScore`/
