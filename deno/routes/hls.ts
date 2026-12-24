@@ -1,6 +1,6 @@
 // Proxy de playlists y segmentos HLS (/hls).
 import { CHROME_UA, MOBILE_UA, STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
-import { hlsHostAllowed, rewriteM3u8 } from "../pure.ts";
+import { hlsHostAllowed, isPlaylistUrl, rewriteM3u8 } from "../pure.ts";
 
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
 export async function handleHls(rawUrl: string, referer: string, selfBase: string): Promise<Response> {
@@ -34,7 +34,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
       return new Response(`upstream ${r.status}`, { status: r.status, headers: { "Access-Control-Allow-Origin": "*" } });
     }
     const ct = r.headers.get("Content-Type") || "";
-    const isPlaylist = rawUrl.includes(".m3u8") || ct.includes("mpegurl");
+    const isPlaylist = isPlaylistUrl(rawUrl) || ct.includes("mpegurl");
     if (isPlaylist) {
       const text = await r.text();
       log("hls", `playlist ${u.pathname} → ${r.status}, ${text.split("\n").length} líneas (${ms(t0)})`);

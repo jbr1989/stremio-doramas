@@ -17,6 +17,14 @@ function proxyHeaders(referer: string) {
   };
 }
 
+export function isPlaylistUrl(value: string): boolean {
+  try {
+    return /\.m3u8$/i.test(new URL(value).pathname);
+  } catch {
+    return /\.m3u8$/i.test(value.split(/[?#]/)[0]);
+  }
+}
+
 /** /proxy/m3u8 — descarga la playlist, reescribe sus URLs (relativas→absoluto
  *  y todo apuntando de vuelta al worker) y la devuelve reescrita. */
 export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
@@ -26,7 +34,7 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
   try {
     const workerBase = new URL(request.url).origin;
     const proxied = (absUrl: string, forceM3u8 = false) => {
-      const route = forceM3u8 || absUrl.includes(".m3u8") ? "m3u8" : "seg";
+      const route = forceM3u8 || isPlaylistUrl(absUrl) ? "m3u8" : "seg";
       return `${workerBase}/proxy/${route}?url=${encodeURIComponent(
         absUrl
       )}&ref=${encodeURIComponent(referer)}`;

@@ -39,6 +39,14 @@ export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, r
   }).join("\n");
 }
 
+export function isPlaylistUrl(value: string): boolean {
+  try {
+    return /\.m3u8$/i.test(new URL(value).pathname);
+  } catch {
+    return /\.m3u8$/i.test(value.split(/[?#]/)[0]);
+  }
+}
+
 // ─── VOE: payload cifrado en la página del embed ─────────────────────────────
 // Espejo de decodeVoePayload (palinko91/nuvio-magyar-http, src/utils/crypto_decoders.js):
 // ROT13 → quitar símbolos → base64 → restar 3 a cada carácter → invertir → base64 → JSON.
