@@ -15,14 +15,6 @@ Todo lo de esta lista se refiere a los commits del fork **hasta `671bf817`** inc
 
 Base del proyecto: nuestro `main`. Solo se incorporan los cambios válidos; no hay merge del fork.
 
-## Lista de cambios
-
-### C. Página de instalación y URL pública
-42. `7de1fe67`: página web de instalación con el manifest copiable.
-43. `7d14d24f`: validar la página de instalación.
-44. `3cf460ed` y `71fdcd71`: configuración de URL pública del Worker, adaptada a `denoBase`.
-45. Normalización de la URL base, como un solo cambio: `76901902`, `9ecc8039`, `0b26466e`, `95d5194e`, `3f66eb43`, `3221a601`.
-
 ## Pendientes: commits del fork posteriores a 671bf817 (no revisados)
 
 Estos 16 commits aparecieron después de la comparación. Hay que revisarlos antes de incorporarlos:
