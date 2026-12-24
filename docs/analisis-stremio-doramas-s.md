@@ -24,8 +24,7 @@
 8. Estado mutable compartido en fuentes singleton: sitePoster y lastResolvedSlug
    (dooplay/doramas.ts:163; dooplay/tudorama.ts:224; sources/doramasyt.ts:387;
    sources/doramasub.ts:278-308). Riesgo de cruce entre peticiones concurrentes.
-9. Regresión de Pandrama: HLS y mp4 sin relay con Referer (src/sources/pandrama.ts
-   ~406 y ~474).
+
 
 ## 2. Descartados o mal atribuidos
 

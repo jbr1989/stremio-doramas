@@ -5,6 +5,7 @@ import { LOGO_PNG_BASE64 } from "./logo";
 import { handleDebug, isDebugPath } from "./debug";
 import { catalogRoute, metaRoute, streamRoute } from "./routes/stremio";
 import { proxyM3u8, proxySeg } from "./routes/proxy";
+import { installPage, wantsHtml } from "./routes/install";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -42,6 +43,12 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   // El logo se sirve desde el propio addon: en local apunta al origin del
   // request y en producción al workers.dev, sin depender de sitios externos.
+  // Un navegador que abre la raíz va a la página de instalación; los clientes
+  // que piden JSON siguen recibiendo el manifest en /.
+  if (path === "/" && wantsHtml(request))
+    return Response.redirect(`${url.origin}/install`, 302);
+  if (path === "/install") return installPage(url);
+
   if (path === "/" || path === "/manifest.json")
     return json({ ...MANIFEST, logo: `${url.origin}/logo.png` });
 

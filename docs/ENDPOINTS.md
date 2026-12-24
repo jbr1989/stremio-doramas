@@ -35,6 +35,14 @@ Manifest del addon `com.doramasweb.stremio`: `resources` (`catalog`, `meta`,
 `stream`), `types` (`series`, `movie`), los dos catálogos del board
 (`alldoramas-directory`, `tmdb-doramas`) e `idPrefixes`. Reescribe `logo` al
 origin del request (local → `localhost`, producción → `workers.dev`).
+Si `/` llega con `Accept: text/html` (un navegador), responde 302 a `/install`;
+sin esa cabecera sigue devolviendo el manifest JSON.
+
+### `GET /install`
+
+Página HTML de instalación (`src/routes/install.ts`): muestra la URL del manifest
+con botón de copiar y un enlace `stremio://` para instalar. Sin CORS (es para
+navegadores, no para la API). Usa el origin del request, sin variables de entorno.
 
 ### `GET /logo.png`
 
