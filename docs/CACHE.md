@@ -15,7 +15,7 @@ namespace `STREAM_CACHE`.
 |---|---|
 | `cacheGet(key, kv)` (`src/lib/cache.ts`) | `kv.get(key)` → `JSON.parse`. Devuelve `null` si no hay binding, no existe la clave o el JSON está roto. |
 | `cacheSet(key, data, ttlSec, kv)` (`src/lib/cache.ts`) | `kv.put(key, JSON.stringify(data), { expirationTtl })`. Si falla, hace `console.log` y no lanza. |
-| `GET /cache-clear?key=<completa>` (`src/index.ts`) | Borra **una** clave. No hay barrido por prefijo ni endpoint de listado. |
+| `GET /cache-clear?key=<completa>` (`src/index.ts`) | Borra **una** clave. `?all=1[&cursor=]` barre la caché por lotes de 500 y devuelve `{deleted, cursor, done}`. No hay barrido por prefijo. |
 
 Convenciones:
 

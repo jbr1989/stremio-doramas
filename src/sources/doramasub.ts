@@ -273,15 +273,12 @@ class DoramaSubSource extends SourceBase {
 
   // ── Streams ──
   // La página solo existe si el slug trae su ruta completa de capítulo
-  // ("2026/10/serie-capitulo-N"); solo entonces hay fetch. Rescate propio
-  // (mutado porque el epSlug resuelto alimenta emitSlug abajo).
-  private lastResolvedSlug = "";
+  // ("2026/10/serie-capitulo-N"); solo entonces hay fetch. El rescate de slug va por resolveEpisodeSlug.
 
   protected override async fetchEpisodePage(
     slug: string,
     env: Env
   ): Promise<string> {
-    this.lastResolvedSlug = "";
     const pageUrl =
       slug.includes("/") && /capitulo/i.test(slug)
         ? `${DORAMASUB_BASE}/${slug}.html`
@@ -293,7 +290,6 @@ class DoramaSubSource extends SourceBase {
       const resolved = await this.resolveEpisodeSlug(slug, env);
       if (resolved && resolved !== slug) {
         console.log(`[dsub] slug resuelto: ${slug} → ${resolved}`);
-        this.lastResolvedSlug = resolved;
         html = await this.fetchBody(
           `${DORAMASUB_BASE}/${resolved}.html`,
           env
@@ -304,9 +300,6 @@ class DoramaSubSource extends SourceBase {
   }
 
   // filename de behaviorHints: sí el rescate mutó el slug, canonica el nuevo.
-  protected override emitSlug(slug: string): string {
-    return canonicalDoramaSubSlug(this.lastResolvedSlug || slug);
-  }
 
   // ── Fan-out: rescate de slug (slugmap) ──
   // Resuelve el epSlug propio de doramasub para un epSlug venido de otro

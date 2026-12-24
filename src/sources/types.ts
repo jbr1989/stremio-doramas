@@ -2,7 +2,7 @@ import type {
   CatalogResult,
   Env,
   MetaResult,
-  StreamList,
+  StreamLink,
 } from "../lib/types";
 
 /** Contrato que toda fuente singleton lista en SOURCES debe cumplir (los
@@ -21,7 +21,9 @@ export type SourceDef = {
   catalogId: string;
   getCatalog: (extra: Record<string, string>, env?: Env) => Promise<CatalogResult>;
   getMeta: (id: string, tmdbKey: string, env?: Env) => Promise<MetaResult>;
-  getStreams: (id: string, env: Env) => Promise<StreamList>;
+  getStreams: (id: string, env: Env) => Promise<StreamLink[]>;
+  /** Pista de servidor para el título del enlace externo (tudorama: nombre del server). */
+  serverHintOf?: (embed: string) => string | undefined;
   /** id propio → epSlug canónico compartido entre fuentes (fan-out de
    *  streams; default SourceBase: quitar "{prefix}:"). Puede ser async
    *  (pandrama resuelve su video a "titulo-NxM" vía KV). */

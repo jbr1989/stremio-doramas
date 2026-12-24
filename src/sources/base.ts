@@ -1,12 +1,9 @@
-import { Env, MetaPreview, MetaResult, StreamList } from "../lib/types";
+import { Env, MetaPreview, MetaResult, StreamLink } from "../lib/types";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { fetchHtml } from "../lib/fetchHtml";
 import { toMetaPreview } from "../lib/html";
-import { denoBaseFromEnv } from "../lib/hosts";
-import { makeStreamDeduper, mapLimit } from "../lib/streams";
 import { genreSlug } from "../genres";
 import { buildSeriesMeta, ogMetaFromHtml } from "./dooplay/parser";
-import { addEmbedStreams } from "../lib/extractors";
 
 /** Tarjeta de catálogo del hook parseCards. El id completo lo arma la base
  * con `cardId(entry)` ("{prefix}:{slug}", con hook para ids de 3 segmentos). */
@@ -47,7 +44,7 @@ type TmdbInfo = NonNullable<Awaited<ReturnType<typeof fetchTmdb>>>;
  *               fetchMetaPage, videoId. Ramas movie (kplay/yandi):
  *               la subclase sobrecarga getMeta entero con buildMovieMeta.
  *
- *   getStreams: página de episodio → embeds → addEmbedStreams con dedupe.
+ *   getStreams: página de episodio → embeds (StreamLink[] sin extraer).
  *               Obligatorios: buildPageUrl + extractEmbeds. Opcionales:
  *               parseId, fetchBody, fetchEpisodePage (rescate/racer).
  *
@@ -144,15 +141,13 @@ export abstract class SourceBase {
   /** Dónde vive el player del episodio. */
   protected abstract buildPageUrl(slug: string): string;
 
-  /** Slug limpio para los behaviorHints (filename). Las fuentes con ids de
-   * 3 segmentos ("yandi:ep:x" → parseId deja "ep:x") lo limpian aquí. */
-  protected emitSlug(slug: string): string {
-    return slug;
-  }
-
-  // hostFallback del título external de addEmbedStreams (único consumidor:
-  // tudorama pasa el nombre del server del tema corvus). Sin hook = sin hint.
+  // Pista de servidor para el título externo (tudorama: nombre del server).
   protected hostFor?(embed: string): string | undefined;
+
+  /** Lee el hook hostFor desde el paso común (SourceDef.serverHintOf). */
+  serverHintOf(embed: string): string | undefined {
+    return this.hostFor?.(embed);
+  }
 
   /** Cómo leer los embeds del player (AJAX DooPlay, data-url, tokens…). */
   protected abstract extractEmbeds(
@@ -161,50 +156,17 @@ export abstract class SourceBase {
     env?: Env
   ): Promise<string[]>;
 
-  async getStreams(rawId: string, env: Env): Promise<StreamList> {
+  async getStreams(rawId: string, env: Env): Promise<StreamLink[]> {
     const slug = this.parseId(rawId);
     const html = await this.fetchEpisodePage(slug, env);
-    if (!html) return { streams: [] };
-
-    const denoBase = denoBaseFromEnv(env);
-    const { add, streams } = makeStreamDeduper();
-
-    // Fase 1 (concurrente): cada embed colabora en su PROPIO deduper (sink),
-    // así no hay estado compartido mientras corre el pool. Los extractores
-    // con I/O (dood/mp4upload/hexload) pueden tardar varios segundos cada
-    // uno — en serie eran 4-12s+ por episodio; con límite 2 se corta por
-    // la mitad. El catch es por-embed: si uno falla, solo pierde él.
-    const perEmbed = await mapLimit(
-      (await this.extractEmbeds(html, slug, env)).filter(Boolean),
-      2,
-      async (embed) => {
-        const sink = makeStreamDeduper();
-        try {
-          await addEmbedStreams({
-            embed,
-            epSlug: this.emitSlug(slug),
-            label: this.label,
-            prefix: this.prefix,
-            denoBase,
-            add: sink.add,
-            hostFallback: this.hostFor?.(embed),
-            env,
-          });
-        } catch (e) {
-          console.log(
-            `[${this.prefix}] addEmbedStreams falló para ${embed}: ${e}`
-          );
-        }
-        return sink.streams;
-      }
-    );
-
-    // Fase 2 (sincrónica, barata): dedupe determinista en el orden original
-    // de los embeds — primer-entra por url/externalUrl, igual que antes.
-    for (const list of perEmbed) {
-      for (const st of list) add(st);
-    }
-    return { streams };
+    if (!html) return [];
+    // Embeds sin extraer: el paso común (services/streams.ts) los resuelve una vez.
+    const embeds = (await this.extractEmbeds(html, slug, env)).filter(Boolean);
+    return embeds.map((url) => ({
+      source: this.prefix,
+      url,
+      server: this.serverHintOf(url),
+    }));
   }
 
   // ─────────────────────────────────────────────────────────────────────────

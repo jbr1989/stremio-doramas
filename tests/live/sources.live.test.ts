@@ -27,8 +27,8 @@ describe.skipIf(!LIVE)("fuentes en vivo", () => {
       const video = (got.meta as any).videos?.[0];
       if (!video) return; // película o sin episodios listados: nada más que probar
       const st = await source.getStreams(video.id, env);
-      expect(Array.isArray(st.streams)).toBe(true);
-      console.log(`[live] ${source.prefix}: ${st.streams.length} streams para ${video.id}`);
+      expect(Array.isArray(st)).toBe(true);
+      console.log(`[live] ${source.prefix}: ${st.length} enlaces para ${video.id}`);
     },
     120_000
   );

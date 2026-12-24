@@ -1,9 +1,8 @@
-import { Env, MetaResult, StreamList } from "../../lib/types";
+import { Env, MetaResult, StreamLink } from "../../lib/types";
 import { fetchTmdb } from "../../lib/tmdb/legacy";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle, decodeEntities } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../dooplay/parser";
 import { SourceBase, SourceCard } from "../base";
 
@@ -234,10 +233,10 @@ export class KisskhOrgSource extends SourceBase {
     return Promise.resolve([]);
   }
 
-  // ── Streams (override getStreams) ──
-  async getStreams(rawId: string, env: Env): Promise<StreamList> {
+  // ── Streams: enlace final (relay Deno para HLS y zudrama); subtítulos fuera ──
+  async getStreams(rawId: string, env: Env): Promise<StreamLink[]> {
     // rawId: korg:ep:{slug}-{s}x{e} (serie) o korg:movie:{slug} (película)
-    const { isMovie, pageSlug, epSlug, epNum, season } = korgStreamTarget(rawId);
+    const { isMovie, pageSlug, epNum, season } = korgStreamTarget(rawId);
 
     const pageUrl = isMovie
       ? `${KISSKHORG_BASE}/movies/${pageSlug}/`
@@ -248,46 +247,34 @@ export class KisskhOrgSource extends SourceBase {
       html = await fetchHtml(pageUrl, env);
     } catch (e) {
       console.error(`[kisskhorg] error fetching ${pageUrl}: ${e}`);
-      return { streams: [] };
+      return [];
     }
-    if (!html) return { streams: [] };
-
-    const denoBase = denoBaseFromEnv(env);
-    const { add, streams } = makeStreamDeduper();
+    if (!html) return [];
 
     // Películas y series usan el mismo feed de Blogger (ERRORES.md E-04):
     // películas = una sección (epNum 1).
     const postIdMatch = html.match(/data-post-id=["'](\d+)["']/i);
     const postId = postIdMatch?.[1] || "";
-    if (!postId) return { streams: [] };
+    if (!postId) return [];
 
     const rawContent = await this.fetchBloggerPostContent(postId, env);
-    if (!rawContent) return { streams: [] };
+    if (!rawContent) return [];
 
     const sections = rawContent.split(";").map((s) => s.trim()).filter((s) => s.startsWith("http"));
     if (epNum < 1 || epNum > sections.length) {
       if (season > 1) {
         console.log(`[kisskhorg] ${pageSlug}: sin episodio ${epNum} (temporada ${season})`);
       }
-      return { streams: [] };
+      return [];
     }
 
-    const section = sections[epNum - 1];
-    const lines = section.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (lines.length === 0) return { streams: [] };
+    // Línea 1: URL|Languages|; las líneas siguientes son subtítulos (una URL por línea).
+    const lines = sections[epNum - 1].split("\n").map((l) => l.trim()).filter(Boolean);
+    const videoUrl = (lines[0] || "").split("|")[0].trim();
+    if (!/^https?:\/\//i.test(videoUrl)) return [];
 
-    // Línea 1: URL|Languages|
-    const header = lines[0];
-    const videoUrl = header.split("|")[0].trim();
-
-    // Subtítulos en las siguientes líneas
-    const subTracks: {
-      id: string;
-      url: string;
-      lang: string;
-      label: string;
-    }[] = [];
-
+    // Subtítulos: de la misma sección del feed, sin petición extra.
+    const subtitles: { id: string; url: string; lang: string }[] = [];
     for (const line of lines.slice(1)) {
       const subUrlMatch = line.match(/(https?:\/\/[^\s,;]+)/);
       if (!subUrlMatch) continue;
@@ -296,103 +283,24 @@ export class KisskhOrgSource extends SourceBase {
       const isSpanish = /spanish|spa|esp/i.test(filename) || /spanish|español/i.test(line);
       const isEnglish = /english|eng/i.test(filename) || /english/i.test(line);
       const lang = isSpanish ? "es" : isEnglish ? "en" : "xx";
-      const label = isSpanish ? "Español" : isEnglish ? "English" : filename.replace(/\.vtt$/, "");
-
-      subTracks.push({
-        id: `korg-sub-${subTracks.length + 1}-${lang}`,
-        url: subUrl,
-        lang,
-        label,
-      });
+      subtitles.push({ id: `korg-sub-${subtitles.length + 1}-${lang}`, url: subUrl, lang });
     }
-
-    // Priorizar subtítulo en español primero, luego inglés
-    subTracks.sort((a, b) => {
+    subtitles.sort((a, b) => {
       const prio = (l: string) => (l === "es" ? 0 : l === "en" ? 1 : 2);
       return prio(a.lang) - prio(b.lang);
     });
 
-    if (videoUrl && /^https?:\/\//i.test(videoUrl)) {
-      this.addMediaStream({
-        url: videoUrl,
-        label: "KissKH.org",
-        epSlug,
-        denoBase,
-        add,
-        subtitles: subTracks.slice(0, 5),
-      });
+    const denoBase = denoBaseFromEnv(env);
+    const ref = encodeURIComponent("https://kisskh.org/");
+    let url = videoUrl;
+    if (/\.m3u8/i.test(videoUrl) && denoBase) {
+      url = `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}`;
+    } else if (/zudrama\.top/i.test(videoUrl) && denoBase) {
+      // zudrama.top requiere Referer: https://kisskh.org/
+      url = `${denoBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}`;
     }
-
-    return { streams };
-  }
-
-  private addMediaStream({
-    url,
-    label,
-    epSlug,
-    denoBase,
-    add,
-    subtitles,
-  }: {
-    url: string;
-    label: string;
-    epSlug: string;
-    denoBase: string;
-    add: (st: any) => void;
-    subtitles?: { id: string; url: string; lang: string; label: string }[];
-  }) {
-    const isHls = /\.m3u8/i.test(url);
-    const isZudrama = /zudrama\.top/i.test(url);
-
-    if (isHls && denoBase) {
-      add({
-        url: `${denoBase}/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent(
-          "https://kisskh.org/"
-        )}`,
-        name: `${label} HLS`,
-        title: `▶ ${label} — HLS`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.m3u8`,
-          bingeGroup: bingeGroupOf("korg", "hls"),
-        },
-        ...(subtitles?.length ? { subtitles } : {}),
-      });
-    } else if (isHls) {
-      add({
-        externalUrl: url,
-        name: `${label} 🌐`,
-        title: `🌐 HLS — ${label}`,
-      });
-    } else if (isZudrama && denoBase) {
-      // zudrama.top requiere Referer: https://kisskh.org/ para entregar el video
-      add({
-        url: `${denoBase}/mp4?url=${encodeURIComponent(url)}&r=${encodeURIComponent(
-          "https://kisskh.org/"
-        )}`,
-        name: `${label} MP4`,
-        title: `▶ ${label} — directo`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.mp4`,
-          bingeGroup: bingeGroupOf("korg", "mp4"),
-        },
-        ...(subtitles?.length ? { subtitles } : {}),
-      });
-    } else {
-      // rumble.cloud u otros CDNs abiertos sin hotlink protection
-      add({
-        url,
-        name: `${label} MP4`,
-        title: `▶ ${label} — directo`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.mp4`,
-          bingeGroup: bingeGroupOf("korg", "mp4"),
-        },
-        ...(subtitles?.length ? { subtitles } : {}),
-      });
-    }
+    const subs = subtitles.slice(0, 5);
+    return [{ source: this.prefix, url, ...(subs.length ? { subtitles: subs } : {}) }];
   }
 }
 

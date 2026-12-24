@@ -274,3 +274,7 @@ embeds `embed-undef.html` (página de mp4upload para archivo borrado upstream).
    ```
    https://app.strem.io/shell-v4.4/#/addons/my/all
    ``` 
+5. Limpiar cache:
+   ```
+   http://localhost:8787/cache-clear?all=1
+   ```

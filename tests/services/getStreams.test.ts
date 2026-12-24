@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEnv } from "../helpers/fakeEnv";
 
 const mocks = vi.hoisted(() => {
-  const getStreams = vi.fn(async () => ({
-    streams: [{ url: "https://cdn/ok.m3u8", name: "KClub" }],
-  }));
+  const getStreams = vi.fn(async () => [
+    { source: "kclub", url: "https://cdn/ok.m3u8" },
+  ]);
   const source = {
     prefix: "kclub",
     label: "KissKH Club",
@@ -63,7 +63,14 @@ describe("getStreams — fallback de epSlug para ids sin fuente", () => {
       env
     );
     expect(res.streams).toEqual([
-      { url: "https://cdn/ok.m3u8", name: "KClub" },
+      expect.objectContaining({
+        url: "https://cdn/ok.m3u8",
+        name: "KissKH Club HLS",
+        behaviorHints: expect.objectContaining({
+          filename: "what-a-boss-wants-1x1.m3u8",
+          bingeGroup: "kclub-hls",
+        }),
+      }),
     ]);
     expect(res.sources).toEqual([
       {

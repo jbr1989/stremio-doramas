@@ -54,7 +54,11 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     const key = url.searchParams.get("key");
     if (key && env.STREAM_CACHE) {
       await env.STREAM_CACHE.delete(key);
+      console.log(`[cache-clear] key=${key} deleted`);
       return json({ cleared: key });
+    }
+    if (url.searchParams.get("all") === "1" && env.STREAM_CACHE) {
+      return clearAllCache(url, env.STREAM_CACHE);
     }
     return json({
       error:
@@ -83,4 +87,34 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
   if (path === "/proxy/seg") return proxySeg(url);
 
   return new Response("Not found", { status: 404, headers: CORS });
+}
+
+// Barrido de la caché KV por lotes (`/cache-clear?all=1`). Cada delete es una
+// subrequest, así que cada llamada borra como mucho CACHE_CLEAR_BATCH claves y
+// devuelve un cursor para que el cliente reanude con `&cursor=`. El `limit` del
+// list se recorta al presupuesto restante para no pasarse del tope.
+const CACHE_CLEAR_BATCH = 500;
+
+async function clearAllCache(url: URL, kv: KVNamespace): Promise<Response> {
+  let cursor = url.searchParams.get("cursor") || undefined;
+  let deleted = 0;
+  console.log(`[cache-clear] all=1 inicio cursor=${cursor ?? "none"}`);
+  for (;;) {
+    const page = await kv.list({
+      cursor,
+      limit: Math.min(1000, CACHE_CLEAR_BATCH - deleted),
+    });
+    for (const k of page.keys) await kv.delete(k.name);
+    deleted += page.keys.length;
+    if (page.list_complete || deleted >= CACHE_CLEAR_BATCH) {
+      const next = page.list_complete ? undefined : page.cursor;
+      console.log(
+        `[cache-clear] all=1 lote: deleted=${deleted} cursor=${next ?? "none"} done=${page.list_complete}`
+      );
+      return page.list_complete
+        ? json({ deleted, done: true })
+        : json({ deleted, cursor: next, done: false });
+    }
+    cursor = page.cursor;
+  }
 }

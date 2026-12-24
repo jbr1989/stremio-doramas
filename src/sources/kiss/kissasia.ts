@@ -1,9 +1,8 @@
-import { Env, StreamList } from "../../lib/types";
+import { Env, StreamLink } from "../../lib/types";
 import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSASIA_BASE = "https://kissasia.cam";
@@ -542,32 +541,30 @@ export class KissAsiaSource extends SourceBase {
   }
 
   // ── Streams ──
-  override async getStreams(rawId: string, env: Env): Promise<StreamList> {
+  override async getStreams(rawId: string, env: Env): Promise<StreamLink[]> {
     let contentId = "";
     let episodeId = "";
-    let epNum = "1";
 
     if (rawId.startsWith("kissasia:ep:")) {
       // Id propio: {contentId}:{episodeId}:{epNum} o {contentId} (película).
       const epPart = rawId.slice("kissasia:ep:".length);
-      if (!epPart) return { streams: [] };
+      if (!epPart) return [];
       const parts = epPart.split(":");
       contentId = parts[0];
       episodeId = parts[1] || ""; // vacío en películas
-      epNum = parts[2] || "1";
     } else {
       // Id canónico del fan-out/IMDb: "kissasia:{slug}-SxE", sin contentId.
       const epSlug = rawId.replace(/^kissasia:/, "");
       const m = epSlug.match(/^(.+)-(\d+)x(\d+)$/);
-      if (!m) return { streams: [] };
+      if (!m) return [];
 
       const [, slug, seasonStr, numStr] = m;
       const season = Number(seasonStr);
       const num = Number(numStr);
-      if (!slug || !season || !num) return { streams: [] };
+      if (!slug || !season || !num) return [];
 
       contentId = await this.contentIdBySlug(slug, env);
-      if (!contentId) return { streams: [] };
+      if (!contentId) return [];
 
       const episodes = await this.contentEpisodes(contentId, env);
       const episode = episodes.find(
@@ -577,13 +574,12 @@ export class KissAsiaSource extends SourceBase {
         episodeId = episode.id;
       } else if (season !== 1 || num !== 1) {
         // Serie sin ese episodio: no hay nada que ofrecer.
-        return { streams: [] };
+        return [];
       }
       // Sin episodio y 1x1 → película: get-media solo necesita contentId.
-      epNum = String(num);
     }
 
-    if (!contentId) return { streams: [] };
+    if (!contentId) return [];
 
     const query = new URLSearchParams({ contentId });
     if (episodeId) {
@@ -596,89 +592,42 @@ export class KissAsiaSource extends SourceBase {
       resText = await this.fetchBody(apiUrl, env);
     } catch (e) {
       console.error(`[kissasia] error fetching get-media: ${e}`);
-      return { streams: [] };
+      return [];
     }
     // fetchBody ya devuelve "" en fallos de red/HTTP: no intentes parsearlo.
-    if (!resText) return { streams: [] };
+    if (!resText) return [];
 
     let mediaData: KissAsiaMediaResponse | null = null;
     try {
       mediaData = JSON.parse(resText);
     } catch (e) {
       console.error(`[kissasia] error parseando media JSON: ${e}`);
-      return { streams: [] };
+      return [];
     }
 
     if (mediaData?.success === false) {
       console.log(`[kissasia] get-media sin éxito: ${mediaData.error || "sin detalle"}`);
-      return { streams: [] };
+      return [];
     }
 
     const videoUrl = mediaData?.videoUrl?.trim();
     if (!videoUrl) {
-      return { streams: [] };
+      return [];
     }
 
-    const { add, streams } = makeStreamDeduper();
     const denoBase = denoBaseFromEnv(env);
-
-    // Etiqueta con el título real: la API devuelve contentTitle + episodeTitle.
-    const streamLabel = [
-      (mediaData?.contentTitle || "").trim(),
-      (mediaData?.episodeTitle || "").trim(),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-
-    // Mapear subtítulos
-    const subTracks = (mediaData?.subtitles || [])
+    // HLS: relay /hls del Deno (CORS); el resto es directo.
+    const url = /\.m3u8/i.test(videoUrl) && denoBase
+      ? `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(KISSASIA_BASE + "/")}`
+      : videoUrl;
+    // Subtítulos: vienen en la misma respuesta de get-media (sin petición extra).
+    const subtitles = (mediaData?.subtitles || [])
       .filter((s) => s.url && /^https?:\/\//i.test(s.url))
       .map((s, idx) => {
         const langCode = (s.language || "eng").toLowerCase().slice(0, 3);
-        const label = s.label || s.language || "Subtitle";
-        return {
-          id: `kissasia-sub-${idx}-${langCode}`,
-          url: s.url!,
-          ext: (s.url!.toLowerCase().includes(".vtt") ? "vtt" : "srt") as "vtt" | "srt",
-          lang: langCode,
-          label,
-        };
+        return { id: `kissasia-sub-${idx}-${langCode}`, url: s.url!, lang: langCode };
       });
-
-    const isHls = /\.m3u8/i.test(videoUrl);
-    if (isHls && denoBase) {
-      add({
-        url: `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(KISSASIA_BASE + "/")}`,
-        name: "KissAsia HLS",
-        title: `▶ KissAsia${streamLabel ? ` — ${streamLabel}` : " — HLS"}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `kissasia-${contentId}-${epNum}.m3u8`,
-          bingeGroup: bingeGroupOf("kissasia", "hls"),
-        },
-        ...(subTracks.length ? { subtitles: subTracks } : {}),
-      });
-    } else if (isHls) {
-      add({
-        externalUrl: videoUrl,
-        name: "KissAsia 🌐",
-        title: streamLabel ? `🌐 HLS — KissAsia — ${streamLabel}` : "🌐 HLS — KissAsia",
-      });
-    } else {
-      add({
-        url: videoUrl,
-        name: "KissAsia MP4",
-        title: `▶ KissAsia${streamLabel ? ` — ${streamLabel}` : " — directo"}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `kissasia-${contentId}-${epNum}.mp4`,
-          bingeGroup: bingeGroupOf("kissasia", "mp4"),
-        },
-        ...(subTracks.length ? { subtitles: subTracks } : {}),
-      });
-    }
-
-    return { streams };
+    return [{ source: this.prefix, url, ...(subtitles.length ? { subtitles } : {}) }];
   }
 }
 

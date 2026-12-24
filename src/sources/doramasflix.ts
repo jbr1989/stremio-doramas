@@ -1,10 +1,8 @@
-import { Env, MetaPreview, MetaResult } from "../lib/types";
+import { Env, MetaPreview, MetaResult, StreamLink } from "../lib/types";
 import { genreLabelForMeta, genreSlug } from "../genres";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { cleanTitle, decodeEntities, toMetaPreview } from "../lib/html";
-import { denoBaseFromEnv } from "../lib/hosts";
-import { makeStreamDeduper } from "../lib/streams";
-import { addEmbedStreams, decodeEmbedUrl } from "../lib/extractors";
+import { decodeEmbedUrl } from "../lib/extractors";
 import { gqlFetch } from "../lib/gql";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
 import { SourceBase } from "./base";
@@ -260,7 +258,7 @@ class DoramasflixSource extends SourceBase {
         epId = found2?.id || "";
       }
     }
-    if (!epId) return { streams: [] };
+    if (!epId) return [];
 
     const linksQuery = `
       query EpisodeLinksOnline($episode_id: ID!) {
@@ -283,32 +281,24 @@ class DoramasflixSource extends SourceBase {
 
       console.log(`[dflix] ${rawLinks.length} links para ${epSlug}`);
 
-      if (rawLinks.length === 0) return { streams: [] };
+      if (rawLinks.length === 0) return [];
     } catch (e) {
       console.error(`Error fetching Doramasflix episode links: ${e}`);
-      return { streams: [] };
+      return [];
     }
 
-    const denoBase = denoBaseFromEnv(env);
-
-    const { add, streams } = makeStreamDeduper();
-
+    const links: StreamLink[] = [];
     for (const item of rawLinks) {
       if (!item.link) continue;
       const decodedEmbed = decodeEmbedUrl(item.link);
-      if (!decodedEmbed) continue;
-      await addEmbedStreams({
-        embed: decodedEmbed,
-        epSlug,
-        label: "Doramasflix",
-        prefix: "dflix",
-        denoBase,
-        add,
-        env,
-      });
+      if (decodedEmbed)
+        links.push({
+          source: this.prefix,
+          url: decodedEmbed,
+          server: typeof item.server === "string" && item.server ? item.server : undefined,
+        });
     }
-
-    return { streams };
+    return links;
   }
 
   // ── Fan-out: rescate de slug (slugmap) ──

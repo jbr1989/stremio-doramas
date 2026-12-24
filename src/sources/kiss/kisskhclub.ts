@@ -1,9 +1,8 @@
-import { Env, StreamList } from "../../lib/types";
+import { Env, StreamLink } from "../../lib/types";
 import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 export const KISSKHCLUB_BASE = "https://kisskh.club";
@@ -304,28 +303,26 @@ export class KisskhClubSource extends SourceBase {
   }
 
   // ── Streams ──
-  override async getStreams(rawId: string, env: Env): Promise<StreamList> {
+  override async getStreams(rawId: string, env: Env): Promise<StreamLink[]> {
     let contentId = "";
     let episodeId = "";
-    let epNum = "1";
 
     if (rawId.startsWith("kclub:ep:")) {
       const epPart = rawId.slice("kclub:ep:".length);
       const parts = epPart.split(":");
       contentId = parts[0];
       episodeId = parts[1] || parts[0];
-      epNum = parts[2] || "1";
     } else {
       // Formato "kclub:{slug}-SxE" del fan-out
       const epSlug = rawId.replace(/^kclub:/, "");
       const m = epSlug.match(/^(.+)-(\d+)x(\d+)$/);
-      if (!m) return { streams: [] };
+      if (!m) return [];
 
       const [, slug, , numStr] = m;
       const num = Number(numStr) || 1;
 
       contentId = await this.contentIdBySlug(slug, env);
-      if (!contentId) return { streams: [] };
+      if (!contentId) return [];
 
       const detail = await this.contentDetail(contentId, env);
       const ep = (detail?.episodes || []).find((e) => e.number === num);
@@ -334,12 +331,11 @@ export class KisskhClubSource extends SourceBase {
       } else if (num === 1) {
         episodeId = contentId;
       } else {
-        return { streams: [] };
+        return [];
       }
-      epNum = String(num);
     }
 
-    if (!contentId || !episodeId) return { streams: [] };
+    if (!contentId || !episodeId) return [];
 
     const apiUrl = `${KISSKHCLUB_BASE}/api/frontend/content/${encodeURIComponent(
       contentId
@@ -350,115 +346,48 @@ export class KisskhClubSource extends SourceBase {
       resText = await this.fetchBody(apiUrl, env);
     } catch (e) {
       console.error(`[kisskhclub] error fetching episode ${apiUrl}: ${e}`);
-      return { streams: [] };
+      return [];
     }
 
-    if (!resText) return { streams: [] };
+    if (!resText) return [];
 
     let playData: KisskhClubEpisodePlayback | null = null;
     try {
       playData = JSON.parse(resText);
     } catch (e) {
       console.error(`[kisskhclub] error parseando playback JSON: ${e}`);
-      return { streams: [] };
+      return [];
     }
 
     const videoUrl = playData?.episode?.video_url?.trim();
-    if (!videoUrl) return { streams: [] };
+    if (!videoUrl) return [];
 
-    const { add, streams } = makeStreamDeduper();
     const denoBase = denoBaseFromEnv(env);
-
-    // Subtítulos
-    const rawTracks = playData?.episode?.tracks || [];
-    const subTracks = rawTracks
+    const ref = encodeURIComponent(`${KISSKHCLUB_BASE}/`);
+    let url = videoUrl;
+    if (/\.m3u8/i.test(videoUrl) && denoBase) {
+      url = `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${ref}`;
+    } else if (/hlscdn\.vip/i.test(videoUrl) && denoBase) {
+      // hlscdn.vip exige Referer: https://kisskh.club/
+      url = `${denoBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${ref}`;
+    }
+    // Subtítulos: tracks del episodio (o main_sub_url si no hay), es → en → resto.
+    const subtitles: { id: string; url: string; lang: string }[] = (playData?.episode?.tracks || [])
       .filter((t) => t.file && /^https?:\/\//i.test(t.file))
       .map((t, idx) => {
         const langCode = (t.srclang || "en").toLowerCase().slice(0, 3);
         const isSpanish = langCode === "es" || /spanish|español/i.test(t.label || "");
-        const label = t.label || (isSpanish ? "Español" : t.srclang || "Subtitle");
-        return {
-          id: `kclub-sub-${idx}-${langCode}`,
-          url: t.file,
-          ext: "vtt" as const,
-          lang: isSpanish ? "es" : langCode,
-          label,
-        };
+        return { id: `kclub-sub-${idx}-${langCode}`, url: t.file, lang: isSpanish ? "es" : langCode };
       });
-
-    // Fallback: si no hay tracks pero sí main_sub_url
-    if (subTracks.length === 0 && playData?.episode?.main_sub_url) {
-      const mainUrl = playData.episode.main_sub_url;
-      if (/^https?:\/\//i.test(mainUrl)) {
-        subTracks.push({
-          id: "kclub-sub-main-en",
-          url: mainUrl,
-          ext: "vtt" as const,
-          lang: "en",
-          label: "English",
-        });
-      }
+    const mainSub = playData?.episode?.main_sub_url;
+    if (subtitles.length === 0 && mainSub && /^https?:\/\//i.test(mainSub)) {
+      subtitles.push({ id: "kclub-sub-main-en", url: mainSub, lang: "en" });
     }
-
-    // Priorizar español luego inglés
-    subTracks.sort((a, b) => {
+    subtitles.sort((a, b) => {
       const prio = (l: string) => (l === "es" ? 0 : l === "en" ? 1 : 2);
       return prio(a.lang) - prio(b.lang);
     });
-
-    const isHls = /\.m3u8/i.test(videoUrl);
-    const isHlsCdn = /hlscdn\.vip/i.test(videoUrl);
-
-    if (isHls && denoBase) {
-      add({
-        url: `${denoBase}/hls?u=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(
-          `${KISSKHCLUB_BASE}/`
-        )}`,
-        name: "KissKH.club HLS",
-        title: "▶ KissKH.club — HLS",
-        behaviorHints: {
-          notWebReady: false,
-          filename: `kisskhclub-${contentId}-${epNum}.m3u8`,
-          bingeGroup: bingeGroupOf("kclub", "hls"),
-        },
-        ...(subTracks.length ? { subtitles: subTracks } : {}),
-      });
-    } else if (isHls) {
-      add({
-        externalUrl: videoUrl,
-        name: "KissKH.club 🌐",
-        title: "🌐 HLS — KissKH.club",
-      });
-    } else if (isHlsCdn && denoBase) {
-      // hlscdn.vip exige Referer: https://kisskh.club/
-      add({
-        url: `${denoBase}/mp4?url=${encodeURIComponent(videoUrl)}&r=${encodeURIComponent(
-          `${KISSKHCLUB_BASE}/`
-        )}`,
-        name: "KissKH.club MP4",
-        title: "▶ KissKH.club — directo",
-        behaviorHints: {
-          notWebReady: false,
-          filename: `kisskhclub-${contentId}-${epNum}.mp4`,
-          bingeGroup: bingeGroupOf("kclub", "mp4"),
-        },
-        ...(subTracks.length ? { subtitles: subTracks } : {}),
-      });
-    } else {
-      add({
-        url: videoUrl,
-        name: "KissKH.club MP4",
-        title: "▶ KissKH.club — directo",
-        behaviorHints: {
-          notWebReady: false,
-          filename: `kisskhclub-${contentId}-${epNum}.mp4`,
-          bingeGroup: bingeGroupOf("kclub", "mp4"),
-        },
-        ...(subTracks.length ? { subtitles: subTracks } : {}),
-      });
-    }
-
-    return { streams };
+    return [{ source: this.prefix, url, ...(subtitles.length ? { subtitles } : {}) }];
   }
 }
 

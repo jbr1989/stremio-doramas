@@ -1,4 +1,4 @@
-import type { StreamList } from "../lib/types";
+import type { StreamObject } from "../lib/types";
 import { withTimeout } from "../lib/streams";
 const DEBUG_TIMEOUT_MS = 45000;
 export const DEBUG_CONCURRENCY = 3;
@@ -6,7 +6,7 @@ export const DEBUG_CONCURRENCY = 3;
 export type DebugCheck = {
   source: string;
   id: string;
-  run: () => Promise<StreamList>;
+  run: () => Promise<{ streams: StreamObject[] }>;
 };
 
 /** Tipo de un stream individual: external (🌐, no reproducible), mp4 o hls. */

@@ -14,7 +14,7 @@ describe("kisskh: ids de episodio", () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const r = await kisskh.getStreams("kisskh:boss-1x4", {} as any);
-    expect(r.streams).toEqual([]);
+    expect(r).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

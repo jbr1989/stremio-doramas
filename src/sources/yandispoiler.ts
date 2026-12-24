@@ -122,9 +122,6 @@ export class YandiSource extends SourceBase {
   }
 
   // Ids de 3 segmentos: quitar "ep:"/"movie:" para los behaviorHints.
-  protected override emitSlug(idSlug: string): string {
-    return idSlug.replace(/^(?:ep|movie):/, "");
-  }
 
   // Episodio = "ep:slug-1x2" o película = "movie:slug" (1x1). Los ids de
   // serie del catálogo son "series:slug" y no pasan el filtro.

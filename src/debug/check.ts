@@ -1,7 +1,7 @@
 import { Env } from "../lib/types";
 import { getCatalog } from "../services/catalog";
 import { getMeta } from "../services/meta";
-import { getStreams } from "../services/streams";
+import { getStreams, resolveStreamLinks } from "../services/streams";
 import { json } from "../lib/http";
 import { SOURCES, sourceByPrefix } from "../registry";
 import {
@@ -38,7 +38,19 @@ function debugIsEpisodeId(source: string, id: string): boolean {
 /** Dado un stream id con prefijo `fuente:`, construye la llamada al getter de esa fuente. */
 function debugCheckFor(prefix: string, id: string, env: Env): DebugCheck | null {
   const def = sourceByPrefix(prefix);
-  return def ? { source: prefix, id, run: () => def.getStreams(id, env) } : null;
+  return def
+    ? {
+        source: prefix,
+        id,
+        // Mismo paso común que /stream: enlaces de la fuente → StreamObjects.
+        run: async () => {
+          const links = await def.getStreams(id, env);
+          const epSlug = (await def.toEpSlug(id, env)) || "";
+          const streams = await resolveStreamLinks([{ links }], { env, epSlug, budgetMs: 20000 });
+          return { streams };
+        },
+      }
+    : null;
 }
 
 /** /debug-extract — fan-out completo de getStreams() para un id concreto,

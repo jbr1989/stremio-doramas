@@ -70,6 +70,18 @@ export type StreamObject = {
 
 export type StreamList = { streams: StreamObject[] };
 
+/** Enlace que devuelve una fuente en getStreams: solo la fuente y la URL
+ *  (embed de la web o media final ya resuelta). El paso común de
+ *  services/streams.ts lo convierte en StreamObject. */
+export interface StreamLink {
+  source: string;
+  url: string;
+  /** nombre del servidor para el título; opcional */
+  server?: string;
+  /** subtítulos externos que la fuente resolvió para este enlace; opcional. */
+  subtitles?: { url: string; lang: string; id?: string }[];
+}
+
 /** Estado de una fuente en el fan-out de streams: cuántos streams devolvió
  *  (antes del dedupe — una fuente cuyos streams eran todos duplicados SÍ dio
  *  resultados) y si la promesa resolvió. */

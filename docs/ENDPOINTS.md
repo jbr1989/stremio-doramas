@@ -98,8 +98,9 @@ para entradas antiguas de `stream:v5:`.
 
 ### `GET /cache-clear?key=<clave KV completa>`
 
-Borra **una** clave de KV. Es la única invalidación que existe (no hay barrido
-por prefijo). Ejemplos: `stream:v5:dlat:slug-1x1`, `meta:v3:dlat:slug`,
+Borra **una** clave de KV. `GET /cache-clear?all=1[&cursor=<cursor>]` barre la
+caché por lotes de 500 (`{deleted, cursor, done}`; repetir con el `cursor` hasta
+`done: true`). No hay barrido por prefijo. Ejemplos: `stream:v5:dlat:slug-1x1`, `meta:v3:dlat:slug`,
 `epmap:v1:dlat:titulo`, `tmdb:find:v2:titulo:2026`.
 
 ### `GET /_health`

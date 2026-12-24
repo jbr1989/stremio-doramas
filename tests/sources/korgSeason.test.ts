@@ -56,7 +56,7 @@ describe("korg getStreams", () => {
       }
     );
     const r = await kisskhOrgSource.getStreams("korg:ep:good-partner-2x1", {} as any);
-    const urls = r.streams.map((s: any) => s.url ?? s.externalUrl ?? "");
+    const urls = r.map((l) => l.url);
     expect(urls.join(" ")).toContain("s2.example/ep1.mp4");
     expect(urls.join(" ")).not.toContain("s1.example");
     expect(mocks.fetchHtml.mock.calls.map((c) => c[0]).join(" ")).toContain("good-partner-season-2");
@@ -65,6 +65,6 @@ describe("korg getStreams", () => {
   it("película usa el feed de Blogger, no el iframe", async () => {
     mockSite({ "love-arumirai": "333" }, { "333": "https://m.example/movie.mp4|Languages|" });
     const r = await kisskhOrgSource.getStreams("korg:movie:love-arumirai", {} as any);
-    expect(JSON.stringify(r.streams)).toContain("m.example/movie.mp4");
+    expect(JSON.stringify(r)).toContain("m.example/movie.mp4");
   });
 });

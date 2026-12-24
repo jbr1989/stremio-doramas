@@ -1,8 +1,8 @@
 import { isDoodHost } from "../../shared/stream-hosts";
-import { bingeGroupOf } from "./streams";
+import { mediaflowFromEnv, mediaflowStreamUrl } from "./mediaflow";
 import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
 import { fetchHtml } from "./fetchHtml";
-import { hostFromEmbed, isEmbedShape } from "./hosts";
+import { isEmbedShape } from "./hosts";
 import { isVoeEmbed } from "../../shared/stream-hosts";
 import { embedProbe } from "./embedProbe";
 import { extractDriveStream, driveFileId } from "./drive";
@@ -347,216 +347,94 @@ export async function extractStreamtape(embedUrl: string): Promise<string | null
   }
 }
 
-/** Clasifica un embed y añade el stream correspondiente al deduper compartido
- * (makeStreamDeduper en lib/streams.ts). Cubre las ramas idénticas que antes estaban
- * copiadas en el loop de get{Source}Streams de tudorama / kdramasplay /
- * doramasyt / doramas(doramaslat, doramedplay) / doramasflix: streamwish
- * (HLS por el relay Deno), savefiles/streamhls, mp4upload, hexload, pixeldrain
- * y el fallback externalUrl final.
- *
- * Devuelve true si el embed matcheó un host conocido y se añadió su stream;
- * false si cayó al fallback externalUrl (embed desconocido o extractor sin
- * URL). pandrama NO la usa: su loop trae HLS directo y titles por serverName
- * propios. */
-export async function addEmbedStreams(args: {
-  /** URL del embed a clasificar. */
+/** Resultado de resolver un embed (paso común de services/streams.ts):
+ *  `direct` = URL de media lista para Stremio; `external` = enlace a la web
+ *  del host (externalUrl). Un embed puede dar ambos (drive, embed). */
+export type EmbedResult =
+  | { kind: "direct"; url: string; family: string; ext: "mp4" | "m3u8" }
+  | { kind: "external" };
+
+const EXTERNAL: EmbedResult = { kind: "external" };
+
+/** Clasifica un embed y resuelve su media. El paso común lo llama UNA vez por
+ *  embed único (dedupe entre fuentes). */
+export async function resolveEmbed(args: {
   embed: string;
-  /** Slug del episodio — filename de los behaviorHints (xxx.mp4 / xxx.m3u8). */
-  epSlug: string;
-  /** Nombre de la fuente ("KDramas Play") para name/title de los streams. */
-  label: string;
-  /** Prefijo de la fuente ("kplay") para los bingeGroups. */
-  prefix: string;
-  /** Base del relay Deno ("" deshabilita las ramas /streamwish y /savefiles). */
   denoBase: string;
-  /** Deduper compartido de la llamada en curso. */
-  add: (s: any) => void;
-  /** Fallback del host en el título external (tudorama usa item.name). */
-  hostFallback?: string;
-  /** Env opcional: lo usa la ramas que pueden pasar por Browser Rendering. */
   env?: Env;
-}): Promise<boolean> {
-  const { embed, epSlug, label, prefix, denoBase, add, hostFallback, env } =
-    args;
-  const ext = () =>
-    add({
-      externalUrl: embed,
-      name: `${label} 🌐`,
-      title: `🌐 ${hostFromEmbed(embed, hostFallback)} — ${label}`,
-    });
+}): Promise<EmbedResult[]> {
+  const { embed, denoBase, env } = args;
+  // Hosts descartados o desactivados (shared/stream-hosts.ts): solo enlace externo.
+  if (classifyEmbedHost(embed).verdict === "external") return [EXTERNAL];
 
-  // Hosts descartados o desactivados (shared/stream-hosts.ts): no se resuelven,
-  // se devuelven como enlace externo.
-  if (classifyEmbedHost(embed).verdict === "external") {
-    ext();
-    return false;
-  }
-
-  // Família Dood (do7go/playmogo/dood*): MP4 progresivo vía pass_md5, gateado
-  // por Referer — se relayan con Range passthrough: mediaflow /proxy/stream
-  // (preferido si está configurado) o /mp4 del proxy Deno.
+  // Familia Dood (do7go/playmogo/dood*): MP4 progresivo vía pass_md5, gateado
+  // por Referer → relay mediaflow /proxy/stream (preferido) o /mp4 del Deno.
   if (isDoodHost(embed)) {
     const u = await extractDood(embed, env);
-    if (u) {
-      const origin = (() => {
-        try {
-          return new URL(embed).origin;
-        } catch {
-          return "https://playmogo.com/";
-        }
-      })();
-      const relayUrl = denoBase
+    if (!u) return [EXTERNAL];
+    const origin = (() => {
+      try {
+        return new URL(embed).origin;
+      } catch {
+        return "https://playmogo.com/";
+      }
+    })();
+    const mf = mediaflowFromEnv(env);
+    const relay = mf
+      ? mediaflowStreamUrl(mf, u, { referer: origin, origin, "user-agent": CHROME_UA })
+      : denoBase
         ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(origin)}`
         : "";
-      if (relayUrl) {
-        add({
-          url: relayUrl,
-          name: `${label} MP4`,
-          title: `▶ dood — ${label}`,
-          behaviorHints: {
-            notWebReady: false,
-            filename: `${epSlug}.mp4`,
-            bingeGroup: bingeGroupOf(prefix, "dood"),
-          },
-        });
-      } else {
-        // Sin proxy no hay Referer y Dood rechaza el directo: servir como
-        // external (abrir en web) para no meter streams muertos en el player.
-        ext();
-      }
-      return true;
-    }
-    ext();
-    return false;
+    // Sin relay, Dood rechaza el directo (Referer): se sirve como externo.
+    return relay
+      ? [{ kind: "direct", url: relay, family: "dood", ext: "mp4" }]
+      : [EXTERNAL];
   }
 
   if (embed.includes("mp4upload.com")) {
     const u = await extractMp4upload(embed);
-    if (u) {
-      add({
-        url: u,
-        name: `${label} MP4`,
-        title: `▶ mp4upload — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.mp4`,
-          bingeGroup: bingeGroupOf(prefix, "mp4upload"),
-        },
-      });
-      return true;
-    }
-    ext();
-    return false;
+    return u ? [{ kind: "direct", url: u, family: "mp4upload", ext: "mp4" }] : [EXTERNAL];
   }
 
   if (embed.includes("hexload.com")) {
     const u = await extractHexload(embed);
-    if (u) {
-      add({
-        url: u,
-        name: `${label} MP4`,
-        title: `▶ hexload — ${label}`,
-        behaviorHints: {
-          notWebReady: false,
-          filename: `${epSlug}.mp4`,
-          bingeGroup: bingeGroupOf(prefix, "hexload"),
-        },
-      });
-      return true;
-    }
-    ext();
-    return false;
+    return u ? [{ kind: "direct", url: u, family: "hexload", ext: "mp4" }] : [EXTERNAL];
   }
 
-  // Directo conocido (solo kdramasplay lo tenía; inofensivo para las demás).
+  // Directo conocido: la URL de descarga sale del id del embed.
   if (embed.includes("pixeldrain.com")) {
     const idM = embed.match(/pixeldrain\.com\/(?:u|l)\/([a-zA-Z0-9]+)/);
-    if (idM) {
-      add({
-        url: `https://pixeldrain.com/api/file/${idM[1]}`,
-        name: `${label} MP4`,
-        title: `▶ pixeldrain — ${label}`,
-        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4` },
-      });
-      return true;
-    }
-    ext();
-    return false;
+    return idM
+      ? [{ kind: "direct", url: `https://pixeldrain.com/api/file/${idM[1]}`, family: "pixeldrain", ext: "mp4" }]
+      : [EXTERNAL];
   }
 
-  // Hosts con extractor verificado en mediaflow-proxy-light (mixdrop…):
-  // la URL apunta al /extractor/video.<ext> con redirect al proxy. Antes
-  // estos embeds caían en una regla genérica /e/<code> del relay Deno y
-  // allí daban error.
-
-
-  // VOE: la fuente está en el payload cifrado de la página; el relay Deno
-  // (/embed) la decodifica.
+  // VOE: la fuente está en el payload cifrado; el relay Deno (/embed) la decodifica.
   if (denoBase && isVoeEmbed(embed)) {
-    add({
-      url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
-      name: `${label} HLS`,
-      title: `▶ voe — ${label}`,
-      behaviorHints: {
-        notWebReady: false,
-        filename: `${epSlug}.m3u8`,
-        bingeGroup: bingeGroupOf(prefix, "voe"),
-      },
-    });
-    return true;
+    return [{ kind: "direct", url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`, family: "voe", ext: "m3u8" }];
   }
 
-  // Lo que no tiene extractor propio (VOE y cualquier embed nuevo) va a Deno:
-  // /embed decide con embedRouteFor si lo puede resolver y responde 404 si no.
-  // Google Drive: el Worker resuelve la descarga directa (no necesita relay).
+  // Google Drive: el Worker resuelve la descarga directa; además se ofrece el externo.
   if (driveFileId(embed)) {
     const u = await extractDriveStream(embed);
-    if (u) {
-      add({
-        url: u,
-        name: `${label} MP4`,
-        title: `▶ drive — ${label}`,
-        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: bingeGroupOf(prefix, "drive") },
-      });
-    }
-    ext();
-    return true;
+    const direct: EmbedResult[] = u ? [{ kind: "direct", url: u, family: "drive", ext: "mp4" }] : [];
+    return [...direct, EXTERNAL];
   }
 
-  // Streamtape: el Worker resuelve la URL firmada del CDN y la sirve directa
-  // (sin relay de Deno). Si el CDN la liga a la IP del Worker, fallará en el cliente.
+  // Streamtape: el Worker resuelve la URL firmada del CDN y la sirve directa.
   if (/^https?:\/\/(www\.)?streamtape\.com\/e\//i.test(embed)) {
     const u = await extractStreamtape(embed);
-    if (u) {
-      add({
-        url: u,
-        name: `${label} MP4`,
-        title: `▶ streamtape — ${label}`,
-        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: bingeGroupOf(prefix, "streamtape") },
-      });
-      return true;
-    }
-    ext();
-    return false;
+    return u ? [{ kind: "direct", url: u, family: "streamtape", ext: "mp4" }] : [EXTERNAL];
   }
 
-  // Solo la forma de embed (/e/, /embed/, /videoembed/ + código) va a Deno; lo demás
-  // no es un stream (páginas de navegación) y queda como enlace externo.
+  // Solo la forma de embed (/e/, /embed/, /videoembed/ + código) va a Deno; lo
+  // demás no es un stream (páginas de navegación) y queda como enlace externo.
   if (denoBase && isEmbedShape(embed)) {
-    if (await embedProbe(denoBase, embed, env)) add({
-      url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
-      name: `${label} HLS`,
-      title: `▶ ${label}`,
-      behaviorHints: {
-        notWebReady: false,
-        filename: `${epSlug}.m3u8`,
-        bingeGroup: bingeGroupOf(prefix, "embed"),
-      },
-    });
-    ext();
-    return true;
+    const direct: EmbedResult[] = (await embedProbe(denoBase, embed, env))
+      ? [{ kind: "direct", url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`, family: "embed", ext: "m3u8" }]
+      : [];
+    return [...direct, EXTERNAL];
   }
 
-  ext();
-  return false;
+  return [EXTERNAL];
 }

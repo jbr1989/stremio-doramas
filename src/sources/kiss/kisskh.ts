@@ -1,10 +1,8 @@
-import { Env } from "../../lib/types";
+import { Env, StreamLink } from "../../lib/types";
 import { kisskhKkeyFn } from "../../vendor/kisskh/kisskhKey";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
-import { addEmbedStreams } from "../../lib/extractors";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSKH_BASE = "https://kisskh.co";
@@ -159,9 +157,9 @@ class KisskhSource extends SourceBase {
       epId = rawId.replace(/^kisskh:/, "");
     }
 
-    if (!epId) return { streams: [] };
+    if (!epId) return [];
     // Solo ids numéricos: cualquier otra cosa no existe en la API.
-    if (!/^\d+$/.test(epId)) return { streams: [] };
+    if (!/^\d+$/.test(epId)) return [];
 
     // (2026) /api/Episode/<id> fue retirada del sitio (responde la SPA HTML).
     // Endpoint firmado: /api/DramaList/Episode/<epId>.png con kkey calculado
@@ -179,7 +177,7 @@ class KisskhSource extends SourceBase {
       );
     } catch (e) {
       console.error(`[kisskh] kkey falló para ep ${epId}: ${e}`);
-      return { streams: [] };
+      return [];
     }
 
     const apiUrl = `${KISSKH_BASE}/api/DramaList/Episode/${epId}.png?err=false&ts=null&time=null&kkey=${kkey}`;
@@ -231,20 +229,11 @@ class KisskhSource extends SourceBase {
       }
     }
 
-    if (directMp4.size === 0 && embedUrls.size === 0) return { streams: [] };
+    if (directMp4.size === 0 && embedUrls.size === 0) return [];
 
-    const denoBase = denoBaseFromEnv(env);
-    const { add, streams } = makeStreamDeduper();
-
-    // Subtítulos: /api/Sub/<epId>?kkey=<firma con subGuid> → [{src, label,
-    // land, default}] con .srt directos. Prioridad es → en (default) → resto.
-    let subTracks: {
-      id: string;
-      url: string;
-      ext: "srt";
-      lang: string;
-      label: string;
-    }[] = [];
+    // Subtítulos: /api/Sub/<epId>?kkey=<firma con subGuid> → [{src, land}] con
+    // .srt directos. Prioridad es → en → resto. Si falla, los enlaces salen sin subs.
+    let subtitles: { id: string; url: string; lang: string }[] = [];
     try {
       const subKey = kisskhKkeyFn(
         Number(epId),
@@ -262,73 +251,35 @@ class KisskhSource extends SourceBase {
       if (Array.isArray(raw)) {
         const prio = (land: string) =>
           land === "es" ? 0 : land === "en" ? 1 : 2;
-        subTracks = raw
+        subtitles = raw
           .filter((s) => typeof s?.src === "string" && /^https?:\/\//.test(s.src))
           .sort((a, b) => prio(a.land || "zz") - prio(b.land || "zz"))
           .slice(0, 4)
           .map((s) => ({
             id: `kisskh-sub-${s.land || s.label}`,
             url: s.src,
-            ext: "srt" as const,
             lang: s.land || "xx",
-            label: String(s.label || s.land || "sub"),
           }));
       }
     } catch (e) {
       console.error(`[kisskh] subs falló para ep ${epId}: ${e}`);
     }
 
+    const denoBase = denoBaseFromEnv(env);
+    const links: StreamLink[] = [];
     for (const url of directMp4) {
-      const isHls = /\.m3u8/i.test(url);
-      if (isHls && denoBase) {
-        // HLS: Stremio exige CORS → relay /hls del Deno.
-        add({
-          url: `${denoBase}/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent(
-            "https://kisskh.co/"
-          )}`,
-          name: "KissKH HLS",
-          title: "▶ KissKH — HLS",
-          behaviorHints: {
-            notWebReady: false,
-            filename: `${epId}.m3u8`,
-            bingeGroup: bingeGroupOf("kisskh", "hls"),
-          },
-          ...(subTracks.length ? { subtitles: subTracks } : {}),
-        });
-      } else if (isHls) {
-        add({
-          externalUrl: url,
-          name: "KissKH 🌐",
-          title: "🌐 HLS — KissKH",
-        });
-      } else {
-        add({
-          url,
-          name: "KissKH MP4",
-          title: "▶ KissKH — directo",
-          behaviorHints: {
-            notWebReady: false,
-            filename: `${epId}.mp4`,
-            bingeGroup: bingeGroupOf("kisskh", "mp4"),
-          },
-          ...(subTracks.length ? { subtitles: subTracks } : {}),
-        });
-      }
-    }
-
-    for (const embed of embedUrls) {
-      await addEmbedStreams({
-        embed,
-        epSlug: epId,
-        label: "KissKH",
-        prefix: "kisskh",
-        denoBase,
-        add,
-        env,
+      // HLS: Stremio exige CORS → relay /hls del Deno (si hay).
+      const relayed = /\.m3u8/i.test(url) && denoBase
+        ? `${denoBase}/hls?u=${encodeURIComponent(url)}&r=${encodeURIComponent("https://kisskh.co/")}`
+        : url;
+      links.push({
+        source: this.prefix,
+        url: relayed,
+        ...(subtitles.length ? { subtitles } : {}),
       });
     }
-
-    return { streams };
+    for (const embed of embedUrls) links.push({ source: this.prefix, url: embed });
+    return links;
   }
 }
 

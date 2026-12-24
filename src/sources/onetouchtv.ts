@@ -1,7 +1,6 @@
-import { Env, StreamList } from "../lib/types";
+import { Env, StreamLink } from "../lib/types";
 import { cleanTitle } from "../lib/html";
 import { denoBaseFromEnv } from "../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "./base";
 import { genreLabelForMeta } from "../genres";
 import { resolveEpisodeSlug as slugResolve, searchVariants } from "../lib/slugmap";
@@ -453,7 +452,7 @@ export class OneTouchSource extends SourceBase {
   override async getStreams(
     rawId: string,
     env: Env
-  ): Promise<StreamList> {
+  ): Promise<StreamLink[]> {
     let identifier = "";
     let playId = "";
 
@@ -474,7 +473,7 @@ export class OneTouchSource extends SourceBase {
       }
     }
 
-    if (!identifier || !playId) return { streams: [] };
+    if (!identifier || !playId) return [];
 
     // Intentar obtener el detalle del episodio
     let epData: any = null;
@@ -525,23 +524,15 @@ export class OneTouchSource extends SourceBase {
     }
 
     if (!epData?.success || !epData?.result) {
-      return { streams: [] };
+      return [];
     }
 
     const res = epData.result;
     const sources: any[] = Array.isArray(res.sources) ? res.sources : [];
+
+    // Subtítulos: una pista por idioma, es → en → pt → resto, máx. 5.
     const tracks: any[] = Array.isArray(res.track) ? res.track : [];
-
-    const { add, streams } = makeStreamDeduper();
-
-    // Formatear subtítulos
-    const langPriority: Record<string, number> = {
-      es: 0,
-      en: 1,
-      pt: 2,
-    };
-    // Una pista por idioma (el site puede repetir código); el resto de la
-    // prioridad las ordena después.
+    const langPriority: Record<string, number> = { es: 0, en: 1, pt: 2 };
     const seenLang = new Set<string>();
     const subtitles = tracks
       .filter((t) => t.file && /^https?:\/\//i.test(t.file))
@@ -551,73 +542,17 @@ export class OneTouchSource extends SourceBase {
         seenLang.add(key);
         return true;
       })
-      .sort((a, b) => {
-        const pa = langPriority[a.code] ?? 10;
-        const pb = langPriority[b.code] ?? 10;
-        return pa - pb;
-      })
+      .sort((a, b) => (langPriority[a.code] ?? 10) - (langPriority[b.code] ?? 10))
       .slice(0, 5)
-      .map((t) => ({
-        id: `onetouch-${t.code || t.name}`,
-        url: t.file,
-        ext: "vtt" as const,
-        lang: t.code || "und",
-        label: t.name || t.code || "Sub",
-      }));
+      .map((t) => ({ id: `onetouch-${t.code || t.name}`, url: t.file, lang: t.code || "und" }));
 
+    const links: StreamLink[] = [];
     for (const src of sources) {
       const url = src.url;
       if (!url || !/^https?:\/\//i.test(url)) continue;
-
-      const serverName = src.name || "OneTouch";
-      const quality = src.quality ? ` [${src.quality}]` : "";
-      const isHls = src.type === "hls" || /\.m3u8/i.test(url);
-      const isDash = src.type === "dash" || /\.mpd/i.test(url);
-
-      if (isHls) {
-        add({
-          url,
-          name: `OneTouch (${serverName})`,
-          title: `▶ OneTouch — ${serverName}${quality}`,
-          behaviorHints: {
-            notWebReady: false,
-            filename: `${identifier}-${playId}.m3u8`,
-            bingeGroup: bingeGroupOf("onetouch", "hls"),
-          },
-          ...(subtitles.length ? { subtitles } : {}),
-        });
-      } else if (isDash) {
-        // Formato DASH (.mpd): soporte irregular en clientes Stremio (sobre
-        // todo web) — se marca notWebReady para que el cliente decida
-        // (external/abrir fuera) en vez de intentar reproducir y fallar.
-        add({
-          url,
-          name: `OneTouch DASH (${serverName})`,
-          title: `▶ OneTouch (DASH) — ${serverName}${quality}`,
-          behaviorHints: {
-            notWebReady: true,
-            filename: `${identifier}-${playId}.mpd`,
-            bingeGroup: bingeGroupOf("onetouch", "mpd"),
-          },
-          ...(subtitles.length ? { subtitles } : {}),
-        });
-      } else {
-        // MP4 directo u otro formato
-        add({
-          url,
-          name: `OneTouch (${serverName})`,
-          title: `▶ OneTouch — ${serverName}${quality}`,
-          behaviorHints: {
-            notWebReady: false,
-            filename: `${identifier}-${playId}.mp4`,
-            bingeGroup: bingeGroupOf("onetouch", "mp4"),
-          },
-          ...(subtitles.length ? { subtitles } : {}),
-        });
-      }
+      links.push({ source: this.prefix, url, ...(subtitles.length ? { subtitles } : {}) });
     }
-
-    return { streams };
+    return links;
   }
 }
 

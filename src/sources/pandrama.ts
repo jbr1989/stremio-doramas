@@ -1,17 +1,9 @@
-import { isDoodHost } from "../../shared/stream-hosts";
-import { Env, MetaPreview, MetaResult } from "../lib/types";
+import { Env, MetaPreview, MetaResult, StreamLink } from "../lib/types";
 import { genreLabelForMeta, genreSlug } from "../genres";
 import { CHROME_UA, racerFetch } from "../lib/http";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { decodeEntities, toMetaPreview } from "../lib/html";
-import { denoBaseFromEnv } from "../lib/hosts";
-import { bingeGroupOf, makeStreamDeduper } from "../lib/streams";
-import { extractDood, extractMp4upload } from "../lib/extractors";
-import {
-  mediaflowFromEnv,
-  mediaflowStreamUrl,
-} from "../lib/mediaflow";
 import { SourceBase } from "./base";
 const PANDRAMA_BASE = "https://pandrama.vip";
 
@@ -338,11 +330,11 @@ class PandramaSource extends SourceBase {
       }
     }
 
-    if (!videoId) return { streams: [] };
+    if (!videoId) return [];
 
     const data = await fetchPandramaData(`/ver/${videoId}`, env);
     const epPage = data?.loaders?.episodePage;
-    if (!epPage) return { streams: [] };
+    if (!epPage) return [];
 
     const rawAlt: any[] = epPage.alternative_videos || [];
     if (rawAlt.length === 0 && epPage.current_video) {
@@ -381,129 +373,24 @@ class PandramaSource extends SourceBase {
       })
     );
 
-    const denoBase = denoBaseFromEnv(env);
-    const { add, streams } = makeStreamDeduper();
-
+    const links: StreamLink[] = [];
     for (const v of altVideos) {
       let src = v.src || "";
       if (!src) continue;
       if (src.startsWith("/")) src = `${PANDRAMA_BASE}${src}`;
-
-      const serverName = v.server_info?.display_name || v.name || "Pandrama";
-
       if (isPandramaAdHls(src)) {
+        const serverName = v.server_info?.display_name || v.name || "Pandrama";
         console.log(`[pandrama] servidor de anuncios omitido: ${serverName}`);
         continue;
       }
-
-      // Direct HLS stream
-      if (
-        src.includes(".m3u8") ||
-        v.type === "shaka" ||
-        src.includes("pandrama.vip/hls") ||
-        src.includes("pandrama.tv/hls")
-      ) {
-        add({
-          url: src,
-          name: "Pandrama HLS",
-          title: `▶ ${serverName} — Pandrama`,
-          behaviorHints: {
-            notWebReady: false,
-            filename: "episode.m3u8",
-            bingeGroup: bingeGroupOf("pandrama", "hls"),
-          },
-        });
-        add({
-          externalUrl: src,
-          name: "Pandrama 🌐",
-          title: `🌐 ${serverName} (HLS Directo) — Pandrama`,
-        });
-        continue;
-      }
-
-      // Família Dood: MP4 vía pass_md5, relay mediaflow (/proxy/stream,
-      // preferido) o /mp4 en Deno.
-      if (isDoodHost(src)) {
-        const u = await extractDood(src, env);
-        const doodOrigin = (() => {
-          try {
-            return new URL(src).origin;
-          } catch {
-            return "https://playmogo.com/";
-          }
-        })();
-        const mf = mediaflowFromEnv(env);
-        const relayUrl = u
-          ? mf
-            ? mediaflowStreamUrl(mf, u, {
-                referer: doodOrigin,
-                origin: doodOrigin,
-                "user-agent": CHROME_UA,
-              })
-            : denoBase
-              ? `${denoBase}/mp4?url=${encodeURIComponent(u)}&r=${encodeURIComponent(
-                  doodOrigin
-                )}`
-              : ""
-          : "";
-        if (relayUrl) {
-          add({
-            url: relayUrl,
-            name: "Pandrama MP4",
-            title: `▶ dood (${serverName}) — Pandrama`,
-            behaviorHints: {
-              notWebReady: false,
-              filename: "episode.mp4",
-              bingeGroup: bingeGroupOf("pandrama", "dood"),
-            },
-          });
-        } else {
-          add({
-            externalUrl: src,
-            name: "Pandrama 🌐",
-            title: `🌐 ${serverName} — Pandrama`,
-          });
-        }
-        continue;
-      }
-
-
-      if (src.includes("mp4upload.com")) {
-        const u = await extractMp4upload(src);
-        if (u) {
-          add({
-            url: u,
-            name: "Pandrama MP4",
-            title: `▶ mp4upload — Pandrama (${serverName})`,
-            behaviorHints: {
-              notWebReady: false,
-              filename: "episode.mp4",
-              bingeGroup: bingeGroupOf("pandrama", "mp4upload"),
-            },
-          });
-          continue;
-        }
-      }
-
-      // Sin extractor propio: Deno decide (/embed).
-      if (denoBase) {
-        add({
-          url: `${denoBase}/embed?url=${encodeURIComponent(src)}`,
-          name: "Pandrama",
-          title: `▶ ${serverName} — Pandrama`,
-          behaviorHints: { notWebReady: false, filename: "episode.mp4", bingeGroup: bingeGroupOf("pandrama", "embed") },
-        });
-        continue;
-      }
-
-      add({
-        externalUrl: src,
-        name: "Pandrama 🌐",
-        title: `🌐 ${serverName} — Pandrama`,
+      // Media final (HLS) o embed: el paso común decide por forma de URL.
+      links.push({
+        source: this.prefix,
+        url: src,
+        server: v.server_info?.display_name || undefined,
       });
     }
-
-    return { streams };
+    return links;
   }
 }
 
