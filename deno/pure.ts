@@ -23,7 +23,6 @@ export function unpackPacker(source: string): string | null {
 
 
 export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, referer: string): string {
-  const base = sourceUrl.substring(0, sourceUrl.lastIndexOf("/") + 1);
   const proxied = (abs: string) =>
     `${selfBase}/hls?u=${encodeURIComponent(abs)}&r=${encodeURIComponent(referer)}`;
   return text.split("\n").map((line) => {
@@ -32,10 +31,10 @@ export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, r
     if (t.startsWith("#")) {
       const uriM = line.match(/URI="([^"]+)"/);
       if (!uriM) return line;
-      const absUri = uriM[1].startsWith("http") ? uriM[1] : base + uriM[1];
+      const absUri = uriM[1].startsWith("http") ? uriM[1] : new URL(uriM[1], sourceUrl).toString();
       return line.replace(uriM[1], proxied(absUri));
     }
-    const abs = t.startsWith("http") ? t : base + t;
+    const abs = t.startsWith("http") ? t : new URL(t, sourceUrl).toString();
     return proxied(abs);
   }).join("\n");
 }

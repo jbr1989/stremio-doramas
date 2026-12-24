@@ -38,7 +38,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     if (isPlaylist) {
       const text = await r.text();
       log("hls", `playlist ${u.pathname} → ${r.status}, ${text.split("\n").length} líneas (${ms(t0)})`);
-      return cors(rewriteM3u8(text, rawUrl, selfBase, referer || STREAMHLS_REFERER), {
+      return cors(rewriteM3u8(text, r.url || rawUrl, selfBase, referer || STREAMHLS_REFERER), {
         headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-cache" },
       });
     }

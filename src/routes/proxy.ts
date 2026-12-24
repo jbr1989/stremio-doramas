@@ -24,7 +24,6 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
   const referer = url.searchParams.get("ref") || "https://doramasflix.in/";
   if (!m3u8Url) return new Response("Missing url", { status: 400 });
   try {
-    const base = m3u8Url.substring(0, m3u8Url.lastIndexOf("/") + 1);
     const workerBase = new URL(request.url).origin;
     const proxied = (absUrl: string, forceM3u8 = false) => {
       const route = forceM3u8 || absUrl.includes(".m3u8") ? "m3u8" : "seg";
@@ -37,6 +36,8 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
       signal: AbortSignal.timeout(15000),
     });
     if (!r.ok) return new Response(`Upstream ${r.status}`, { status: r.status });
+    // URL final tras redirects: las rutas relativas se resuelven contra ella.
+    const finalUrl = r.url || m3u8Url;
     const m3u8Text = await r.text();
     const isMaster = m3u8Text.includes("#EXT-X-STREAM-INF");
     const rewritten = m3u8Text
@@ -50,13 +51,13 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
           if (!uriM) return line;
           const absUri = uriM[1].startsWith("http")
             ? uriM[1]
-            : base + uriM[1];
+            : new URL(uriM[1], finalUrl).toString();
           return line.replace(uriM[1], proxied(absUri));
         }
         // Línea normal: playlist o segmento (relativa al m3u8 que la traía)
         const absUrl = trimmed.startsWith("http")
           ? trimmed
-          : base + trimmed;
+          : new URL(trimmed, finalUrl).toString();
         return proxied(absUrl, isMaster);
       })
       .join("\n");
