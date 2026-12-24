@@ -1,6 +1,6 @@
 // Proxy de playlists y segmentos HLS (/hls).
 import { CHROME_UA, MOBILE_UA, STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
-import { hlsHostAllowed, isPlaylistUrl, rewriteM3u8 } from "../pure.ts";
+import { hlsHostAllowed, isPlaylistUrl, isValidHlsPlaylist, rewriteM3u8 } from "../pure.ts";
 
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
 export async function handleHls(rawUrl: string, referer: string, selfBase: string): Promise<Response> {
@@ -37,6 +37,10 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     const isPlaylist = isPlaylistUrl(rawUrl) || ct.includes("mpegurl");
     if (isPlaylist) {
       const text = await r.text();
+      if (!isValidHlsPlaylist(text)) {
+        logErr("hls", `playlist no válida ${u.pathname} (${ms(t0)}): ${trunc(text.replace(/\s+/g, " "), 120)}`);
+        return jsonError("invalid hls playlist", 502);
+      }
       log("hls", `playlist ${u.pathname} → ${r.status}, ${text.split("\n").length} líneas (${ms(t0)})`);
       return cors(rewriteM3u8(text, r.url || rawUrl, selfBase, referer || STREAMHLS_REFERER), {
         headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-cache" },

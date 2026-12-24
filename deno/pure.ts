@@ -47,6 +47,23 @@ export function isPlaylistUrl(value: string): boolean {
   }
 }
 
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|bmp|gif)(\?|#|$)/i;
+
+/** Comprueba que el cuerpo sea una playlist HLS reproducible: empieza por
+ *  #EXTM3U y es un master (tiene variantes) o un media con al menos un
+ *  segmento de vídeo. Rechaza HTML de error, playlists solo de imágenes
+ *  (#EXT-X-IMAGE o segmentos .jpg/.png…) y cuerpos vacíos. */
+export function isValidHlsPlaylist(text: string): boolean {
+  const body = text.replace(/^\uFEFF/, "").trimStart();
+  if (!body.startsWith("#EXTM3U")) return false;
+  const lines = body.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== "");
+  const uris = lines.filter((l) => !l.startsWith("#"));
+  if (uris.length === 0) return false;
+  if (lines.some((l) => l.startsWith("#EXT-X-STREAM-INF"))) return true;
+  if (lines.some((l) => l.startsWith("#EXT-X-IMAGE"))) return false;
+  return uris.some((u) => !IMAGE_EXT_RE.test(u));
+}
+
 // ─── VOE: payload cifrado en la página del embed ─────────────────────────────
 // Espejo de decodeVoePayload (palinko91/nuvio-magyar-http, src/utils/crypto_decoders.js):
 // ROT13 → quitar símbolos → base64 → restar 3 a cada carácter → invertir → base64 → JSON.
