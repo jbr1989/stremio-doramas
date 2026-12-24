@@ -11,7 +11,14 @@ const MEDIA_EXT_RE = /\.(?:m3u8|mp4|mpd)(?:[?#]|$)/i;
 const KNOWN_RELAY_RE = /^https?:\/\/(?:www\.)?pandrama\.(?:vip|tv)\/hls\//i;
 
 export function isFinalMediaUrl(url: string, denoBase: string): boolean {
-  if (MEDIA_EXT_RE.test(url) || KNOWN_RELAY_RE.test(url)) return true;
+  // La extensión se mira solo en el path: un embed con `?src=….m3u8` no es media.
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    /* URL no parseable: se evalúa tal cual */
+  }
+  if (MEDIA_EXT_RE.test(path) || KNOWN_RELAY_RE.test(url)) return true;
   return !!denoBase && url.startsWith(`${denoBase}/`);
 }
 
