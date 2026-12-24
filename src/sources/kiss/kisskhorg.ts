@@ -3,7 +3,7 @@ import { fetchTmdb } from "../../lib/tmdb/legacy";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle, decodeEntities } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { makeStreamDeduper } from "../../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { buildMovieMeta, buildSeriesMeta, genresFromDooPlay, ogMetaFromHtml } from "../dooplay/parser";
 import { SourceBase, SourceCard } from "../base";
 
@@ -354,7 +354,7 @@ export class KisskhOrgSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `${epSlug}.m3u8`,
-          bingeGroup: `korg-hls`,
+          bingeGroup: bingeGroupOf("korg", "hls"),
         },
         ...(subtitles?.length ? { subtitles } : {}),
       });
@@ -375,7 +375,7 @@ export class KisskhOrgSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `${epSlug}.mp4`,
-          bingeGroup: `korg-mp4`,
+          bingeGroup: bingeGroupOf("korg", "mp4"),
         },
         ...(subtitles?.length ? { subtitles } : {}),
       });
@@ -388,7 +388,7 @@ export class KisskhOrgSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `${epSlug}.mp4`,
-          bingeGroup: `korg-mp4`,
+          bingeGroup: bingeGroupOf("korg", "mp4"),
         },
         ...(subtitles?.length ? { subtitles } : {}),
       });

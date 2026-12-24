@@ -48,3 +48,12 @@ export function withTimeout<T>(p: Promise<T>, ms: number, tag: string): Promise<
     ),
   ]);
 }
+
+/**
+ * Clave de agrupación de "binge" (behaviorHints.bingeGroup). Única fuente de
+ * verdad: solo prefijo de fuente + familia de extractor/formato. Nunca incluir
+ * contentId, serverName, epSlug ni datos de episodio.
+ */
+export function bingeGroupOf(prefix: string, family: string): string {
+  return `${prefix}-${family}`;
+}

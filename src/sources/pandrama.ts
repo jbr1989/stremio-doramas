@@ -6,7 +6,7 @@ import { cacheGet, cacheSet } from "../lib/cache";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { decodeEntities, toMetaPreview } from "../lib/html";
 import { denoBaseFromEnv } from "../lib/hosts";
-import { makeStreamDeduper } from "../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../lib/streams";
 import { extractDood, extractMp4upload } from "../lib/extractors";
 import {
   mediaflowFromEnv,
@@ -410,7 +410,7 @@ class PandramaSource extends SourceBase {
           behaviorHints: {
             notWebReady: false,
             filename: "episode.m3u8",
-            bingeGroup: "pandrama-hls",
+            bingeGroup: bingeGroupOf("pandrama", "hls"),
           },
         });
         add({
@@ -454,7 +454,7 @@ class PandramaSource extends SourceBase {
             behaviorHints: {
               notWebReady: false,
               filename: "episode.mp4",
-              bingeGroup: "pandrama-dood",
+              bingeGroup: bingeGroupOf("pandrama", "dood"),
             },
           });
         } else {
@@ -478,7 +478,7 @@ class PandramaSource extends SourceBase {
             behaviorHints: {
               notWebReady: false,
               filename: "episode.mp4",
-              bingeGroup: "pandrama-mp4upload",
+              bingeGroup: bingeGroupOf("pandrama", "mp4upload"),
             },
           });
           continue;
@@ -491,7 +491,7 @@ class PandramaSource extends SourceBase {
           url: `${denoBase}/embed?url=${encodeURIComponent(src)}`,
           name: "Pandrama",
           title: `▶ ${serverName} — Pandrama`,
-          behaviorHints: { notWebReady: false, filename: "episode.mp4", bingeGroup: "pandrama-embed" },
+          behaviorHints: { notWebReady: false, filename: "episode.mp4", bingeGroup: bingeGroupOf("pandrama", "embed") },
         });
         continue;
       }

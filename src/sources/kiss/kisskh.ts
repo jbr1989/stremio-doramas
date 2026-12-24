@@ -4,7 +4,7 @@ import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { addEmbedStreams } from "../../lib/extractors";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { makeStreamDeduper } from "../../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSKH_BASE = "https://kisskh.co";
@@ -291,7 +291,7 @@ class KisskhSource extends SourceBase {
           behaviorHints: {
             notWebReady: false,
             filename: `${epId}.m3u8`,
-            bingeGroup: "kisskh-hls",
+            bingeGroup: bingeGroupOf("kisskh", "hls"),
           },
           ...(subTracks.length ? { subtitles: subTracks } : {}),
         });
@@ -309,7 +309,7 @@ class KisskhSource extends SourceBase {
           behaviorHints: {
             notWebReady: false,
             filename: `${epId}.mp4`,
-            bingeGroup: "kisskh-mp4",
+            bingeGroup: bingeGroupOf("kisskh", "mp4"),
           },
           ...(subTracks.length ? { subtitles: subTracks } : {}),
         });

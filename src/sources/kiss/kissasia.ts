@@ -3,7 +3,7 @@ import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { makeStreamDeduper } from "../../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSASIA_BASE = "https://kissasia.cam";
@@ -654,7 +654,7 @@ export class KissAsiaSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `kissasia-${contentId}-${epNum}.m3u8`,
-          bingeGroup: `kissasia-hls-${contentId}`,
+          bingeGroup: bingeGroupOf("kissasia", "hls"),
         },
         ...(subTracks.length ? { subtitles: subTracks } : {}),
       });
@@ -672,7 +672,7 @@ export class KissAsiaSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `kissasia-${contentId}-${epNum}.mp4`,
-          bingeGroup: `kissasia-mp4-${contentId}`,
+          bingeGroup: bingeGroupOf("kissasia", "mp4"),
         },
         ...(subTracks.length ? { subtitles: subTracks } : {}),
       });

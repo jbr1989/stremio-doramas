@@ -1,4 +1,5 @@
 import { isDoodHost } from "../../shared/stream-hosts";
+import { bingeGroupOf } from "./streams";
 import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
 import { fetchHtml } from "./fetchHtml";
 import { hostFromEmbed, isEmbedShape } from "./hosts";
@@ -415,7 +416,7 @@ export async function addEmbedStreams(args: {
           behaviorHints: {
             notWebReady: false,
             filename: `${epSlug}.mp4`,
-            bingeGroup: `${prefix}-dood`,
+            bingeGroup: bingeGroupOf(prefix, "dood"),
           },
         });
       } else {
@@ -439,7 +440,7 @@ export async function addEmbedStreams(args: {
         behaviorHints: {
           notWebReady: false,
           filename: `${epSlug}.mp4`,
-          bingeGroup: `${prefix}-mp4upload`,
+          bingeGroup: bingeGroupOf(prefix, "mp4upload"),
         },
       });
       return true;
@@ -458,7 +459,7 @@ export async function addEmbedStreams(args: {
         behaviorHints: {
           notWebReady: false,
           filename: `${epSlug}.mp4`,
-          bingeGroup: `${prefix}-hexload`,
+          bingeGroup: bingeGroupOf(prefix, "hexload"),
         },
       });
       return true;
@@ -499,7 +500,7 @@ export async function addEmbedStreams(args: {
       behaviorHints: {
         notWebReady: false,
         filename: `${epSlug}.m3u8`,
-        bingeGroup: `${prefix}-voe`,
+        bingeGroup: bingeGroupOf(prefix, "voe"),
       },
     });
     return true;
@@ -515,7 +516,7 @@ export async function addEmbedStreams(args: {
         url: u,
         name: `${label} MP4`,
         title: `▶ drive — ${label}`,
-        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: `${prefix}-drive` },
+        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: bingeGroupOf(prefix, "drive") },
       });
     }
     ext();
@@ -531,7 +532,7 @@ export async function addEmbedStreams(args: {
         url: u,
         name: `${label} MP4`,
         title: `▶ streamtape — ${label}`,
-        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: `${prefix}-streamtape` },
+        behaviorHints: { notWebReady: false, filename: `${epSlug}.mp4`, bingeGroup: bingeGroupOf(prefix, "streamtape") },
       });
       return true;
     }
@@ -549,7 +550,7 @@ export async function addEmbedStreams(args: {
       behaviorHints: {
         notWebReady: false,
         filename: `${epSlug}.m3u8`,
-        bingeGroup: `${prefix}-embed`,
+        bingeGroup: bingeGroupOf(prefix, "embed"),
       },
     });
     ext();

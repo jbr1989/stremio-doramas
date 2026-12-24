@@ -3,7 +3,7 @@ import { cacheGet, cacheSet } from "../../lib/cache";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { denoBaseFromEnv } from "../../lib/hosts";
-import { makeStreamDeduper } from "../../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "../base";
 
 export const KISSKHCLUB_BASE = "https://kisskh.club";
@@ -419,7 +419,7 @@ export class KisskhClubSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `kisskhclub-${contentId}-${epNum}.m3u8`,
-          bingeGroup: `kclub-hls-${contentId}`,
+          bingeGroup: bingeGroupOf("kclub", "hls"),
         },
         ...(subTracks.length ? { subtitles: subTracks } : {}),
       });
@@ -440,7 +440,7 @@ export class KisskhClubSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `kisskhclub-${contentId}-${epNum}.mp4`,
-          bingeGroup: `kclub-mp4-${contentId}`,
+          bingeGroup: bingeGroupOf("kclub", "mp4"),
         },
         ...(subTracks.length ? { subtitles: subTracks } : {}),
       });
@@ -452,7 +452,7 @@ export class KisskhClubSource extends SourceBase {
         behaviorHints: {
           notWebReady: false,
           filename: `kisskhclub-${contentId}-${epNum}.mp4`,
-          bingeGroup: `kclub-mp4-${contentId}`,
+          bingeGroup: bingeGroupOf("kclub", "mp4"),
         },
         ...(subTracks.length ? { subtitles: subTracks } : {}),
       });

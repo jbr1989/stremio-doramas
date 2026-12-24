@@ -1,7 +1,7 @@
 import { Env, StreamList } from "../lib/types";
 import { cleanTitle } from "../lib/html";
 import { denoBaseFromEnv } from "../lib/hosts";
-import { makeStreamDeduper } from "../lib/streams";
+import { bingeGroupOf, makeStreamDeduper } from "../lib/streams";
 import { SourceBase, SourceCard, SourceEpisode } from "./base";
 import { genreLabelForMeta } from "../genres";
 import { resolveEpisodeSlug as slugResolve, searchVariants } from "../lib/slugmap";
@@ -582,7 +582,7 @@ export class OneTouchSource extends SourceBase {
           behaviorHints: {
             notWebReady: false,
             filename: `${identifier}-${playId}.m3u8`,
-            bingeGroup: `onetouch-${serverName}`,
+            bingeGroup: bingeGroupOf("onetouch", "hls"),
           },
           ...(subtitles.length ? { subtitles } : {}),
         });
@@ -597,7 +597,7 @@ export class OneTouchSource extends SourceBase {
           behaviorHints: {
             notWebReady: true,
             filename: `${identifier}-${playId}.mpd`,
-            bingeGroup: `onetouch-${serverName}`,
+            bingeGroup: bingeGroupOf("onetouch", "mpd"),
           },
           ...(subtitles.length ? { subtitles } : {}),
         });
@@ -610,7 +610,7 @@ export class OneTouchSource extends SourceBase {
           behaviorHints: {
             notWebReady: false,
             filename: `${identifier}-${playId}.mp4`,
-            bingeGroup: `onetouch-${serverName}`,
+            bingeGroup: bingeGroupOf("onetouch", "mp4"),
           },
           ...(subtitles.length ? { subtitles } : {}),
         });
