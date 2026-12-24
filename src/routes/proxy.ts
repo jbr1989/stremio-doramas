@@ -61,9 +61,8 @@ export async function proxyM3u8(request: Request, url: URL): Promise<Response> {
             `${sep}URI="${proxied(new URL(raw, finalUrl).toString())}"`);
         }
         // Línea normal: playlist o segmento (relativa al m3u8 que la traía)
-        const absUrl = trimmed.startsWith("http")
-          ? trimmed
-          : new URL(trimmed, finalUrl).toString();
+        // new URL devuelve intacta una absoluta y resuelve una relativa.
+        const absUrl = new URL(trimmed, finalUrl).toString();
         return proxied(absUrl, isMaster);
       })
       .join("\n");
