@@ -1,10 +1,11 @@
+import { isDoodHost } from "../../shared/stream-hosts";
 import { Env, MetaPreview, MetaResult } from "../lib/types";
 import { genreLabelForMeta, genreSlug } from "../genres";
 import { CHROME_UA, racerFetch } from "../lib/http";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { decodeEntities, toMetaPreview } from "../lib/html";
-import { denoBaseFromEnv, DOOD_HOSTS_RE } from "../lib/hosts";
+import { denoBaseFromEnv } from "../lib/hosts";
 import { makeStreamDeduper } from "../lib/streams";
 import { extractDood, extractMp4upload } from "../lib/extractors";
 import {
@@ -422,7 +423,7 @@ class PandramaSource extends SourceBase {
 
       // Família Dood: MP4 vía pass_md5, relay mediaflow (/proxy/stream,
       // preferido) o /mp4 en Deno.
-      if (DOOD_HOSTS_RE.test(src)) {
+      if (isDoodHost(src)) {
         const u = await extractDood(src, env);
         const doodOrigin = (() => {
           try {

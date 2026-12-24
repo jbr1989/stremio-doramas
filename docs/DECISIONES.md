@@ -76,3 +76,51 @@ Eliminar la fuente por completo, no dejarla desactivada.
 - Borrar el secret en Cloudflare: `wrangler secret delete GOPLAY_COOKIES`.
 - Confirmar en el dashboard que el binding Browser Run ya no aparece en el
   Worker tras el siguiente despliegue.
+
+
+## 2026-12-24 — Allowlist de hosts compartida (paso 2 de 4)
+
+Las funciones de allowlist del relay Deno (`famRe`, `hlsHostAllowed`,
+`doodMp4HostAllowed`) se movieron de `deno/pure.ts` a `shared/hosts.ts`, sin
+cambios de código. `deno/pure.ts` las reexporta, así que los consumidores no
+cambian. `tsconfig.json` activa `allowImportingTsExtensions` (ya es `noEmit`).
+
+Pendiente (pasos 3 y 4): `DOOD_HOSTS_RE` (`src/lib/hosts.ts`) y
+`HOST_FAMILY_RE` (`src/sources/doramaexpress.ts`) siguen sin anclar. Cambiarlos
+altera qué hosts aceptan, así que se hace con un inventario de hosts reales
+(logs de rechazos) y no a ciegas. Antes de Deno Deploy hay que confirmar que
+`shared/` forma parte del despliegue.
+
+
+## 2026-12-24 — Hosts descartados/desactivados → externalUrl
+
+`shared/stream-hosts.ts` clasifica cada URL de embed con `classifyEmbedHost`:
+
+- `resolve` (validado/parcial/pendiente): sigue el camino de extractores o relay.
+- `external` (descartado/desactivado): `addEmbedStreams` devuelve `externalUrl` sin extraer ni relayar. Cubre ok.ru, la familia byse, lulustream, primeload y vk.
+- `unknown` (no está en la lista): sin cambios, sigue el camino de siempre (fallback `externalUrl`). Pendiente decidir si pasa a descartarse.
+
+Tests: `tests/lib/streamHosts.test.ts`.
+
+
+## 2026-12-24 — Fuera DOOD_HOSTS_RE
+
+`DOOD_HOSTS_RE` (subcadena sobre la URL completa) se sustituye por `isDoodHost` (`shared/stream-hosts.ts`), que consulta la lista. Usos migrados: `extractors.ts` (rama Dood), `pandrama.ts`, `debug/extractor.ts`.
+
+Se estrecha el patrón de la familia `dood` a `^dood(?:stream)?\.<tld>$`. Antes `dood[a-z0-9-]*` dejaba pasar `dood-evil.com`. Riesgo: un dominio Dood con otro nombre (p. ej. `doodcdn.*`) dejará de resolverse hasta que se añada a la lista; los logs lo mostrarán.
+
+Pendiente: `HOST_FAMILY_RE` en `doramaexpress.ts` sigue como subcadena.
+
+
+## 2026-12-24 — Dos capas: relay (Deno) y política (Worker)
+
+- **Capa 1 — `shared/hosts.ts`:** capacidad del relay Deno. Es la barrera contra abuso (nuestra IP pidiendo URLs ajenas). Solo lista lo que Deno procesa.
+- **Capa 2 — `shared/stream-hosts.ts`:** política del Worker. Decide resolver, mostrar como `externalUrl` o descartar. No implica capacidad de relay.
+- **Invariante** (`tests/lib/relayInvariant.test.ts`): todo CDN de la política reproducible pasa la capa 1.
+
+
+## 2026-12-24 — Migración de reglas del Worker a stream-hosts
+
+`CHALLENGE_HOSTS_RE` y `VOE_EMBED_RE` salen de `src/lib/hosts.ts` y pasan a `shared/stream-hosts.ts` como `isChallengeHost` e `isVoeEmbed`, con la misma semántica (dominio exacto o subdominio; regex de path para VOE). Consumidores: `fetchHtml.ts`, `extractors.ts` y `tests/deno/pure.test.ts`.
+
+`STREAMWISH_HOSTS_RE` ya no existía en el código; no hubo nada que migrar.

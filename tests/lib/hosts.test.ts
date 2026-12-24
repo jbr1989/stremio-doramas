@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   isEmbedShape,
-  DOOD_HOSTS_RE,
   denoBaseFromEnv,
   hostFromEmbed,
 } from "../../src/lib/hosts";
@@ -9,17 +8,6 @@ import type { Env } from "../../src/lib/types";
 
 describe("hosts", () => {
 
-  it("DOOD_HOSTS_RE acepta la familia Dood", () => {
-    for (const host of [
-      "do7go.com",
-      "playmogo.com",
-      "dood.la",
-      "ds2play.com",
-      "dsvplay.com",
-    ])
-      expect(DOOD_HOSTS_RE.test(host)).toBe(true);
-    expect(DOOD_HOSTS_RE.test("streamwish.to")).toBe(false);
-  });
 
 
   it("hostFromEmbed extrae el host plano con fallback", () => {

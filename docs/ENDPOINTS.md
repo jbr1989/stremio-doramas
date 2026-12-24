@@ -158,7 +158,7 @@ Autodetecta la familia del extractor y la ejecuta:
 | savefiles | `savefiles.com`, `streamhls.to` |
 | streamwish | `STREAMWISH_HOSTS_RE` (streamwish, embedwish, wishfast, sfastwish, swishsrv, streamaly, streamis, flaswish, luluvdo, lulu.st) |
 | mixdrop | `mixdrop*` |
-| dood | `DOOD_HOSTS_RE` (do7go, playmogo, dood.*, dsvplay) |
+| dood | `isDoodHost` (`shared/stream-hosts.ts`: do7go, playmogo, dood.* / doodstream.*, ds2play, dsvplay) |
 
 Devuelve `streamUrl` + extras (`proxyUrl`, `denoUrl`, `ipBound`). Añadir una
 familia = una entrada en la tabla `DEBUG_EXTRACTORS`, no una ruta nueva.

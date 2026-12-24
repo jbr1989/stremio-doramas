@@ -1,7 +1,8 @@
+import { isDoodHost } from "../../shared/stream-hosts";
 import { Env } from "../lib/types";
 import { json } from "../lib/http";
 import { browserRenderingReady } from "../lib/render";
-import { denoBaseFromEnv, DOOD_HOSTS_RE } from "../lib/hosts";
+import { denoBaseFromEnv } from "../lib/hosts";
 import { extractDriveStream } from "../lib/drive";
 import {
   extractSavefiles,
@@ -99,7 +100,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "dood",
     // Familia Dood (do7go/playmogo/dood.*): MP4 progresivo vía pass_md5.
-    match: (u) => DOOD_HOSTS_RE.test(u),
+    match: (u) => isDoodHost(u),
     run: async (testUrl, _request, env) => {
       const { extractDood } = await import("../lib/extractors");
       const mp4 = await extractDood(testUrl, env);

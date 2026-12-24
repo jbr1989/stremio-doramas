@@ -17,7 +17,7 @@ import {
   voeHopTarget,
   voePayloadFrom,
 } from "../../deno/pure";
-import { VOE_EMBED_RE } from "../../src/lib/hosts";
+import { isVoeEmbed } from "../../shared/stream-hosts";
 
 describe("famRe — ancla por etiqueta", () => {
   it("acepta la familia y rechaza substrings", () => {
@@ -123,9 +123,9 @@ describe("VOE", () => {
     expect(voeFileCode("https://voe.sx/e/SBKDFN6UD5B3")).toBe("sbkdfn6ud5b3");
     expect(voeFileCode("https://voe.sx/inicio")).toBeNull();
   });
-  it("VOE_EMBED_RE reconoce voe.sx/e/<code> y no byse", () => {
-    expect(VOE_EMBED_RE.test("https://voe.sx/e/sbkdfn6ud5b3")).toBe(true);
-    expect(VOE_EMBED_RE.test("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBe(false);
+  it("isVoeEmbed reconoce voe.sx/e/<code> y no byse", () => {
+    expect(isVoeEmbed("https://voe.sx/e/sbkdfn6ud5b3")).toBe(true);
+    expect(isVoeEmbed("https://bysevepoin.com/e/sbkdfn6ud5b3")).toBe(false);
   });
   it("el CDN de VOE está en la allowlist de /hls y rechaza suplantaciones", () => {
     expect(hlsHostAllowed("usercontent-media-cdn-abc.latencywriter-uplink.com")).toBe(true);

@@ -1,7 +1,7 @@
 import { Env } from "./types";
 import { anySignal, CHROME_HEADERS, CHROME_UA, netFetch, shortUrl } from "./http";
 import { browserRenderingReady, renderPage } from "./render";
-import { CHALLENGE_HOSTS_RE } from "./hosts";
+import { isChallengeHost } from "../../shared/stream-hosts";
 
 // The target page does not exist upstream (404/410): retrying it through
 // relay/proxies can never succeed, so fetchHtml short-circuits on this.
@@ -70,7 +70,7 @@ export async function fetchHtml(
         return "";
       }
     })();
-    if (CHALLENGE_HOSTS_RE.test(host)) {
+    if (isChallengeHost(host)) {
       console.log(
         `[fetchHtml] challenge host ${host}, fast path sin proxies: ${shortUrl(url)}`
       );

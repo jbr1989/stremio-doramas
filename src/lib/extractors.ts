@@ -1,9 +1,12 @@
+import { isDoodHost } from "../../shared/stream-hosts";
 import { CHROME_UA, MOBILE_UA, netFetch } from "./http";
 import { fetchHtml } from "./fetchHtml";
-import { hostFromEmbed, DOOD_HOSTS_RE, VOE_EMBED_RE, isEmbedShape } from "./hosts";
+import { hostFromEmbed, isEmbedShape } from "./hosts";
+import { isVoeEmbed } from "../../shared/stream-hosts";
 import { embedProbe } from "./embedProbe";
 import { extractDriveStream, driveFileId } from "./drive";
 import { Env } from "./types";
+import { classifyEmbedHost } from "../../shared/stream-hosts";
 
 function unpackPacker(source: string): string | null {
   const m = source.match(
@@ -381,10 +384,17 @@ export async function addEmbedStreams(args: {
       title: `🌐 ${hostFromEmbed(embed, hostFallback)} — ${label}`,
     });
 
+  // Hosts descartados o desactivados (shared/stream-hosts.ts): no se resuelven,
+  // se devuelven como enlace externo.
+  if (classifyEmbedHost(embed).verdict === "external") {
+    ext();
+    return false;
+  }
+
   // Família Dood (do7go/playmogo/dood*): MP4 progresivo vía pass_md5, gateado
   // por Referer — se relayan con Range passthrough: mediaflow /proxy/stream
   // (preferido si está configurado) o /mp4 del proxy Deno.
-  if (DOOD_HOSTS_RE.test(embed)) {
+  if (isDoodHost(embed)) {
     const u = await extractDood(embed, env);
     if (u) {
       const origin = (() => {
@@ -481,7 +491,7 @@ export async function addEmbedStreams(args: {
 
   // VOE: la fuente está en el payload cifrado de la página; el relay Deno
   // (/embed) la decodifica.
-  if (denoBase && VOE_EMBED_RE.test(embed)) {
+  if (denoBase && isVoeEmbed(embed)) {
     add({
       url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`,
       name: `${label} HLS`,

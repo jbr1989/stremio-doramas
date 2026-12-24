@@ -16,10 +16,6 @@
    allowlist. src/debug/network.ts:50-62; rutas en src/debug/index.ts:23, 63.
    Ningún /debug* ni /cache-clear exige auth. /cache-clear en src/index.ts:53.
 
-4. GoPlay usa Puppeteer, contra CLAUDE.md. src/sources/goplay/client.ts:1, 159;
-   package.json:15. Además el flujo pasa Turnstile (evasión anti-bot).
-5. Regex sin anclar en DoramaExpress. src/sources/doramaexpress.ts:11-12, uso en
-   :81. Substring sobre hostname: evil-dood.com pasa.
 6. Clave TMDB posiblemente en logs. src/lib/http.ts:32-35 (shortUrl no quita la
    query), :53 loguea. Clave en URL: src/lib/identity/imdb.ts:75, 86, 94, 215;
    src/lib/tmdb/client.ts:98. Falta confirmar la longitud de NET_SNIPPET.
