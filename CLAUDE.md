@@ -2,7 +2,7 @@
 
 Cloudflare Worker que sirve el protocolo de addon de Stremio (`com.doramasweb.stremio`,
 v1.0.0) para **fuentes de doramas**: doramaslat.com, doramedplay.net,
-kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com y doramasub.com. Archivo
+kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com, doramasub.com y doramaexpress.com. Archivo
 principal: `src/index.ts` (router HTTP), con la camada de dispatch a fuentes en
 `src/services/` (`catalog.ts`, `meta.ts`, `streams.ts`) y `src/services/alldoramas.ts`, las rutas de producción en `src/routes/` (`stremio.ts`,
 `proxy.ts`) y el tooling de diagnóstico en `src/debug/`; más un servicio
@@ -30,7 +30,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   está en `docs/ENDPOINTS.md`, los diagramas de ejecución en `docs/FLUJOS.md`
   y el inventario de la caché KV en `docs/CACHE.md`.
 - **Dos catálogos en el board**: `alldoramas-directory` («Todos los
-  Doramas», `src/services/alldoramas.ts`: consolida las 15 fuentes en round-robin con
+  Doramas», `src/services/alldoramas.ts`: consolida las 13 fuentes activas en round-robin con
   dedupe y tope de 100 ítems/página; dropdown de géneros maestros + `"Solo
   <fuente>"`) y `tmdb-doramas` («Doramas (TMDB)», `src/lib/tmdb/catalog.ts`:
   novedades de las fuentes —mismo fan-out y misma ventana que el
@@ -107,7 +107,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   **solo** `title`. `siteUrl` es atributo de `SourceBase`. La caché
   `stream:v5:` solo se escribe si hay streams reales, para que un fallo total
   no quede 30 min cacheado como "vacío".
-- **Esquema de IDs** (prefijos `idPrefixes: ["dlat:", "dplay:", "kplay:", "dflix:", "tudorama:", "pandrama:", "dyt:", "dsub:"]`):
+- **Esquema de IDs** (prefijos `idPrefixes: ["dlat:", "dplay:", "kplay:", "dflix:", "tudorama:", "pandrama:", "dyt:", "dsub:", "dexpress:"]`):
   - `dlat:{slug}` / `dplay:{slug}` — meta de serie.
   - `dlat:{slug}-1x{N}` / `dplay:{slug}-1x{N}` — streams de episodio
     (validado con `/-\d+x\d+$/`, página fuente `/episodes/{slug}-1xN/`).
@@ -119,6 +119,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   - `pandrama:{id}:{slug}` — meta; `pandrama:{titleId}:ep:{videoId}` — streams de episodio.
   - `dyt:{slug}` — meta/streams.
   - `dsub:{slug}` — meta/streams.
+  - `dexpress:{slug}` — meta; `dexpress:{slug}-1x{N}` — streams de episodio (página `/episodio/{slug}-1xN/`).
 - **Los objetos stream llevan `title` O `description`, nunca ambos**: stremio-core
   (el núcleo Rust detrás de Android + Web) deserializa `title` como alias serde de
   `description`, así que un objeto con ambos falla como campo duplicado y el cliente

@@ -1,8 +1,8 @@
 # Endpoints de DoramasWeb
 
-Revisado: 2026-12-14 · manifest **1.17.5** · 12 fuentes activas
+Revisado: 2026-12-24 · manifest **1.18.3** · 13 fuentes activas
 (`dlat`, `dplay`, `yandi`, `dflix`, `tudorama`, `pandrama`, `dyt`, `dsub`,
-`kisskh`, `onetouch`, `korg`, `kclub`; `kplay`, `kissasia` y `gplay` están
+`kisskh`, `onetouch`, `korg`, `kclub`, `dexpress`; `kplay`, `kissasia` y `gplay` están
 comentadas en `src/registry.ts`).
 
 Hay **dos despliegues**:
