@@ -3,7 +3,7 @@ import { CHROME_UA, MOBILE_UA, STREAMHLS_REFERER, cors, jsonError, errText, trun
 import { hlsHostAllowed, rewriteM3u8 } from "../pure.ts";
 
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
-export async function handleHls(rawUrl: string, referer: string, selfBase: string, gpFlag = false): Promise<Response> {
+export async function handleHls(rawUrl: string, referer: string, selfBase: string): Promise<Response> {
   let u: URL;
   try {
     u = new URL(rawUrl);
@@ -11,11 +11,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     logErr("hls", `url inválida: ${trunc(rawUrl, 120)}`);
     return jsonError("invalid url", 400);
   }
-  // GoPlay (fuentes gplay): sus CDNs rotan y no están en la allowlist; el
-  // Worker pasa ?gp=1 junto con un Referer de goplay.su (condición doble:
-  // el flag abierto solo sería un proxy público para cualquiera).
-  const gpAllowed = gpFlag && /(^|\.)goplay\.su/i.test(referer || "");
-  if (!hlsHostAllowed(u.hostname) && !gpAllowed) {
+  if (!hlsHostAllowed(u.hostname)) {
     logErr("hls", `host no permitido: ${u.hostname}`);
     return jsonError("host not allowed", 403);
   }

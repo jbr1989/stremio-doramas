@@ -61,7 +61,7 @@ async function handler(req: Request): Promise<Response> {
   }
 
   if (url.pathname === "/hls") {
-    return handleHls(url.searchParams.get("u") || "", url.searchParams.get("r") || "", selfBase, url.searchParams.get("gp") === "1");
+    return handleHls(url.searchParams.get("u") || "", url.searchParams.get("r") || "", selfBase);
   }
 
   const target = url.searchParams.get("url");

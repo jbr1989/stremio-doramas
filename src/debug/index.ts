@@ -5,7 +5,6 @@ import { mediaflowFromEnv } from "../lib/mediaflow";
 import { debugAll, debugExtract } from "./check";
 import { debugExtractor } from "./extractor";
 import { debugHost, debugRender } from "./network";
-import { debugGoplay } from "./goplay";
 import {
   catalogAll,
   catalogAllTmdb,
@@ -14,7 +13,7 @@ import {
 
 /** Paths de debug que resuelve handleDebug(). Cada tipo vive en su módulo:
  *  ./check (/debug-extract + /debug-all), ./extractor (/debug-extractor),
- *  ./network (/debug-render + /debug-host), ./goplay (/debug-goplay). */
+ *  ./network (/debug-render + /debug-host). */
 const DEBUG_PATHS = new Set([
   "/debug",
   "/debug-extract",
@@ -22,7 +21,6 @@ const DEBUG_PATHS = new Set([
   "/debug-render",
   "/debug-host",
   "/debug-extractor",
-  "/debug-goplay",
   "/catalog-all",
   "/catalog-all-tmdb",
   "/catalog-all-tmdb-result",
@@ -61,7 +59,6 @@ export async function handleDebug(
   if (path === "/debug-extractor") return debugExtractor(request, url, env);
   if (path === "/debug-render") return debugRender(url, env);
   if (path === "/debug-host") return debugHost(url);
-  if (path === "/debug-goplay") return debugGoplay(request, url, env);
   if (path === "/catalog-all") return catalogAll(url, env);
   if (path === "/catalog-all-tmdb") return catalogAllTmdb(url, env);
   if (path === "/catalog-all-tmdb-result")

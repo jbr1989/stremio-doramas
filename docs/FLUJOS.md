@@ -271,11 +271,6 @@ flowchart TD
   subgraph D6["/debug-extractor?url="]
     G1["debugExtractor → DEBUG_EXTRACTORS.match(url)"] --> G2["savefiles / streamwish / mixdrop / dood .run()"]
   end
-  subgraph D7["/debug-goplay"]
-    H1["GET: estado jar + secret GOPLAY_COOKIES"]
-    H2["GET ?probe=1: gplayProbe() /browse"]
-    H3["POST: saveCookieJar() + probe"]
-  end
 ```
 
 ## 6. `/catalog-all*`

@@ -12,7 +12,6 @@
     "test:live": "vitest run tests/live"
   },
   "devDependencies": {
-    "@cloudflare/puppeteer": "^1.4.0",
     "@cloudflare/workers-types": "^4.20260702.1",
     "@types/node": "^26.6.6",
     "typescript": "^5.9.3",

@@ -24,7 +24,6 @@ import { oneTouchSource } from "./sources/onetouchtv";
 import { kissAsiaSource } from "./sources/kiss/kissasia";
 import { kisskhOrgSource } from "./sources/kiss/kisskhorg";
 import { kisskhClubSource } from "./sources/kiss/kisskhclub";
-import { goplaySource } from "./sources/goplay";
 import { doramaExpressSource } from "./sources/doramaexpress";
 
 /** Entrada del registro: el singleton más los metadatos que necesita el
@@ -47,10 +46,8 @@ type RegistryEntry = {
  *  YandiSource.toEpSlug (kplay lo hereda). */
 
 const REGISTRY: RegistryEntry[] = [
-  // Desactivadas de momento (2026-12-14): kplay (DNS kdramasplay.com con
-  // delegación rota), kissasia (Cloudflare Turnstile sin Browser Rendering) y
-  // gplay (muro Turnstile sin jar). Se conservan en enabled: false; para
-  // reactivarlas basta poner enabled: true aquí.
+  // Desactivadas: kplay (DNS kdramasplay.com con delegación rota) y kissasia
+  // (Cloudflare Turnstile sin Browser Rendering). Para reactivarlas: enabled: true.
   { source: dlatSource, page: 45, directoryOrder: 1, enabled: true },
   { source: dplaySource, page: 45, directoryOrder: 2, enabled: true },
   { source: kplaySource, page: 24, directoryOrder: 6, enabled: false },
@@ -66,9 +63,6 @@ const REGISTRY: RegistryEntry[] = [
   { source: kisskhOrgSource, page: 24, directoryOrder: 11, enabled: true },
   { source: kisskhClubSource, page: 24, directoryOrder: 12, enabled: true },
   { source: doramaExpressSource, page: 24, directoryOrder: 15, enabled: true },
-  // GoPlay al final: su jar de cookies es manual (secret GOPLAY_COOKIES) — si
-  // no está donado, su getCatalog devuelve vacío en segundos.
-  { source: goplaySource, page: 24, directoryOrder: 13, enabled: false },
 ];
 
 export type { SourceDef } from "./sources/types";

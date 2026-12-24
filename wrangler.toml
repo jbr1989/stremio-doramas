@@ -37,13 +37,6 @@ FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
 # extraction fully manual (no browser, no cost).
 CF_ACCOUNT_ID = ""
 
-# Binding de Browser Run (Chrome real en la infra de Cloudflare). La fuente
-# GoPlay lo usa para: mintear el jar de cookies (el wall de Turnstile solo
-# pasa en un Chrome real) y capturar el stream del player de JW Player.
-# Sin él, goplay funciona con jar donada + fetch directo (hoy no pasa el
-# fingerprint de goplay). Ver docs/CONFIG.md.
-[browser]
-binding = "BROWSER"
 
 [[kv_namespaces]]
 # CACHE de resultados (streams resueltos, metadatos, mapas de episodios)

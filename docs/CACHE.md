@@ -120,12 +120,6 @@ Convenciones:
 | `ka:eps:{contentId}` | `[{ id, seasonNum, episodeNum }]` | **24 h** | `kissasia` | |
 | `kc:content:{id}` | Detalle de la serie/capítulo | **24 h** | `kisskhclub` (desactivada) | |
 | `kc:slug:{slug}` | `id` (string) | **24 h** | `kisskhclub` | |
-| `gplay:cookies:v1` | `{ cookie }` — jar HttpOnly de GoPlay | **12 h** (`JAR_KV_TTL`) | `goplay` (desactivada) | Fallback: secret `GOPLAY_COOKIES`. `JAR_MISS_TTL` (10 min) está definido pero sin uso. |
-| `gplay:stream:{cacheKey}` | `{ m3u8, urls[] }` | **25 min** con m3u8 / **15 min** sin m3u8 | `goplay` | `resolveEpisodeStream` (requiere binding `BROWSER`). |
-| `gplay:fanout:{epHex}` | `"titulo-1xN"` o `""` | **24 h** acierto / **15 min** fallo | `goplay` | `toEpSlug`. |
-| `gplay:epact:{epHex}` | `{ seriesHex, slug, n }` | **24 h** | `goplay` | |
-| `gplay:eps:{seriesHex}` | `{ seriesHex, slug, eps: [{ hex, n }] }` | **24 h** | `goplay` | |
-| `gplay:slug:{titleSlug}` | `seriesHex` | **24 h** | `goplay` | |
 
 **Ejemplos**
 
@@ -138,12 +132,6 @@ Convenciones:
 - `kc:content:1725` →
   `{"status":"ok","id":"1725","slug":"the-remarried-empress","title":"The Remarried Empress","description":"When Navier, the flawless Empress, is blindsided...","...": ...}`
 - `kc:slug:the-remarried-empress` → `"1725"`
-- `gplay:cookies:v1` → `{"cookie":"d=...; locl=...; d17=..."}` (sin muestra local: la fuente está desactivada)
-- `gplay:stream:epHex123:1` → `{"m3u8":"https://goplay.su/.../master.m3u8","urls":["https://goplay.su/.../master.m3u8"]}` (forma, sin muestra local)
-- `gplay:fanout:epHex123` → `"acaramelados-1x1"` (o `""` si no se resolvió)
-- `gplay:epact:epHex123` → `{"seriesHex":"a1b2c3","slug":"acaramelados","n":1}`
-- `gplay:eps:a1b2c3` → `{"seriesHex":"a1b2c3","slug":"acaramelados","eps":[{"hex":"epHex123","n":1},{"hex":"epHex124","n":2}]}`
-- `gplay:slug:acaramelados` → `"a1b2c3"`
 
 ## 6. Reglas de los negativos
 

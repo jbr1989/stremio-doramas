@@ -2,7 +2,7 @@
 
 Revisado: 2026-12-24 · manifest **1.18.3** · 13 fuentes activas
 (`dlat`, `dplay`, `yandi`, `dflix`, `tudorama`, `pandrama`, `dyt`, `dsub`,
-`kisskh`, `onetouch`, `korg`, `kclub`, `dexpress`; `kplay`, `kissasia` y `gplay` están
+`kisskh`, `onetouch`, `korg`, `kclub`, `dexpress`; `kplay` y `kissasia` están
 comentadas en `src/registry.ts`).
 
 Hay **dos despliegues**:
@@ -163,13 +163,6 @@ Autodetecta la familia del extractor y la ejecuta:
 Devuelve `streamUrl` + extras (`proxyUrl`, `denoUrl`, `ipBound`). Añadir una
 familia = una entrada en la tabla `DEBUG_EXTRACTORS`, no una ruta nueva.
 
-### `GET /debug-goplay` · `?probe=1` · `POST /debug-goplay`
-
-Jar de cookies de GoPlay.su. Sin parámetros: estado del jar y del secret
-`GOPLAY_COOKIES`. Con `probe=1`: además lanza `/browse` y reporta si el jar está
-sano. `POST` con cuerpo `d=…; locl=…` o JSON `{"d":…,"locl":…}`: guarda un jar
-nuevo en KV y lo valida.
-
 ### `GET /catalog-all?source=`
 
 Primera página del catálogo de **cada** fuente del registry en una llamada, sin
@@ -232,7 +225,7 @@ la misma IP estable.
 | `GET /fetch?url=` | Relay HTML con allowlist de dominios de dorama. Es la ruta fiable de `fetchHtml` (se corre contra el directo y gana el primer HTML válido). Sin `url` devuelve la lista de usos. |
 | `GET /savefiles?code=` | Resuelve **y sirve** HLS de savefiles/streamhls desde Deno. El Worker solo apunta aquí. |
 | `GET /streamwish?url=<embed>` | Lo mismo para los espejos StreamWish (incluye `unpackPacker`; CDN `premilkyway.com` en la allowlist). |
-| `GET /hls?u=&r=&gp=1` | Rewrite HLS genérico. `u` = playlist, `r` = Referer exacto del embed, `gp=1` = familia GoPlay. Reintenta con UA Chrome si el móvil recibe 403 (familia lulu/filelions). |
+| `GET /hls?u=&r=` | Rewrite HLS genérico. `u` = playlist, `r` = Referer exacto del embed, Reintenta con UA Chrome si el móvil recibe 403 (familia lulu/filelions). |
 | `GET /mp4?url=&r=` | Relay de MP4 progresivo de la familia Dood, pasando el `Range` del cliente. `r` = Referer del host del embed (obligatorio, no es IP-bound). |
 
 La allowlist de `/streamwish` debe quedarse **idéntica** a `STREAMWISH_HOSTS_RE`

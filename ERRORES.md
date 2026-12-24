@@ -101,7 +101,7 @@ Escala de severidad:
 ### E-14
 **Documentación y versiones desactualizadas.**
 - `src/manifest.ts:28` → `1.18.0`; `package.json:3` → `1.10.0`.
-- `README.md` y `deno/README.md` no reflejan `korg:` ni las 12 fuentes activas (de 15 registradas; `kplay`, `kissasia` y `goplay` están desactivadas en `src/registry.ts`).
+- `README.md` y `deno/README.md` no reflejan `korg:` ni las 12 fuentes activas (de 15 registradas; `kplay` y `kissasia` están desactivadas en `src/registry.ts`).
 - `deno/README.md` no lista `kisskh.org` ni `zudrama.top` en las allowlists.
 - `CLAUDE.md` ya usa `com.doramasweb.stremio` como ID del addon.
 

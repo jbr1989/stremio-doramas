@@ -11,12 +11,6 @@ export interface Env {
   // Optional Cloudflare Browser Rendering (REST API).
   CF_ACCOUNT_ID: string;
   CF_API_TOKEN: string;
-  // GoPlay.su cookie jar ("d=…; locl=…" emitted by its anti-bot token flow).
-  GOPLAY_COOKIES?: string;
-  // Binding de Browser Run (Chrome real en Cloudflare). La fuente GoPlay lo
-  // usa para mintear el jar (Turnstile solo pasa en un Chrome real) y para
-  // capturar el stream del player. Opcional: si falta, todo falla suave.
-  BROWSER?: Fetcher;
 }
 
 export interface MetaPreview {
