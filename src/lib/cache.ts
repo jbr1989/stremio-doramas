@@ -12,10 +12,19 @@ export async function cacheGet(
   kv: KVNamespace | undefined
 ): Promise<unknown> {
   if (!kv) return null;
+  let val: string | null;
   try {
-    const val = await kv.get(key);
-    return val ? JSON.parse(val) : null;
+    val = await kv.get(key);
+  } catch (e) {
+    console.log(`[cache] KV read failed for ${key}: ${e}`);
+    return null;
+  }
+  if (!val) return null;
+  try {
+    return JSON.parse(val);
   } catch {
+    // Sin el error: su mensaje incluye un trozo del contenido.
+    console.log(`[cache] JSON inválido en ${key}`);
     return null;
   }
 }

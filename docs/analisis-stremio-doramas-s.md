@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C9 | cacheGet traga errores de KV y de JSON sin log | REAL (bajo) | src/lib/cache.ts:15-20 |
 | C10 | Pandrama guarda fallos de red como "la serie no existe" durante 7 días. fetchPandramaData convierte cualquier error en null, la búsqueda devuelve una lista vacía, findSeriesId la cuenta como respuesta válida y se escribe seriesmap:v2nx. Hallazgo nuevo | REAL | src/sources/pandrama.ts:50-65, 153-156; src/lib/identity/seriesMatch.ts:46-49, 70, 101-104 |
 
 Refutado: "void cacheSet sin catch" (cache.ts:30-32 captura); "cacheGet no comprueba KV" (cache.ts:14 sí); "slugmap.ts:127 sin comprobar kv" (cacheSet ya comprueba).
