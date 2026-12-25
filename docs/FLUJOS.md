@@ -79,7 +79,7 @@ flowchart TD
 
 Cache-first en `meta:v3:{id}`. Según la forma del id: `tmdb:` pide detalle y
 episodios a TMDB, `tt` usa IMDb/TMDB y un prefijo de fuente raspa su página de
-serie. Guarda la ficha (2 h; 10 min si sale vacía) e indexa `seriesinfo:v1:`
+serie. Guarda la ficha (2 h; 10 min si sale vacía o con la lista de episodios incompleta) e indexa `seriesinfo:v1:`
 para que `/stream` sepa a qué serie pertenece un episodio suelto.
 
 ```mermaid
@@ -91,7 +91,7 @@ flowchart TD
   D -->|"tmdb:{id}"| E["getTmdbMeta()<br/>KV tmdb:meta:v1:{id} → tmdbTvDetail + tmdbSeason<br/>videos tmdb:{id}:{s}:{e}"]
   D -->|"tt..."| F["getMetaFromImdb()<br/>TMDB → videos tt:{s}:{e}"]
   D -->|"prefijo de fuente"| G["sourceByPrefix(prefix).getMeta()<br/>BaseSource.getMeta → fetchBody(serie) → parsear"]
-  E --> H["cacheSet meta:v3:{id}<br/>TTL 2 h / 10 min si meta null"]
+  E --> H["cacheSet meta:v3:{id}<br/>TTL 2 h / 10 min si meta null o incompleta"]
   F --> H
   G --> H
   H --> I["indexMetaSeries(meta, env)<br/>src/lib/identity/seriesIdentity.ts"]

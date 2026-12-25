@@ -131,6 +131,52 @@ async function dytCapsFromAjax(
   return out;
 }
 
+/** Lista de respaldo cuando el AJAX no responde: SOLO los enlaces /ver/ de
+ *  esta serie que estén en la ficha. La ficha también enlaza episodios de
+ *  otras series (recomendados), así que se exige la base exacta: el slug de la
+ *  serie, con o sin "-sub-espanol". Sin enlaces propios → lista vacía. */
+export function dytEpisodesFromHtml(
+  html: string,
+  seriesSlug: string
+): { episodio: number; slug: string }[] {
+  const full = seriesSlug.toLowerCase();
+  const bases = new Set([full, full.replace(/-sub-espanol$/, "")]);
+  const byEpisode = new Map<number, string>();
+  for (const m of html.matchAll(
+    /\/ver\/(([a-z0-9-]+)-episodio-(\d+))\/?(?=["'\s>?#])/gi
+  )) {
+    const n = parseInt(m[3], 10);
+    if (!n || !bases.has(m[2].toLowerCase()) || byEpisode.has(n)) continue;
+    byEpisode.set(n, m[1]);
+  }
+  return [...byEpisode]
+    .map(([episodio, slug]) => ({ episodio, slug }))
+    .sort((a, b) => a.episodio - b.episodio);
+}
+
+/** Episodios de la ficha: AJAX caplist y, si falla o no hay sesión, los
+ *  enlaces propios del HTML (`incomplete`: la lista puede estar cortada y no
+ *  debe cachearse como definitiva). */
+async function dytListEpisodes(
+  html: string,
+  seriesSlug: string,
+  session: { cookie: string; csrf: string; referer: string }
+): Promise<{ caps: DytCap[]; incomplete: boolean }> {
+  const hasSession = !!(session.cookie && session.csrf);
+  if (hasSession) {
+    const caps = await dytCapsFromAjax(html, session);
+    if (caps.length > 0) return { caps, incomplete: false };
+  }
+  const caps = dytEpisodesFromHtml(html, seriesSlug).map((c) => ({
+    ...c,
+    thumb: "",
+  }));
+  console.log(
+    `[dyt] ${seriesSlug}: ${hasSession ? "caplist vacío" : "ficha sin sesión (cookie/csrf)"} — ${caps.length} episodios del HTML`
+  );
+  return { caps, incomplete: true };
+}
+
 class DoramaYtSource extends SourceBase {
   readonly prefix = "dyt";
   readonly label = "DoramasYT";
@@ -157,8 +203,8 @@ class DoramaYtSource extends SourceBase {
   // Resuelve el epSlug propio de doramasyt para un epSlug venido de otro
   // sitio (mapping por título, ver slugmap.ts). Búsqueda por /buscar
   // (HTML, slugs /dorama/{slug}/); el listado de episodios va REAL por el
-  // AJAX caplist del ficha (misma sesión del GET) — el rango sintético
-  // 1..32 solo queda como fallback si el AJAX no responde.
+  // AJAX caplist del ficha (misma sesión del GET); si no responde, los
+  // enlaces propios del HTML (dytListEpisodes).
   protected override async resolveEpisodeSlug(
     epSlug: string,
     env: Env
@@ -191,36 +237,12 @@ class DoramaYtSource extends SourceBase {
               fichaUrl,
               env
             );
-            if (html && cookie && csrf) {
-              const caps = await dytCapsFromAjax(html, {
-                cookie,
-                csrf,
-                referer: fichaUrl,
-              });
-              if (caps.length > 0) {
-                return caps.map((c) => ({
-                  s: 1,
-                  e: c.episodio,
-                  epSlug: c.slug,
-                }));
-              }
-              console.log(
-                `[dyt] rescate ${seriesSlug}: caplist vacío — plantilla sintética`
-              );
-            }
-            // Fallback (antes era el camino primario): deduce la plantilla
-            // "{serieSlug}-episodio-N" probando 1..32 como su paginador.
-            const ep1Match = html.match(
-              /\/ver\/([a-z0-9-]+-episodio-)1["'\s>]/i
-            );
-            const base = ep1Match
-              ? ep1Match[1]
-              : `${seriesSlug.replace(/-sub-espanol$/, "")}-episodio-`;
-            const episodes: { s: number; e: number; epSlug: string }[] = [];
-            for (let i = 1; i <= 32; i++) {
-              episodes.push({ s: 1, e: i, epSlug: `${base}${i}` });
-            }
-            return episodes;
+            const { caps } = await dytListEpisodes(html, seriesSlug, {
+              cookie,
+              csrf,
+              referer: fichaUrl,
+            });
+            return caps.map((c) => ({ s: 1, e: c.episodio, epSlug: c.slug }));
           })(),
       },
       epSlug,
@@ -439,76 +461,28 @@ class DoramaYtSource extends SourceBase {
     const gens = this.parseGenres(html);
     const tmdb = basics.name ? await fetchTmdb(basics.name, tmdbKey) : null;
 
-    const rawEps = await this.listEpisodesDyt(html, slug, tmdb, {
+    const { caps, incomplete } = await dytListEpisodes(html, slug, {
       cookie,
       csrf,
       referer: fichaUrl,
     });
-    const sorted = [...rawEps].sort((a, b) => a.s - b.s || a.e - b.e);
+    const sorted = [...caps].sort((a, b) => a.episodio - b.episodio);
 
-    return buildSeriesMeta({
+    const result: MetaResult = buildSeriesMeta({
       id,
       name: basics.name,
       poster: basics.poster,
       description: basics.description,
       genres: gens,
       tmdb,
-      videos: sorted.map((ep) => ({
-        id: ep.id ?? this.videoId(ep),
-        season: ep.s,
-        episode: ep.e,
-        thumbnail: ep.thumb,
+      videos: sorted.map((c) => ({
+        id: this.videoId({ slug: c.slug, s: 1, e: c.episodio }),
+        season: 1,
+        episode: c.episodio,
+        thumbnail: c.thumb || tmdb?.poster || this.sitePoster,
       })),
     });
-  }
-
-  /** Episodios REALES vía el AJAX caplist del ficha (número exacto, slug
-   *  real de la URL /ver/ y thumb real por episodio). El rango sintético
-   *  1..32 (rango el antiguo primario con epCount por TMDB 24/32) queda SOLO
-   *  como fallback con log si el AJAX no respondió. */
-  private async listEpisodesDyt(
-    html: string,
-    slug: string,
-    tmdb: {
-      poster?: string;
-      background?: string;
-      description?: string;
-      year?: string;
-    } | null,
-    session: { cookie: string; csrf: string; referer: string }
-  ): Promise<SourceEpisode[]> {
-    if (session.cookie && session.csrf) {
-      const caps = await dytCapsFromAjax(html, session);
-      if (caps.length > 0) {
-        return caps.map((c) => ({
-          slug: c.slug,
-          s: 1,
-          e: c.episodio,
-          thumb: c.thumb || tmdb?.poster || this.sitePoster,
-        }));
-      }
-      console.log(`[dyt] ${slug}: caplist sin caps — fallback sintético`);
-    } else {
-      console.log(`[dyt] ${slug}: ficha sin sesión (cookie/csrf) — fallback sintético`);
-    }
-
-    // Fallback (antes era el camino primario — bug): rango sintético
-    // 1..32 desde el patrón del ep1. Solo mientras exista la sintaxis.
-    const ep1Match = html.match(/\/ver\/([a-z0-9-]+-episodio-)1["'\s>]/i);
-    const baseEpSlug = ep1Match
-      ? ep1Match[1]
-      : `${slug.replace(/-sub-espanol$/, "")}-episodio-`;
-    const eps: SourceEpisode[] = [];
-    for (let i = 1; i <= 32; i++) {
-      eps.push({
-        slug: `${baseEpSlug}${i}`,
-        s: 1,
-        e: i,
-        // doramasyt no expone stills por episodio — caemos al póster de la serie.
-        thumb: tmdb?.poster || this.sitePoster,
-      });
-    }
-    return eps;
+    return incomplete ? { ...result, incomplete } : result;
   }
 
   protected override videoId(ep: SourceEpisode): string {

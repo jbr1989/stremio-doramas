@@ -77,20 +77,21 @@ export async function metaRoute(
   const cached = await cacheGet(`meta:v3:${id}`, env.STREAM_CACHE);
   if (cached) return json(cached);
   try {
-    const result = await getMeta(id, tmdbKey, env);
+    const { incomplete, ...result } = await getMeta(id, tmdbKey, env);
     // Ficha con contenido → TTL estándar (2 h). Vacía ({meta: null}: API
     // caída, id desconocido) → castigo corto (10 min), para que un fallo
-    // puntual no deje la ficha muerta hasta su TTL completo.
+    // puntual no deje la ficha muerta hasta su TTL completo. Igual si la
+    // fuente avisa de que la lista de episodios puede estar cortada.
     await cacheSet(
       `meta:v3:${id}`,
       result,
-      result?.meta ? TTL.meta : TTL.metaNeg,
+      result.meta && !incomplete ? TTL.meta : TTL.metaNeg,
       env.STREAM_CACHE
     );
     // Índice id-de-video → ficha de la serie: es lo que permite al fan-out
     // de streams buscar en cada sitio con el título real de la serie (y con
     // su tt/tmdb) en vez de deducirlo del slug del episodio.
-    if (result?.meta) await indexMetaSeries(result.meta, env);
+    if (result.meta) await indexMetaSeries(result.meta, env);
     return json(result);
   } catch (e) {
     return json({ meta: null, error: String(e) });

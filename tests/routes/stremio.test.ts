@@ -149,6 +149,17 @@ describe("metaRoute", () => {
     expect(kv.ttls.get("meta:v3:x")).toBe(10 * 60);
   });
 
+  it("lista de episodios incompleta: TTL corto y sin exponer la marca", async () => {
+    const { env } = envWithKv();
+    const meta = { id: "dyt:foo", type: "series", name: "Foo", videos: [] };
+    mockedGetMeta.mockResolvedValueOnce({ meta, incomplete: true });
+    const res = await metaRoute(url("/meta/series/dyt%3Afoo.json"), "key", env);
+    expect(await res!.json()).toEqual({ meta });
+    const kv = env.STREAM_CACHE as unknown as ReturnType<typeof createFakeKV>;
+    expect(kv.ttls.get("meta:v3:dyt:foo")).toBe(10 * 60);
+    expect(JSON.parse(kv.store.get("meta:v3:dyt:foo")!)).toEqual({ meta });
+  });
+
   it("sirve de caché sin llamar a getMeta", async () => {
     const { env } = envWithKv();
     const kv = env.STREAM_CACHE as unknown as ReturnType<typeof createFakeKV>;

@@ -60,6 +60,9 @@ export type CatalogResult = {
 
 export type MetaResult = {
   meta: MetaDetail | null;
+  /** La lista de episodios puede estar cortada: no cachearla como definitiva.
+   *  Uso interno; metaRoute la quita de la respuesta. */
+  incomplete?: boolean;
   [key: string]: unknown;
 };
 

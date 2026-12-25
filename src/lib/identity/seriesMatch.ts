@@ -113,6 +113,12 @@ export async function resolveSourceEpisode(
       if (!v?.id || !(v.season > 0) || !(v.episode > 0)) continue;
       map[`${v.season}x${v.episode}`] = v.id;
     }
+    // Lista posiblemente cortada: vale lo encontrado, pero ni se cachea ni
+    // permite afirmar que el episodio no existe.
+    if (meta?.incomplete) {
+      const id = map[sxEKey] || null;
+      return { id, reason: id ? "ok" : "error" };
+    }
     if (Object.keys(map).length) {
       if (kv) await cacheSet(mapKey, map, MAP_TTL, kv);
       return { id: map[sxEKey] || null, reason: map[sxEKey] ? "ok" : "no-episode" };
