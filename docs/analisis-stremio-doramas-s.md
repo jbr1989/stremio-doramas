@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C8 | embedProbe: kv.get y kv.put fuera del try. Un fallo de KV no tumba la fuente: el llamador tiene try/catch y withBudget (6 s) que degrada ese embed a externo | REFUTADO (absorbido por el llamador) | src/lib/embedProbe.ts:19, 35; src/lib/extractors.ts:433; src/services/streams.ts:178-190 |
 | C9 | cacheGet traga errores de KV y de JSON sin log | REAL (bajo) | src/lib/cache.ts:15-20 |
 | C10 | Pandrama guarda fallos de red como "la serie no existe" durante 7 días. fetchPandramaData convierte cualquier error en null, la búsqueda devuelve una lista vacía, findSeriesId la cuenta como respuesta válida y se escribe seriesmap:v2nx. Hallazgo nuevo | REAL | src/sources/pandrama.ts:50-65, 153-156; src/lib/identity/seriesMatch.ts:46-49, 70, 101-104 |
 

@@ -32,4 +32,30 @@ describe("embedProbe", () => {
     expect(await embedProbe("https://d.example", "https://dhtpre.com/embed/abc123", { STREAM_CACHE: store } as any)).toBe(false);
     expect(store.put).not.toHaveBeenCalled();
   });
+
+  it("si falla la lectura de KV, pregunta a Deno", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const store = {
+      get: vi.fn(async () => {
+        throw new Error("KV get");
+      }),
+      put: vi.fn(async () => {}),
+    };
+    expect(await embedProbe("https://d.example", "https://dhtpre.com/embed/abc123", { STREAM_CACHE: store } as any)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("si falla la escritura en KV, conserva la respuesta de Deno", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+    const store = {
+      get: vi.fn(async () => null),
+      put: vi.fn(async () => {
+        throw new Error("KV put");
+      }),
+    };
+    expect(await embedProbe("https://d.example", "https://dhtpre.com/embed/abc123", { STREAM_CACHE: store } as any)).toBe(true);
+    expect(store.put).toHaveBeenCalledTimes(1);
+  });
 });
