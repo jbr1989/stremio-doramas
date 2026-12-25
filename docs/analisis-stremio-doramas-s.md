@@ -1,9 +1,9 @@
 # Revisión stremio-doramas vs stremio-doramas-s (verificada en profundidad)
 
-- Repo local: C:\PROYECTOS\stremio-doramas (commit ee29cd5 en el análisis original; verificado sobre el árbol de trabajo actual).
+- Repo local: C:\PROYECTOS\stremio-doramas (commit ee29cd5 en el análisis original).
 - Repo externo: yanastoya8-art/stremio-doramas-s (commit 7cb5259e48002cc7002570eb9493df45bfd2f91e). Solo referencia: sus hallazgos no son del repo local.
-- Método: lectura original en 16 lotes, verificación de cada afirmación contra el código local, y auditoría en profundidad (alcanzabilidad de cada ruta, mitigaciones e impacto práctico) en cuatro áreas: seguridad, contratos y caché, fuentes y Deno, tests y configuración.
-- Última revisión: 2026-12-24, sobre d2b30df, con relectura directa del código y comprobaciones en vivo de Deno, Tudorama, OneTouch y Pandrama (sección 10).
+- Última revisión: 2026-12-25, sobre 1ef1de3. Se releyó el código citado en cada fila y se comprobaron en vivo el Deno desplegado y el buscador de KissKH (sección 7).
+- Este documento solo recoge lo que sigue vigente o pendiente de probar. Lo resuelto o refutado se resume en la sección 6; el detalle está en el historial de git.
 - Límites: la mayoría de los veredictos son de lectura de código. No se probó el Worker en producción; no se conoce su configuración ni si Cloudflare Access lo protege.
 
 ## Leyenda
@@ -12,166 +12,156 @@
 - REAL-MITIGADO: existe, pero otra capa limita el impacto (se indica cuál).
 - REAL-CONDICIONAL: real solo bajo una condición concreta (se indica).
 - TEÓRICO: el código lo permite, pero no hay caso real que lo dispare hoy, o depende de un upstream hostil.
-- NO REAL: falso, o el efecto no ocurre.
-- REFUTADO: la afirmación del análisis anterior era falsa.
 - SIN VERIFICAR: requiere prueba en vivo.
 
 ---
 
-## 1. Prioridad
-
-Hallazgos de seguridad:
+## 1. Seguridad
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| P1 | /fetch del Deno es un open proxy: cualquier URL, en cualquier pathname, con Referer de Google, sin allowlist ni gate de RELAY_ENABLED, respuesta con ACAO * y max-age=300 | REAL, comprobado en vivo el 2026-12-24 (devolvió example.com por /fetch y por una ruta inventada) | deno/fetch.ts:78-85; deno/routes/fetch.ts:13-17 (allowlist comentada), 58-60; RELAY_PATHS (fetch.ts:44) no incluye /fetch |
-| P2 | /debug-extractor filtra MEDIAFLOW_API_PASSWORD en el JSON (nuevo, no estaba en el análisis anterior) | REAL (con RELAY_ENABLED=true y mediaflow configurado) | src/debug/extractor.ts:93-96, 121-127 (mediaflowUrl con api_password), 170-176 (spread ...res en la respuesta); src/lib/mediaflow.ts:19-22 |
-| P3 | /proxy/m3u8 y /proxy/seg son open proxies en el Worker, sin validación de host. /proxy/seg reenvía el Content-Type del upstream: /proxy/seg?url=<HTML> se sirve como text/html desde el dominio del addon (phishing) | RESUELTO el 2026-12-25: rutas eliminadas (pendiente de desplegar) | Antes: src/routes/proxy.ts:30-46 (sin allowlist), 84-95 (Content-Type upstream, línea 95); src/index.ts:93-94; ACAO * en proxy.ts:73, 96 |
-| P4 | /debug-host público: lectura de cualquier URL con CORS (5000 chars). /debug-render también es público, pero solo funciona con Browser Rendering configurado (CF_ACCOUNT_ID está vacío en wrangler.toml); si lo está, consume cuota de la cuenta | REAL (/debug-host); REAL-CONDICIONAL (/debug-render) | src/debug/network.ts:12-48, 51-82; src/debug/index.ts:60-61; wrangler.toml:38 |
-| P5 | /cache-clear público: borra cualquier clave o toda la caché (DoS económico, no exfiltra datos) | REAL | src/index.ts:60-74, 105-127 |
+| P1 | /fetch del Deno es un open proxy: acepta cualquier URL, con Referer de Google, sin allowlist ni gate de RELAY_ENABLED; responde con ACAO * y max-age=300. Ya solo ocurre en /fetch: las rutas desconocidas dan 404 | REAL, comprobado en vivo el 2026-12-25 (devolvió example.com) | deno/routes/fetch.ts:13-17 (allowlist comentada), 20-29, 58-61; deno/handler.ts:9, 41-45 |
+| P2 | /debug-extractor devuelve MEDIAFLOW_API_PASSWORD en el JSON | REAL-CONDICIONAL (RELAY_ENABLED=true y mediaflow configurado en el Worker) | src/debug/extractor.ts:82-85, 110-116 (mediaflowUrl), 158-164 (spread de res); src/lib/mediaflow.ts:20-24 |
+| P4 | /debug-host público: lee cualquier URL y devuelve hasta 5000 caracteres con CORS. /debug-render también es público, pero solo funciona con Browser Rendering configurado; si lo está, consume cuota de la cuenta | REAL (/debug-host); REAL-CONDICIONAL (/debug-render) | src/debug/network.ts:12-48, 51-82; src/debug/index.ts:46-47; wrangler.toml:38 |
+| P5 | /cache-clear público: borra cualquier clave o toda la caché (DoS económico, no exfiltra datos) | REAL | src/index.ts:60-74, 102-124 |
+| P7 | Contraseña de mediaflow en el Location del 302 de Deno, en /mp4 y en /embed con un host de mixdrop. El comentario remite a CLAUDE.md, que no documenta la decisión | REAL-CONDICIONAL (relay activo y MEDIAFLOW_URL en Deno; hoy el relay responde 503) | deno/routes/mp4.ts:23-36; deno/routes/mixdrop.ts:5-12; deno/pure.ts:135-147, 162-172 |
+| P8 | Contraseña de mediaflow en la URL de los streams Dood que llegan al cliente. Decisión declarada en el código, no verificada en vivo. La base prevista es LAN | REAL-CONDICIONAL (relay activo y mediaflow configurado en el Worker) | src/lib/mediaflow.ts:20-28, 43-55; src/lib/extractors.ts:334-342 |
+| P9 | La api_key de TMDB queda en la URL del log de netFetch. Sale completa en imdb.ts y legacy.ts; en client.ts, según lo largo que sea el path (el log corta a 160 caracteres). Solo visible con acceso a los logs de la cuenta. Si se han compartido, rotar la clave | REAL-MITIGADO | src/lib/http.ts:30-35, 52-59; src/lib/identity/imdb.ts:83, 94, 102, 233; src/lib/tmdb/legacy.ts:15; src/lib/tmdb/client.ts:107; wrangler.toml:9-14 |
 
-| P7 | Contraseña de mediaflow en el Location del 302 de Deno, tanto en /mp4 como en /embed con un host legítimo de mixdrop. El comentario dice "decisión explícita (ver CLAUDE.md / sesión)", pero CLAUDE.md no la documenta | REAL-CONDICIONAL (requiere el relay activo y MEDIAFLOW_URL en Deno; hoy el relay responde 503) | deno/routes/mp4.ts:16-34; deno/routes/mixdrop.ts:5-12; deno/pure.ts:135-147, 162-172 |
+P1 está comprobado en producción. P2, P4 y P5 dependen del despliegue del Worker: quedarían rebajados si Cloudflare Access restringe las rutas (no visible en el repo).
 
-| P8 | Contraseña de mediaflow en la query de los streams que llegan al cliente. Decisión declarada en el código ("el cliente Stremio lo ignora"), no verificada en vivo. La base es LAN | REAL-MITIGADO | src/lib/mediaflow.ts:19-22, 26-27, 36, 47; src/lib/extractors.ts:382-390 |
+Para cerrar P1 no basta con descomentar la allowlist:
 
-| P9 | TMDB api_key en la URL del log de netFetch (completa en imdb.ts:75; en tmdb/client.ts:98 se corta según el largo del path). Solo visible con acceso a los logs de la cuenta. Si se ha expuesto, rotar | REAL-MITIGADO | src/lib/tmdb/client.ts:98; src/lib/identity/imdb.ts:75, 86, 94, 215; src/lib/http.ts:30-35, 52-59; wrangler.toml:9-14 |
-
-P1 está comprobado en producción. P2 a P6 dependen del despliegue del Worker: quedarían rebajados si Cloudflare Access restringe las rutas (no visible en el repo).
-
-Hallazgos sobre datos y streams:
-
-| # | Hallazgo | Veredicto | Evidencia |
-|---|---|---|---|
-
-
-| D10 | OneTouch HLS directo sin relay ni Referer. Sin evidencia en el repo de que el CDN lo exija | REFUTADO para HLS y DASH (en vivo, 2026-12-25): manifiestos y segmentos responden 200/206 sin Referer, con el de OneTouch y con el de Stremio Web. MP4 sin comprobar: no salió ninguno en la muestra | src/sources/onetouchtv.ts:550-554; src/services/streams.ts:202-212; src/lib/streamLinks.ts:21, 126-135 |
-| D11 | Pandrama MP4 directo sin Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO: en vivo (2026-12-25) no salió ningún MP4 directo en 122 servidores resueltos de 164 (42 dieron 429). Los DASH y HLS que sí salieron no exigen Referer | src/sources/pandrama.ts (getStreams); src/lib/streamLinks.ts:126-135 |
-| D12 | OneTouch: los segmentos solo permiten por CORS el origen https://s1.devcorp.me (los manifiestos, *), y los HLS salen con notWebReady: false. Un navegador que los pida directamente los bloquearía; las apps nativas no aplican CORS. DASH ya sale con notWebReady: true | TEÓRICO: cabeceras comprobadas en vivo el 2026-12-25, reproducción en Stremio Web sin probar. Si falla, marcar esos HLS con notWebReady: true | src/lib/streamLinks.ts:122-134; src/sources/onetouchtv.ts:550-554 |
-| D13 | Pandrama: los DASH del servidor "Chita" (Viki) llevan DRM y salían como stream directo, que Stremio no puede reproducir | CORREGIDO: salen siempre como externalUrl a la página del servidor en pandrama.vip. ContentProtection comprobado en vivo en los 10 manifiestos de la muestra (2026-12-25); reproducción en la web sin confirmar | src/sources/pandrama.ts (DRM_HOSTS_RE, getStreams); src/lib/extractors.ts (PANDRAMA_PAGE_RE) |
+- Le faltan dominios que hoy pasan por el proxy: `doramaexpress.com`, `www.blogger.com` (episodios de kisskh.org) y los embeds Dood `dood.la`, `dood.wf`, `doodstream.com` y `ds2play.com`.
+- La petición sigue redirecciones sin revalidar. `fetchAllowed` (deno/safeFetch.ts:16) ya valida cada salto y se puede reutilizar.
 
 ---
 
-## 2. Caché y negativos
+## 2. Fuentes, streams y caché
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-
-Refutado: "void cacheSet sin catch" (cache.ts:30-32 captura); "cacheGet no comprueba KV" (cache.ts:14 sí); "slugmap.ts:127 sin comprobar kv" (cacheSet ya comprueba).
+| N1 | KissKH pierde búsquedas válidas. La búsqueda usa fetchHtml sin allowShort, que descarta respuestas de menos de 500 bytes. "Vincenzo" devuelve un único resultado de 183 bytes y se trata como error de red; un `[]` legítimo (2 bytes) también, y además recorre los proxies. kclub comparte el patrón, pero no se midieron sus respuestas | REAL en kisskh (código y tamaños comprobados en vivo el 2026-12-25, sin ejecutar el Worker); SIN VERIFICAR en kclub | src/sources/base.ts:121-123, 230-232; src/lib/fetchHtml.ts:40, 55-56; src/sources/kiss/kisskh.ts:41-47; src/sources/kiss/kisskhclub.ts:121-136 |
+| N2 | La lista de episodios de las fichas IMDb (`imdb:v1eps`) se guarda 30 días, también la de respaldo de Cinemeta. En una serie en emisión, los capítulos nuevos pueden tardar ese tiempo en aparecer en nuestra ficha tt | REAL | src/lib/identity/imdb.ts:43, 220-227, 248 |
+| D10 | OneTouch: el CDN no exige Referer en HLS ni DASH. MP4 sin comprobar: no salió ninguno en la muestra | Solo queda pendiente MP4 | src/sources/onetouchtv.ts:550-556 |
+| D11 | Pandrama: MP4 directo sin Referer. En vivo no salió ningún MP4 directo en 122 servidores resueltos de 164 (42 dieron 429) | TEÓRICO | src/sources/pandrama.ts:428-450; src/lib/streamLinks.ts:126-136 |
+| D12 | OneTouch: los segmentos solo permiten por CORS el origen https://s1.devcorp.me, y los HLS salen con notWebReady: false. Un navegador que los pida directamente los bloquearía; las apps nativas no aplican CORS. Si falla en Stremio Web, marcar esos HLS con notWebReady: true | TEÓRICO: cabeceras comprobadas en vivo, reproducción sin probar | src/lib/streamLinks.ts:122-134; src/sources/onetouchtv.ts:550-556 |
 
 ---
 
 ## 3. Presupuestos de tiempo y subrequests
 
-Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la duración de una petición HTTP mientras el cliente siga conectado: pasar de 30 s es un problema de latencia (el cliente puede abandonar), no un corte del Worker. El límite que sí aplica es el de subrequests (T6).
+Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la duración de una petición HTTP mientras el cliente siga conectado: pasar de 30 s es un problema de latencia (el cliente puede abandonar), no un corte del Worker. El límite que sí aplica es el de subrequests externos por petición: 50 en el plan gratuito y 10.000 en el de pago (https://developers.cloudflare.com/workers/platform/limits/). Falta saber qué plan usa el Worker.
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| T1 | services/streams: resolveIdentity y toEpSlug no tienen presupuesto propio. Con resolución 8 s, fan-out 18 s y mínimo de extracción 1,5 s, la respuesta pasa de 30 s si identidad + toEpSlug superan unos 2,5 s (0,5 s sin slug, porque la resolución sube a 10 s) y una fuente se cuelga | REAL en el peor caso (latencia, no corte del Worker) | src/services/streams.ts:27-35, 52-65, 81-91, 106-107, 139-142 |
-| T2 | catalogAll: colector 20 s y cover 22 s desde su llamada. El plazo de TMDB (12 s) cuenta desde t0, así que no se suma; solo añade la cola de las búsquedas ya arrancadas. Peor caso: unos 42 s, más colas | REAL en el peor caso (latencia, solo diagnóstico) | src/services/catalogAll.ts:33, 41, 170, 295, 387, 405-428 |
-| T3 | tmdb/catalog: el budget de 40 cuenta búsquedas, no subrequests. En frío, unos 80 subrequests (búsqueda + ficha), más los del catálogo. Supera los 50 del plan gratuito. Además, la ficha tmdb: hace hasta 13 llamadas en serie, cacheadas 7 días | REAL; prioridad alta en plan gratuito, baja en el de pago | src/lib/tmdb/catalog.ts:31-32, 121-128, 181-187; src/lib/tmdb/match.ts:261-262, 317-320 |
-| T4 | tmdbLookupByTitle encadena variantes sin deadline total (4 variantes × 4 fichas × 8 s) | REAL | src/lib/tmdb/match.ts:226-262 |
-| T5 | doramasyt.getMeta: varias llamadas en serie sin plazo total. kissasia queda fuera por estar desactivada | REAL (latencia estimada) | src/sources/doramasyt.ts:428-463; src/registry.ts:62 |
-| T6 | Límite de subrequests externos por petición: 50 en el plan gratuito y 10.000 en el de pago. Falta saber qué plan usa el Worker | RESUELTO (documentación de Cloudflare) | https://developers.cloudflare.com/workers/platform/limits/ |
+| T1 | services/streams: resolveIdentity y toEpSlug no tienen presupuesto propio. Con resolución 8 s, fan-out 18 s y mínimo de extracción 1,5 s, la respuesta pasa de 30 s si identidad + toEpSlug superan unos 2,5 s (0,5 s sin slug, porque la resolución sube a 10 s) y una fuente se cuelga | REAL en el peor caso (latencia) | src/services/streams.ts:27-35, 56-76, 81-91, 106-108, 139-142 |
+| T2 | catalogAll: colector 20 s y cover 22 s desde su llamada. El plazo de TMDB (12 s) cuenta desde t0, así que no se suma; solo añade la cola de las búsquedas ya arrancadas. Peor caso: unos 42 s, más colas | REAL en el peor caso (latencia, solo diagnóstico) | src/services/catalogAll.ts:33, 41, 170, 295, 405-428 |
+| T3 | tmdb/catalog: el budget de 40 cuenta búsquedas, no subrequests. En frío, unos 80 subrequests (búsqueda + ficha), más los del catálogo. Además, la ficha tmdb: hace hasta 13 llamadas en serie (detalle + 12 temporadas), cacheadas 7 días | REAL; prioridad alta en plan gratuito, baja en el de pago | src/lib/tmdb/catalog.ts:31-32, 121-128, 178-188; src/lib/tmdb/match.ts:267-268, 325-329 |
+| T4 | tmdbLookupByTitle encadena variantes sin deadline total: hasta 4 variantes, cada una con 1 búsqueda y hasta 4 fichas de 8 s | REAL en el peor caso (latencia) | src/lib/tmdb/match.ts:155-173, 267-368 |
+| T5 | doramasyt.getMeta: ficha (12 s), TMDB (6 s) y hasta 8 páginas de episodios (9 s cada una) en serie, sin plazo total | REAL en el peor caso (latencia) | src/sources/doramasyt.ts:42-45, 87-105, 448-484 |
 
 ---
 
-## 4. Concurrencia (estado mutable)
+## 4. Otros hallazgos locales
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-
+| O3 | withTimeout de streams.ts no limpia el temporizador. mapLimit con limit <= 0 dejaría huecos, pero ningún llamador lo pasa | REAL (bajo); TEÓRICO en mapLimit | src/lib/streams.ts:36, 43-49 |
+| O4 | toMetaPreview fija type "series" y toMetas descarta el tipo de la tarjeta: las películas de yandi salen como series en las búsquedas (el listado ya las filtra) | REAL | src/lib/html.ts:10; src/sources/base.ts:219-222; src/sources/yandispoiler.ts:218-224 |
+| O5 | decodeEntities no soporta entidades hexadecimales (`&#x27;`), y fromCharCode no maneja puntos de código > 65535 | REAL (bajo) | src/lib/html.ts:43-47 |
+| O6 | stremio.ts: split("=") trunca valores con "=" crudo; codificado como %3D sí funciona. Stremio no verificado en vivo | TEÓRICO | src/routes/stremio.ts:33-36 |
+| O7 | services/streams: ok usa res.value != null, no Array.isArray. Las fuentes activas devuelven listas | TEÓRICO | src/services/streams.ts:134 |
+| O11 | Errores internos al cliente: String(e) en catálogo, ficha y streams; detail: String(e) en index.ts | REAL (bajo) | src/routes/stremio.ts:62, 97, 131; src/index.ts:18 |
 
 ---
 
-## 5. Fuentes y extractores
+## 5. Tests y configuración
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-
-
----
-
-## 6. Otros hallazgos locales
-
-| # | Hallazgo | Veredicto | Evidencia |
-|---|---|---|---|
-| O1 | normTitle quita todo lo que no sea a-z0-9 (CJK y cirílico dan "") | REAL (ver C3 y C5) | src/lib/titleMatch.ts:26 |
-| O2 | makeStreamDeduper descarta streams sin url ni externalUrl. Ninguna fuente emite infoHash ni ytId hoy | NO REAL (teórico) | src/lib/streams.ts:9-12; src/services/streams.ts:118, 202-222, 262 |
-| O3 | withTimeout sin clearTimeout; mapLimit con limit <= 0 deja huecos | REAL (bajo) | src/lib/streams.ts:43-49, 28, 36 |
-| O4 | toMetaPreview fija type "series"; las películas de yandi salen como series en el catálogo. kplay está desactivada | REAL | src/lib/html.ts:10; src/sources/yandispoiler.ts:258-264; src/registry.ts:53-54 |
-| O5 | decodeEntities no soporta &#x...; y fromCharCode no maneja puntos de código > 65535 | REAL (bajo) | src/lib/html.ts:45 |
-| O6 | stremio.ts: split("=") trunca valores con "=" crudo. safeDecode se aplica tras el split. Stremio no verificado en vivo | TEÓRICO | src/routes/stremio.ts:32-36 |
-| O7 | services/streams: ok usa res.value != null, no Array.isArray | REAL (bajo) | src/services/streams.ts:134 |
-| O8 | catalogAll: series.sort con name.localeCompare sin filtrar name | NO REAL: sin name no hay título, el lookup devuelve not_found y la fila va a unmatched, no al sort | src/services/catalogAll.ts:453-461, 497; src/lib/tmdb/catalog.ts:67-68; src/lib/tmdb/match.ts:31-38 |
-| O9 | seriesIdentity: indexMetaSeries hace una búsqueda TMDB por meta | REFUTADO: tmdbFindByTitle lee antes la caché por título (ficha 30 días, negativo 24 h) | src/lib/identity/seriesIdentity.ts:225; src/lib/tmdb/match.ts:232-253, 382-390 |
-| O10 | gql.ts: json.errors[0].message sin comprobar que exista | REAL (bajo) | src/lib/gql.ts:40-41 |
-| O11 | Errores internos al cliente: String(e) en stremio; detail: String(e) en index.ts | REAL | src/routes/stremio.ts:62, 96, 129-130; src/index.ts:18 |
-| O12 | legacy.ts no es código muerto: 6 llamadores, try/catch y timeout de 6 s | REFUTADO | src/lib/tmdb/legacy.ts:12-35; base.ts:321, doramasflix.ts:216, doramasyt.ts:440, kisskhorg.ts:156, pandrama.ts:268, yandispoiler.ts:333 |
-
----
-
-## 7. Tests y configuración
-
-| # | Hallazgo | Veredicto | Evidencia |
-|---|---|---|---|
-| T-A | tests/lib/hosts.test.ts reimplementa famRe. La regex de producción sí se prueba en pure.test.ts | RESUELTO el 2026-12-25: famRe y su copia eliminados | tests/lib/hosts.test.ts:2-6, 36-46; tests/deno/pure.test.ts:22-30 |
-| T-B | Sincronía Worker/Deno: relayInvariant cubre CDN (cdn + hls/mp4), no embeds. Drift presente: luluvido en deno/pure.ts:121 | REAL (parcial) | tests/lib/relayInvariant.test.ts:14-28; tests/lib/streamHosts.test.ts:1-48; deno/pure.ts:121 |
-| T-C | tests/lib/extractors.test.ts usa toEqual y no tiene ok.ru ni packer (sí están en pure.test.ts). Uqload no aparece en ningún test | REAL (parcial) | tests/lib/extractors.test.ts:39-60; tests/deno/pure.test.ts:58-63, 195-231 |
-| T-D | tests/routes/stremio.test.ts fija error: "Error: boom" en fail-soft, es decir, filtra el mensaje interno como contrato | REAL | tests/routes/stremio.test.ts:232-237 |
-| T-E | tests/routes/proxy.test.ts no cubre allowlist (no existe) ni open proxy | RESUELTO el 2026-12-25: rutas y test eliminados | tests/routes/removedProxy.test.ts comprueba el 404 sin red |
-| T-F | kisskh: buildId devuelve "" a propósito, pero kisskh.ts:28-29 dice que los ids de serie son kisskh:{dramaId} y :157 los trata como episodio si son numéricos. Hueco sin test | REAL (hueco) | src/sources/kiss/kisskh.ts:28-37, 152-162; tests/sources/kisskhIds.test.ts:9-19 |
-| T-G | cards.test.ts: spy de console.error sin finally. Sin vitest.config global, el riesgo solo aparece si falla el expect | REAL-MITIGADO | tests/sources/cards.test.ts:125-129; package.json:1-21 |
-| T-H | getStreams.test.ts:86-91: el nombre no coincide con la aserción | REAL | tests/services/getStreams.test.ts:86-91 |
-| T-I | URL temporal real de Streamtape en el test | RESUELTO el 2026-12-25: el test usa URLs sintéticas | tests/lib/streamtape.test.ts |
-| T-J | Hay 43 archivos *.test.ts (más tests/helpers/fakeEnv.ts). Ver lista de no mencionados en la sección 9 | REAL (inventario) | tests/** |
-| T-K | wrangler.toml sin routes, workers_dev, preview ni access. Sin gate en /debug* ni /cache-clear desde el repo | REAL (desde el repo) | wrangler.toml:1-54 |
+| T-B | relayInvariant comprueba la sincronía Worker/Deno de los CDN, no la de los embeds. Desajuste presente: filemoon figura como resoluble ("pendiente") y ni el Worker ni Deno lo resuelven, así que acaba como enlace externo | REAL (parcial) | tests/lib/relayInvariant.test.ts:9-29; shared/stream-hosts.ts:61; deno/pure.ts:112-131; src/lib/extractors.ts:312-387 |
+| T-C | Los extractores del Worker (mp4upload, hexload, savefiles, mixdrop, streamwish, dood) no tienen tests directos; en tests/debug están simulados | REAL (hueco) | tests/lib/extractors.test.ts:1-62; tests/debug/extractor.test.ts:4-7 |
+| T-D | tests/routes/stremio.test.ts fija error: "Error: boom" en fail-soft, es decir, filtra el mensaje interno como contrato (ver O11) | REAL | tests/routes/stremio.test.ts:243-248 |
+| T-F | kisskh: los ids de serie son kisskh:{dramaId}, pero getStreams trata cualquier id numérico como episodio. Si llega un id de serie, pediría el vídeo de otro contenido. Hueco sin test | REAL-CONDICIONAL (requiere una petición de stream con el id de serie) | src/sources/kiss/kisskh.ts:28-37, 155-165; tests/sources/kisskhIds.test.ts:9-19 |
+| T-G | cards.test.ts: spy de console.error sin finally. El riesgo solo aparece si falla el expect | REAL-MITIGADO | tests/sources/cards.test.ts:125-129 |
+| T-H | getStreams.test.ts: el nombre del test no coincide con la aserción | REAL (bajo) | tests/services/getStreams.test.ts:86-91 |
+| T-K | wrangler.toml sin routes, workers_dev, preview ni access. Sin gate en /debug*, /catalog-all* ni /cache-clear desde el repo | REAL (desde el repo) | wrangler.toml:1-57 |
 | T-L | ci.yml sin bloque permissions. Riesgo bajo: el job solo hace tsc y test, sin secretos | REAL-MITIGADO (bajo) | .github/workflows/ci.yml:1-19 |
-| T-M | package.json: version 1.10.0; sin @cloudflare/puppeteer; devDependencies | CONFIRMADO | package.json:3, 14-20 |
-| T-N | src/manifest.ts: version 1.20.1. CLAUDE.md pide bump solo en cambios visibles al usuario. Desincronizado con package.json | CONFIRMADO | src/manifest.ts:28; CLAUDE.md:333 |
-| T-O | tsconfig lib incluye DOM. No hay uso real de APIs DOM en TS | TEÓRICO | tsconfig.json:6-9; src/routes/install.ts:121-130 (dentro de plantilla HTML) |
+| T-N | Versiones desincronizadas: manifest 1.20.4 y package.json 1.10.0. CLAUDE.md solo pide subir la del manifest | CONFIRMADO (sin efecto) | src/manifest.ts:28; package.json:3 |
+| T-O | tsconfig lib incluye DOM. No hay uso real de APIs DOM en TS | TEÓRICO | tsconfig.json:6-9 |
 
 ---
 
+## 6. Cerrado
 
-## 10. Comprobado en vivo y pendiente
+Resuelto en el código:
+
+- P3 (open proxies /proxy/* del Worker) y P6 (/debug). No se ha confirmado que el Worker desplegado incluya estos cambios.
+- D1 a D8 y D13. De D13 solo falta probar la reproducción en la web de Pandrama.
+- C1 a C7, C9 y C10.
+- F1, F2, F4 y F17.
+- T-A, T-E y T-I.
+- T6: dudas sobre el límite de subrequests, aclaradas con la documentación de Cloudflare.
+
+Refutado o sin efecto práctico:
+
+- C8 y D9. D10, en HLS y DASH.
+- O1: normTitle sigue borrando los alfabetos no latinos, pero las claves usan titleKey, que los conserva.
+- O2: ninguna fuente emite infoHash ni ytId.
+- O8: sin name, la fila va a unmatched y no llega al sort.
+- O9: tmdbFindByTitle lee antes la caché por título.
+- O10: si json.errors[0] no existe, el catch del failover absorbe el error (src/lib/gql.ts:80-95).
+- O12: legacy.ts tiene 6 llamadores, try/catch y timeout de 6 s.
+
+---
+
+## 7. Comprobado en vivo y pendiente
 
 Comprobado el 2026-12-24:
 
-- El Deno desplegado sirve cualquier URL sin restricción (P1).
-- El relay de Deno está apagado: /hls y /embed responden 503. P7, F1, F2, F4 y F17 no son explotables mientras siga así.
-- Tudorama: en 4 de 5 series de temporada 2, la URL forzada a -s1x existe (D1).
+- Tudorama: en 4 de 5 series de temporada 2, la URL forzada a -s1x existe (motivo de D1, ya corregido).
 - OneTouch: el formato "-_." es correcto (D9).
-- tsc sin errores; 232 tests pasan y 13 se omiten.
-- Tests en vivo: 11 de 13 fuentes pasan. dexpress no devolvió catálogo (error 521 a través de un proxy) y yandi no devolvió la ficha de "sentencing". Una sola ejecución: puede ser transitorio.
+- Tests en vivo: 11 de 13 fuentes pasan. dexpress no devolvió catálogo (error 521 a través de un proxy) y yandi no devolvió la ficha de "sentencing". Una sola ejecución: puede ser transitorio. No se han repetido.
 
 Comprobado el 2026-12-25:
 
+- El Deno desplegado sirve cualquier URL por /fetch (P1); una ruta inventada da 404.
+- El relay de Deno está apagado: /hls y /embed responden 503. P7 no es explotable mientras siga así.
+- KissKH: tamaños de respuesta del buscador (N1). Por el proxy de Deno, el sitio respondió 403 con un reto de Cloudflare.
 - OneTouch: el CDN no exige Referer (D10). Muestra: 5 manifiestos DASH, segmentos de 2 series y 2 streams HLS hasta el segmento, desde una sola red.
 - OneTouch: CORS de los segmentos limitado a https://s1.devcorp.me (D12).
+- Pandrama: ContentProtection en los 10 manifiestos DASH de la muestra del servidor "Chita" (D13).
+- tsc sin errores; 478 tests pasan y 13 se omiten.
 
 Pendiente:
 
-- Configuración del Worker en producción (RELAY_ENABLED, mediaflow, Browser Rendering, Cloudflare Access). Su URL no está en el repo. De ella depende P2 y la gravedad de P3 a P6.
-- Plan de Cloudflare del Worker (T3, T6).
-- Si el CDN de Pandrama exige Referer en MP4 (D11; no apareció ninguno en la muestra), y el de OneTouch en MP4 (D10).
+- Configuración del Worker en producción (RELAY_ENABLED, mediaflow, Browser Rendering, Cloudflare Access). Su URL no está en el repo. De ella dependen P2 y P8, y la gravedad de P4 y P5.
+- Plan de Cloudflare del Worker (T3).
+- Tamaño de las respuestas del buscador de kisskh.club (N1).
+- Si los CDN de Pandrama (D11) y OneTouch (D10) exigen Referer en MP4.
 - Reproducir en la web de Pandrama un episodio del servidor "Chita" (D13), por ejemplo https://pandrama.vip/ver/14410.
 - Reproducir un HLS de OneTouch en Stremio Web (D12).
 - Comportamiento de Stremio con = crudo en extras (O6).
-- Latencias reales de T1 y T2.
+- Latencias reales de T1, T2, T4 y T5.
 
 Documentación por corregir:
 
-- CLAUDE.md dice que la allowlist de /fetch está activa; está comentada. También lo dicen deno/README.md, docs/ENDPOINTS.md:234 y la cabecera de deno/fetch.ts.
-- CLAUDE.md dice que el Worker tiene 30 s de muro. Cloudflare no fija límite de duración en peticiones HTTP mientras el cliente siga conectado.
+- CLAUDE.md:144 da por activa la allowlist de /fetch. También deno/README.md:25, README.md:63 y el comentario de src/sources/onetouchtv.ts:170.
+- CLAUDE.md:215-218 cita /savefiles y /streamwish como rutas de Deno; ahora van por /embed.
+- CLAUDE.md:132 dice que el Worker tiene 30 s de muro (ver sección 3).
+- docs/FLUJOS.md:139 y 154 llaman v1nx al negativo de seriesmap, que es v3nx; 179 y 181 citan las rutas antiguas de Deno.
+- deno/README.md:17 lista solo 3 CDN de /hls; la lista vigente está en shared/hosts.ts.
 
-## 11. Orden de trabajo recomendado
+---
 
-1. P1: restaurar la allowlist de /fetch. Es la única exposición comprobada en producción. Debe incluir todas las fuentes activas y devcorp.me (API de OneTouch).
-2. P2, P4 y P5, en el Worker (P3 ya resuelto): quitar la contraseña de la respuesta de /debug-extractor y autenticación en /debug* y /cache-clear.
-3. D1 (temporada real en el rescate de Tudorama) y C10 (Pandrama no debe convertir fallos de red en "sin resultados"). Limpiar después epmap:v1:tudorama:* (las seriesmap:v2nx ya no se leen).
-4. D2 (validar el título en Pandrama).
+## 8. Orden de trabajo recomendado
+
+1. P1: allowlist de /fetch con la lista completa de dominios (sección 1) y validación de redirecciones. Es la única exposición comprobada en producción.
+2. P2, P4 y P5: quitar la contraseña de la respuesta de /debug-extractor y pedir autenticación en /debug*, /catalog-all* y /cache-clear.
+3. N1: aceptar respuestas cortas en la búsqueda de kisskh y kclub.
+4. N2: acortar la caché de episodios de las fichas IMDb.
 5. T3, si el Worker está en el plan gratuito.
-6. P7, F1 y F17, antes de reactivar el relay.
-7. D3, C3 y C5.
-8. T-B (test de sincronía de embeds).
-9. Corregir la documentación indicada en la sección 10.
+6. P7 y P8, antes de reactivar el relay.
+7. T-B: test de sincronía de embeds.
+8. Corregir la documentación indicada en la sección 7.
