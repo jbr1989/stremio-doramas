@@ -45,7 +45,7 @@ Hallazgos sobre datos y streams:
 
 
 | D7 | Drive emite dos streams por episodio: directo y externo. El deduper usa url \|\| externalUrl y las claves difieren, así que no los une. Es diseño, pero produce duplicados visuales | REAL | src/lib/extractors.ts:417-421; src/lib/streams.ts:9-12; src/services/streams.ts:215-216, 251-254 |
-| D8 | Kissasia: un error de red en contentEpisodes devuelve [] y el 1x1 cae en la rama película | NO APLICA HOY: fuente desactivada (enabled: false). Revisar si se reactiva | src/registry.ts:62; src/sources/kiss/kissasia.ts:489-511, 569-579 |
+| D8 | Kissasia: un error de red en contentEpisodes devuelve [] y el 1x1 cae en la rama película | RESUELTO el 2026-12-25: contentEpisodes devuelve null si falla y solo una lista vacía confirmada cuenta como película (la fuente sigue desactivada) | src/sources/kiss/kissasia.ts:474-515, 571-583; tests/sources/kissasiaEpisodes.test.ts |
 | D9 | OneTouch: raw.replace(/-_\./g, "/") busca la cadena literal de tres caracteres | REFUTADO: es el formato real de la API. En vivo, 249 secuencias "-_." y ningún "-", "_" o "." suelto en dos respuestas | src/sources/onetouchtv.ts:143-145 |
 | D10 | OneTouch HLS directo sin relay ni Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO | src/sources/onetouchtv.ts:550-554; src/services/streams.ts:202-212; src/lib/streamLinks.ts:21, 126-135 |
 | D11 | Pandrama MP4 directo sin Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO | src/sources/pandrama.ts:387-391; src/lib/streamLinks.ts:126-135 |

@@ -472,11 +472,13 @@ export class KissAsiaSource extends SourceBase {
   }
 
   /** Lista de episodios de la API: SxE → episodeId (id de get-media). Se
-   *  cachea porque el fan-out puede pedir varios episodios de la misma serie. */
+   *  cachea porque el fan-out puede pedir varios episodios de la misma serie.
+   *  [] = la API confirma que no hay episodios (película); null = no se pudo
+   *  consultar, y no se cachea. */
   private async contentEpisodes(
     contentId: string,
     env?: Env
-  ): Promise<KissAsiaEpisode[]> {
+  ): Promise<KissAsiaEpisode[] | null> {
     const kv = env?.STREAM_CACHE;
     const key = `${EPS_CACHE_PREFIX}${contentId}`;
 
@@ -484,16 +486,16 @@ export class KissAsiaSource extends SourceBase {
       const cached = await cacheGet(key, kv);
       if (Array.isArray(cached)) return cached as KissAsiaEpisode[];
     }
-    if (!env) return [];
+    if (!env) return null;
 
     try {
       const resText = await this.fetchBody(
         `${KISSASIA_BASE}/api/episodes?contentId=${encodeURIComponent(contentId)}`,
         env
       );
-      if (!resText) return [];
+      if (!resText) return null;
       const data = JSON.parse(resText);
-      if (!Array.isArray(data)) return [];
+      if (!Array.isArray(data)) return null;
 
       const episodes: KissAsiaEpisode[] = data
         .filter((e) => e && e.id != null)
@@ -508,7 +510,7 @@ export class KissAsiaSource extends SourceBase {
       return episodes;
     } catch (e) {
       console.log(`[kissasia] no se pudieron listar episodios de ${contentId}: ${e}`);
-      return [];
+      return null;
     }
   }
 
@@ -567,16 +569,18 @@ export class KissAsiaSource extends SourceBase {
       if (!contentId) return [];
 
       const episodes = await this.contentEpisodes(contentId, env);
+      // Sin lista no se sabe si es serie o película: no adivinar.
+      if (!episodes) return [];
       const episode = episodes.find(
         (ep) => ep.seasonNum === season && ep.episodeNum === num
       );
       if (episode) {
         episodeId = episode.id;
-      } else if (season !== 1 || num !== 1) {
+      } else if (episodes.length || season !== 1 || num !== 1) {
         // Serie sin ese episodio: no hay nada que ofrecer.
         return [];
       }
-      // Sin episodio y 1x1 → película: get-media solo necesita contentId.
+      // Lista vacía confirmada y 1x1 → película: get-media solo necesita contentId.
     }
 
     if (!contentId) return [];
