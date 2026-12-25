@@ -88,8 +88,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
 
-| F8 | Divergencia de allowlist entre Worker y Deno. Do7go, playmogo, dsvplay y ds2play nunca llegan a /embed: el Worker los resuelve antes (CDN a /mp4, o fetchHtml challenge, o proxies). luluvido sí funciona vía /embed. Divergencia documental, sin caso real que la dispare | NO REAL como riesgo de embed | src/lib/extractors.ts:361-386, 414; shared/stream-hosts.ts:50-54, 135; shared/hosts.ts:48; deno/pure.ts:121 |
-| F9 | fetchHtml acepta un 200 de challenge sin validar contenido. Solo se activa para dsvplay, do7go y playmogo; sin pass_md5 acaba como externo | NO REAL (efecto) | src/lib/fetchHtml.ts:73-98; src/lib/extractors.ts:147-150; src/services/streams.ts:184 |
+
 | F10 | /debug-extractor pasa la URL del usuario a fetchHtml y de ahí a proxies públicos. Solo URLs públicas de Dood, con filtro de familia | REAL-MITIGADO | src/lib/fetchHtml.ts:146-150; src/debug/extractor.ts:103-106, 150; shared/stream-hosts.ts:118-131 |
 | F11 | debug/extractor.ts:70 genera denoUrl con /embed (informativo) | REAL, solo debug | src/debug/extractor.ts:70 |
 | F12 | doramaexpress: HOST_FAMILY_RE sin anclar. Dos frenos: entryForHost (anclado por dominio) y el probe de Deno. Peor caso: una fila externalUrl con host ajeno | REAL-MITIGADO (bajo) | src/sources/doramaexpress.ts:11-12, 81; shared/stream-hosts.ts:88-95; src/lib/extractors.ts:432-439 |

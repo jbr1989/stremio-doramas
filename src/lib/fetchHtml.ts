@@ -1,6 +1,6 @@
 import { Env } from "./types";
 import { anySignal, CHROME_HEADERS, CHROME_UA, netFetch, shortUrl } from "./http";
-import { browserRenderingReady, renderPage } from "./render";
+import { browserRenderingReady, isCfChallenge, renderPage } from "./render";
 import { isChallengeHost } from "../../shared/stream-hosts";
 
 // The target page does not exist upstream (404/410): retrying it through
@@ -54,6 +54,8 @@ export async function fetchHtml(
     const html = await r.text();
     if (html.length < MIN_LEN)
       throw new Error(`${name}: too short (${html.length}b)`);
+    // Un reto de Cloudflare puede llegar con 200: no es la página pedida.
+    if (isCfChallenge(html)) throw new Error(`${name}: Cloudflare challenge`);
     if (name !== "direct") console.log(`[fetchHtml] ${name} for ${url}`);
     return html;
   };
@@ -80,7 +82,7 @@ export async function fetchHtml(
           timeoutMs: 16000,
           signal: controller.signal,
         });
-        if (html && html.length >= MIN_LEN) {
+        if (html && html.length >= MIN_LEN && !isCfChallenge(html)) {
           clearTimeout(globalTimer);
           console.log(`[fetchHtml] render (challenge) for ${url}`);
           return html;
@@ -136,7 +138,7 @@ export async function fetchHtml(
         timeoutMs: 16000,
         signal: controller.signal,
       });
-      if (html && html.length >= MIN_LEN) {
+      if (html && html.length >= MIN_LEN && !isCfChallenge(html)) {
         clearTimeout(globalTimer);
         console.log(`[fetchHtml] render for ${url}`);
         return html;

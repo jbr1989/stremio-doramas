@@ -66,8 +66,10 @@ export async function renderPage(
   }
 }
 
+/** Página de reto de Cloudflare. `challenge-platform` a secas no basta: las
+ *  páginas normales cargan de ahí el script JSD (`/scripts/jsd/main.js`). */
 export function isCfChallenge(body: string): boolean {
-  return /<title>Just a moment|_cf_chl_opt|__cf_chl_|challenge-platform|cf-browser-verification/i.test(
+  return /<title>Just a moment|_cf_chl_opt|challenge-platform\/[^"'\s]*orchestrate|cf-browser-verification/i.test(
     body
   );
 }

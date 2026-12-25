@@ -196,6 +196,7 @@ Cascada para conseguir el HTML de cualquier página: los hosts con challenge de
 Cloudflare van por un camino corto (`renderPage` o directo 4 s); el resto
 racea directo (8 s) contra el relay Deno (12 s), y si ambos fallan prueba
 Browser Rendering y luego proxies CORS públicos. Un 404/410 corta sin fallbacks.
+Un challenge de Cloudflare servido con 200 (`isCfChallenge`) cuenta como fallo de esa vía.
 
 ```mermaid
 flowchart TD
