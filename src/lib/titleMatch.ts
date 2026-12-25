@@ -28,15 +28,20 @@ export function normTitle(s: string): string {
     .trim();
 }
 
+/** ¿Tiene letras de un alfabeto no latino? */
+function hasNonLatin(s: string): boolean {
+  return /(?!\p{Script=Latin})\p{L}/u.test((s || "").normalize("NFKC"));
+}
+
 /** Clave de identidad de un título (caché KV, memos). Igual que `normTitle` si
  *  solo hay letras latinas; con otros alfabetos (CJK, hangul, tailandés…) los
  *  conserva, porque `normTitle` los borra y títulos distintos acabarían en la
  *  misma clave. Devuelve "" si el título no tiene letras ni números. No sirve
- *  para puntuar ni para slugs. */
+ *  para slugs. */
 export function titleKey(s: string): string {
-  const t = (s || "").normalize("NFKC");
-  if (!/(?!\p{Script=Latin})\p{L}/u.test(t)) return normTitle(s);
-  return t
+  if (!hasNonLatin(s)) return normTitle(s);
+  return s
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/&/g, " and ")
     .replace(/['’]s\b/g, "")
@@ -70,9 +75,19 @@ export function scoreTokens(a: string[], b: string[]): number {
  *  la mitad de las palabras. El matching TMDB tiene el suyo (TMDB_SCORE_MIN). */
 export const SERIES_SCORE_MIN = 0.75;
 
-/** Azúcar: puntúa dos títulos visibles directamente. */
+/** Puntúa dos títulos visibles. Los tokens solo ven letras latinas y números,
+ *  así que un título en otro alfabeto casa si es idéntico; si no, solo puntúa
+ *  por su parte latina ("Goblin 도깨비"), nunca por un número suelto ("사랑 2"
+ *  no es "Goblin 2"). */
 export function scoreTitle(a: string, b: string): number {
-  return scoreTokens(titleTokens(a), titleTokens(b));
+  const ta = titleTokens(a);
+  const tb = titleTokens(b);
+  const foreignA = hasNonLatin(a);
+  const foreignB = hasNonLatin(b);
+  if (foreignA && foreignB && titleKey(a) === titleKey(b)) return 1;
+  const onlyNumbers = (t: string[]) => t.every((w) => /^\d+$/.test(w));
+  if ((foreignA && onlyNumbers(ta)) || (foreignB && onlyNumbers(tb))) return 0;
+  return scoreTokens(ta, tb);
 }
 
 /** Variantes de búsqueda para los buscadores de los sitios (REST/LIKE de

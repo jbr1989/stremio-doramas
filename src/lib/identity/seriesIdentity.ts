@@ -8,7 +8,7 @@ import {
   tmdbSeriesById,
   tmdbSlugHint,
 } from "../tmdb";
-import { normTitle } from "../titleMatch";
+import { titleKey } from "../titleMatch";
 
 // ─── Identidad canónica de una serie ────────────────────────────────────────
 // Pivote entre un id de cualquier fuente y las fuentes del registro: { tt, tmdbId,
@@ -92,7 +92,7 @@ function makeIdentity(s: {
   for (const raw of s.names) {
     const n = (raw || "").trim();
     if (!n) continue;
-    const k = normTitle(n) || n.toLowerCase();
+    const k = titleKey(n) || n.toLowerCase();
     if (seen.has(k)) continue;
     seen.add(k);
     names.push(n);
@@ -102,7 +102,7 @@ function makeIdentity(s: {
     ? `tt:${s.imdbId}`
     : s.tmdbId
     ? `tmdb:${s.tmdbId}`
-    : `n:${normTitle(names[0])}`;
+    : `n:${titleKey(names[0]) || names[0].toLowerCase()}`;
   return { key, names, year: s.year, imdbId: s.imdbId, tmdbId: s.tmdbId };
 }
 

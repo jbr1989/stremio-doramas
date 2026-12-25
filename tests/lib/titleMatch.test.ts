@@ -27,6 +27,16 @@ describe("titleMatch", () => {
     expect(titleKey("รัก: ภาค 2")).toBe("รัก ภาค 2");
   });
 
+  it("scoreTitle con otros alfabetos: idéntico sí, un número suelto no", () => {
+    expect(scoreTitle("琅琊榜", "琅琊榜")).toBe(1);
+    expect(scoreTitle("琅琊榜", "도깨비")).toBe(0);
+    expect(scoreTitle("사랑 2", "사랑 2")).toBe(1);
+    expect(scoreTitle("사랑 2", "Goblin 2")).toBe(0);
+    expect(scoreTitle("Goblin 2", "사랑 2")).toBe(0);
+    expect(scoreTitle("사랑 2", "琅琊榜 2")).toBe(0);
+    expect(scoreTitle("Goblin 도깨비", "Goblin")).toBe(1);
+  });
+
   it("titleTokens quita stopwords de catálogo y artículos", () => {
     expect(titleTokens("Ver El Juego del Calamar Latino")).toEqual([
       "juego",
