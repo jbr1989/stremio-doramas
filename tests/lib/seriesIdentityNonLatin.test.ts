@@ -61,7 +61,7 @@ describe("identidad de series sin letras latinas y sin ids", () => {
       id: null,
       reason: "no-series",
     });
-    expect(kv.store.has("seriesmap:v2nx:fake:n:도깨비")).toBe(true);
+    expect(kv.store.has("seriesmap:v3nx:fake:n:도깨비")).toBe(true);
 
     const nirvana = await identity("b", "琅琊榜");
     expect(await resolveSourceEpisode(def, nirvana, SXE, env)).toEqual({

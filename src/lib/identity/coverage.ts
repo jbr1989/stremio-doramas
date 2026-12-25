@@ -17,7 +17,7 @@ import {
 // El resultado se guarda entero en `tmdb:cover:v1:{id}` para poder leer la
 // cobertura de todo el catálogo sin red. TTL 24 h, alineado con `seriesmap`;
 // 1 h si alguna fuente no llegó a responder
-// (los negativos por fuente ya tienen el suyo: 7 días en `seriesmap:v2nx`).
+// (los negativos por fuente ya tienen el suyo: 7 días en `seriesmap:v3nx`).
 
 /** 24 h: lo mismo que vive el mapa por fuente del que sale este resumen. */
 export const COVER_TTL = 24 * 3600;

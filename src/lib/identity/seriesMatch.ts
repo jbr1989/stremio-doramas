@@ -39,14 +39,14 @@ async function findSeriesId(
 ): Promise<string | null> {
   let best: string | null = null;
   let bestScore = 0;
-  let answered = 0;
+  let failed = 0;
   for (const name of identity.names) {
     for (const variant of searchVariants(name)) {
       let res: any;
       try {
         res = await def.getCatalog({ search: variant }, env);
-        answered++;
       } catch (e) {
+        failed++;
         console.log(`[series] ${def.prefix}: búsqueda "${variant}" falló — ${e}`);
         continue;
       }
@@ -64,16 +64,16 @@ async function findSeriesId(
     }
     if (bestScore >= 0.99) break;
   }
-  // Ninguna búsqueda respondió (red/timeout): no es "no está en el sitio",
-  // así que NO debe escribirse la caché negativa de 7 días.
-  if (!answered) throw new Error("búsquedas sin respuesta");
-  if (best && bestScore < SERIES_SCORE_MIN) {
+  if (best && bestScore >= SERIES_SCORE_MIN) return best;
+  // Alguna búsqueda falló (red/timeout): la serie podía estar justo en esa, así
+  // que NO debe escribirse la caché negativa de 7 días.
+  if (failed) throw new Error(`${failed} búsquedas sin respuesta`);
+  if (best) {
     console.log(
       `[series] ${def.prefix}: mejor candidato bajo (${bestScore.toFixed(2)}) para "${identity.names[0]}"`
     );
-    return null;
   }
-  return best;
+  return null;
 }
 
 /** Resuelve el id de episodio de UNA fuente para la identidad pedida. */
@@ -85,7 +85,8 @@ export async function resolveSourceEpisode(
 ): Promise<SourceEpisodeResolution> {
   const kv = env?.STREAM_CACHE;
   const mapKey = `seriesmap:v2:${def.prefix}:${identity.key}`;
-  const negKey = `seriesmap:v2nx:${def.prefix}:${identity.key}`;
+  // v3nx: las v2nx podían venir de búsquedas fallidas.
+  const negKey = `seriesmap:v3nx:${def.prefix}:${identity.key}`;
   const sxEKey = `${sxe.s}x${sxe.e}`;
 
   if (kv) {

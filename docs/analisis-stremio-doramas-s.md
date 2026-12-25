@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C10 | Pandrama guarda fallos de red como "la serie no existe" durante 7 días. fetchPandramaData convierte cualquier error en null, la búsqueda devuelve una lista vacía, findSeriesId la cuenta como respuesta válida y se escribe seriesmap:v2nx. Hallazgo nuevo | REAL | src/sources/pandrama.ts:50-65, 153-156; src/lib/identity/seriesMatch.ts:46-49, 70, 101-104 |
 
 Refutado: "void cacheSet sin catch" (cache.ts:30-32 captura); "cacheGet no comprueba KV" (cache.ts:14 sí); "slugmap.ts:127 sin comprobar kv" (cacheSet ya comprueba).
 
@@ -225,7 +224,7 @@ Documentación por corregir:
 
 1. P1: restaurar la allowlist de /fetch. Es la única exposición comprobada en producción. Debe incluir todas las fuentes activas y devcorp.me (API de OneTouch).
 2. P2, P4 y P5, en el Worker (P3 ya resuelto): quitar la contraseña de la respuesta de /debug-extractor y autenticación en /debug* y /cache-clear.
-3. D1 (temporada real en el rescate de Tudorama) y C10 (Pandrama no debe convertir fallos de red en "sin resultados"). Limpiar después epmap:v1:tudorama:* y seriesmap:v2nx:pandrama:*.
+3. D1 (temporada real en el rescate de Tudorama) y C10 (Pandrama no debe convertir fallos de red en "sin resultados"). Limpiar después epmap:v1:tudorama:* (las seriesmap:v2nx ya no se leen).
 4. D2 (validar el título en Pandrama).
 5. T3, si el Worker está en el plan gratuito.
 6. P7, F1 y F17, antes de reactivar el relay.

@@ -72,6 +72,19 @@ async function fetchPandramaData(path: string, env?: Env): Promise<any | null> {
   }
 }
 
+/** Resultados del buscador. Sin hits el sitio responde 200 con `results: []`
+ *  (comprobado el 2026-12-25); si la lista no llega es un fallo y se lanza, para
+ *  que nadie lo tome por "la serie no existe". */
+async function searchPandrama(query: string, env?: Env): Promise<any[]> {
+  // Una "/" en la consulta da siempre 404 en su nginx, aunque vaya codificada.
+  const q = query.replace(/\//g, " ").replace(/\s+/g, " ").trim();
+  if (!q) return [];
+  const data = await fetchPandramaData(`/search/${encodeURIComponent(q)}`, env);
+  const results = data?.loaders?.searchPage?.results;
+  if (!Array.isArray(results)) throw new Error(`pandrama: búsqueda "${q}" sin respuesta`);
+  return results;
+}
+
 function normalizePoster(rawPoster?: string): string {
   if (!rawPoster) return "";
   if (rawPoster.startsWith("http")) return rawPoster;
@@ -189,8 +202,7 @@ class PandramaSource extends SourceBase {
   ): Promise<{ metas: MetaPreview[] }> {
     const q = (extra.search || "").trim();
     if (q) {
-      const data = await fetchPandramaData(`/search/${encodeURIComponent(q)}`, env);
-      const results = data?.loaders?.searchPage?.results || [];
+      const results = await searchPandrama(q, env);
       return this.toMetas(results.filter((item: any) => !isPandramaShort(item)));
     }
     // Género (label ES → id pandrama vía la lista maestra, src/genres.ts):
@@ -250,7 +262,8 @@ class PandramaSource extends SourceBase {
     const data = await fetchPandramaData(`/titulo/${titleId}/${slug}`, env);
     const titlePage = data?.loaders?.titlePage;
     if (!titlePage || !titlePage.title) {
-      return { meta: null };
+      // No cargó: no permite afirmar que la serie no tenga episodios.
+      return { meta: null, incomplete: true };
     }
 
     const titleObj = titlePage.title;
@@ -346,11 +359,7 @@ class PandramaSource extends SourceBase {
         const targetS = parseInt(sxeM[2], 10);
         const targetE = parseInt(sxeM[3], 10);
 
-        const searchData = await fetchPandramaData(
-          `/search/${encodeURIComponent(seriesTitle)}`,
-          env
-        );
-        const results = searchData?.loaders?.searchPage?.results || [];
+        const results = await searchPandrama(seriesTitle, env).catch(() => []);
         const best = pickPandramaResult(seriesTitle, results);
         if (best?.id) {
           const titleData = await fetchPandramaData(

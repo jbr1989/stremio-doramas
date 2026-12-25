@@ -91,7 +91,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   `/stream` sale de KV. El resumen se guarda entero en
   `tmdb:cover:v1:{tmdbId}` (24 h, alineado con `seriesmap`, o 1 h si alguna
   fuente dio `timeout`/`error`; los negativos
-  por fuente ya viven 7 d en `seriesmap:v2nx`). Presupuestos en la ruta:
+  por fuente ya viven 7 d en `seriesmap:v3nx`). Presupuestos en la ruta:
   `?cover=` series nuevas por petición (6 por defecto, máx 40, `0` = solo
   KV), deadline de 22 s y concurrencia 3, porque cada serie cuesta 1 búsqueda
   + 1 `getMeta` por fuente (≈24-36 subrequests con 12 fuentes): cubrir el

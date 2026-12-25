@@ -144,7 +144,7 @@ mapa `{SxE: id}` que cachea.
 flowchart TD
   A["resolveSourceEpisode(def, identity, sxe, env)"] --> B["cacheGet seriesmap:v2:{prefix}:{key}"]
   B -->|hit| B1["(id: map[sxe], reason ok / no-episode)"]
-  B -->|miss| C["cacheGet seriesmap:v2nx:{prefix}:{key}"]
+  B -->|miss| C["cacheGet seriesmap:v3nx:{prefix}:{key}"]
   C -->|hit| C1["(id: null, reason: no-series)"]
   C -->|miss| D["findSeriesId(def, identity, env)"]
   D --> D1["foreach identity.names × searchVariants(name)"]
