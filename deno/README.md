@@ -1,63 +1,67 @@
-# Proxy de fetch/HLS de doramas — Deno Deploy
+# Servicio auxiliar de doramas — Deno Deploy
 
-`fetch.ts` es el servicio auxiliar (no Cloudflare) del addon: además de relayar
-el fetch de HTML, **resuelve y sirve HLS** de los hosts limitados por IP.
-Los sitios de doramas bloquean el egress del Worker de Cloudflare, y los hosts
-IP-bound (StreamWish, savefiles/streamhls) acuñan URLs firmadas atadas a la IP
-del que resuelve — por eso la extracción y cada segmento se sirven desde esta
-única IP estable de Deno Deploy (edge siempre cálido, sin cold starts).
+Servicio fuera de Cloudflare con dos funciones:
 
-## Rutas (todas con CORS `*`)
+- **Relayar el HTML** de los sitios de doramas, que suelen bloquear el egress del Worker.
+- **Resolver y servir vídeo** de los hosts que atan la URL a la IP que la pide (VOE,
+  StreamWish, savefiles/streamhls, ok.ru): la extracción y cada segmento salen de aquí.
+  Requiere `RELAY_ENABLED=true`.
 
-| Ruta | Qué hace | Allowlist |
+`fetch.ts` solo arranca el servidor; el router es `handler.ts` y cada ruta está en `routes/`.
+
+> **Deno Deploy cierra en abril de 2027** ([anuncio](https://deno.com/blog/cloudflare)): las
+> aplicaciones siguen funcionando hasta entonces. Habrá que mover este servicio a otro
+> alojamiento que no salga por la red de Cloudflare.
+
+## Rutas
+
+| Ruta | Qué hace | Hosts admitidos |
 |---|---|---|
-| `/fetch?url=` | Relay de HTML de una página de dorama. Sin `url` da 400 | **Ninguna activa**: está comentada en `routes/fetch.ts`, hoy acepta cualquier URL |
-| `/embed?url=` | Elige backend con `embedRouteFor` (VOE, StreamWish, savefiles, mixdrop, morencius) y sirve el resultado; `probe=1` solo devuelve el backend | Los hosts que reconoce `embedRouteFor`; el resto da 404 |
-| `/mp4?url=&r=` | Relay de MP4 de la familia Dood con `Range` | `doodMp4HostAllowed` (`shared/hosts.ts`) |
-| `/hls?u=&r=` | Sirve variantes y segmentos HLS con el referer correcto | CDNs: `savefiles.com`, `streamhls.to`, `premilkyway.com` |
+| `/fetch?url=` | Devuelve el HTML de una página. Sin `url` da 400 | **Cualquiera**: la allowlist está comentada en `routes/fetch.ts` |
+| `/embed?url=` | Elige backend con `embedRouteFor`: VOE, StreamWish, savefiles, ok.ru, Morencius o Mixdrop. `probe=1` solo devuelve el backend | Los que reconoce `embedRouteFor` (`pure.ts`); el resto da 404 |
+| `/hls?u=&r=` | Reescribe playlists y transmite segmentos con el referer `r` | `HLS_DOMAINS` (`shared/hosts.ts`), revalidado en cada redirección; el resto da 403 |
+| `/mp4?url=&r=` | Transmite un MP4 con `Referer` y `Range` (Dood, ok.ru, kisskh.org, kisskh.club) | `MP4_DOMAINS` (`shared/hosts.ts`), solo en la URL inicial; el resto da 403 |
 
-`/` responde un JSON con los formatos de uso y cualquier otra ruta da 404
-(router en `handler.ts`). Los logs van
-a consola con tags `[req]`, `[fetch]`, `[savefiles]`, `[streamwish]`,
-`[hls]`
-(visibles en el dashboard de Deno Deploy). Timeouts de 11–15s por fetch.
+- `/` devuelve un JSON con el uso. Cualquier otra ruta da 404: no existen `/savefiles`,
+  `/streamwish` ni `/voe`.
+- **`/fetch` es un proxy abierto**: acepta cualquier URL y sigue redirecciones, aunque el
+  relay esté apagado.
+- Hay tres redirecciones 302: Mixdrop a mediaflow, ok.ru a `/mp4` y `/mp4` a mediaflow. No
+  llevan la cabecera CORS `*` que sí añade el resto de respuestas.
+- La API de OneTouch (`devcorp.me`) usa `/fetch` cuando el acceso directo del Worker falla.
+- Las peticiones a los proveedores tienen un timeout de 11-15 s, salvo la de `/mp4`: el
+  cuerpo se transmite al ritmo del reproductor.
+- Los logs llevan etiquetas: `[req]`, `[fetch]`, `[embed]`, `[hls]`, `[mp4]` y una por backend
+  (`[voe]`, `[streamwish]`, `[savefiles]`, `[okru]`, `[morencius]`, `[mixdrop]`). Un host
+  rechazado aparece ahí.
 
-> `devcorp.me` (API de OneTouch TV) está en el allowlist de `/fetch` porque el
-> Worker intenta la API directa y, si el egress de Cloudflare está bloqueado,
-> reintenta por aquí el cuerpo cifrado (intacto, en texto plano). `devcorp.me`
-> también está en el allowlist de `/hls` por el mismo motivo.
+## Variables de entorno
 
-## Deploy (integración GitHub — recomendado)
+| Variable | Para qué sirve |
+|---|---|
+| `RELAY_ENABLED` | `true` (sin distinguir mayúsculas) activa `/embed`, `/hls` y `/mp4`. Sin ella responden **503** `relay disabled` sin llamar al proveedor; `/fetch` sigue activo. Mismo valor que en el Worker |
+| `MEDIAFLOW_URL` | mediaflow-proxy-light. Mixdrop la necesita: sin ella da 502, aunque `probe=1` responda 200. Si está definida, `/mp4` redirige a mediaflow, salvo `okcdn.ru` |
+| `MEDIAFLOW_API_PASSWORD` | Contraseña de mediaflow. Viaja en la URL de la redirección, visible para el cliente |
+| `PORT` | Puerto en local (8000 por defecto) |
 
-1. Ir a <https://dash.deno.com> → **New Project** → enlazar este repo de GitHub.
-2. Fijar el **entry point** a `deno/fetch.ts`. Sin build step, sin variables de
-   entorno.
-3. Desplegar. Obtendrás una URL del tipo `https://<proyecto>.deno.net`.
-4. Comprobación: abrir
-   `https://<proyecto>.deno.net/fetch?url=https://doramaslat.com/` — debe
-   devolver el HTML del sitio.
-5. Apuntar el Worker: define `FETCH_PROXY_URL` como variable del Worker
-   (dashboard de Cloudflare o `wrangler deploy --var
-   FETCH_PROXY_URL:https://<proyecto>.deno.net/fetch`). No la escribas en el
-   `wrangler.toml` versionado para no publicar tu instancia.
+## Despliegue
 
-Alternativa: pegar `fetch.ts` en un **playground de Deno Deploy** (setup sin
-repo), o usar `deployctl deploy --entrypoint deno/fetch.ts`.
+Con la integración de GitHub, desde <https://console.deno.com>. El panel antiguo
+(`dash.deno.com`) y `deployctl` se retiraron en julio de 2026.
 
-## Relay de media (`RELAY_ENABLED`)
+1. Crear una aplicación y enlazar este repo. `deno.json`, en la raíz, ya fija el entrypoint
+   `deno/fetch.ts`. No hay paso de build.
+2. Definir `RELAY_ENABLED` y las de mediaflow si se quiere el relay. Solo para `/fetch` no
+   hace falta ninguna.
+3. Comprobar que `https://<tu-app>.deno.net/fetch?url=https://doramaslat.com/` devuelve el
+   HTML del sitio.
+4. Poner esa URL, terminada en `/fetch`, en `FETCH_PROXY_URL` del Worker. En este repo está
+   en `wrangler.toml`; en un fork hay que cambiarla.
 
-Las rutas de relay de media (`/embed`, `/mp4`, `/hls`) solo responden si la
-variable `RELAY_ENABLED` vale `true` (sin distinguir mayúsculas). Por defecto está
-desactivada y esas rutas devuelven **503** `relay disabled` sin llamar al
-proveedor. `/fetch` (HTML) no es relay de media y sigue activo. Definir la variable
-en Deno Deploy (Settings > Environment Variables) con el mismo valor que en el
-Worker. Documentado en `CLAUDE.md` (sección de relays).
+`fetch.ts` no funciona pegado suelto en un playground: importa `handler.ts`, `routes/` y
+`../shared/`.
 
-## Notas
+Cada push a `main` vuelve a desplegar el servicio. Es independiente del despliegue del
+Worker: un cambio en `shared/` afecta a los dos.
 
-- El free tier de Deno Deploy es generoso (muy por encima del tráfico de un addon
-  personal) y no duerme, así que la latencia se mantiene plana (~1s por fetch).
-- `deno.json` en la raíz del repo fija el entrypoint (`deploy.runtime.entrypoint`)
-  para que Deno Deploy ejecute este archivo, no el Worker de `src/`.
-- Cambiar la allowlist aquí requiere redeploy del proyecto en Deno Deploy, no
-  basta con push del Worker.
+En local: `deno run -A deno/fetch.ts`, desde la raíz del repo.

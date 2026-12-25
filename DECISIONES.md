@@ -12,7 +12,7 @@
 - **Qué es:** `primeload.co/embed/<código>` (el código coincide con `data-token`). El reproductor usa `/api/v1/player/<código>`, que devuelve `master_manifest` y `sources` en `ny1.primecdn.co`.
 - **Por qué falla:** esas URLs responden 403 `Token validation failed`, con y sin `Referer`. El token se obtiene en la sesión (`/stream/session` → `/stream/attest` → `/stream/ticket`), y el paso de atestación exige una huella del navegador (canvas, WebGL, audio, medidas del DOM).
 - **Por qué no se arregla aquí:** ni el Worker ni Deno tienen un navegador real. Fabricar la huella sería saltarse la protección anti-bot del sitio, y no se hace.
-- **Estado actual:** se trata como enlace externo. Como `/embed/<código>` tiene forma de embed, la sonda de byse puede responder 200 y aparecer una fila de stream que falla. La familia byse se eliminó (ver «Familia byse: hosts que no se tratan»).
+- **Estado actual:** se trata como enlace externo. `primeload.co` figura como `descartado` en `shared/stream-hosts.ts`, así que `resolveEmbed` devuelve solo el enlace externo, sin sondear Deno.
 
 ## Familia byse: hosts que no se tratan
 
@@ -33,11 +33,11 @@
 - **Motivo:** el HTML del embed no trae URLs de vídeo. El reproductor las pide a `api.vk.com/method/video.getEmbed` (`client_id=6287487`, `vk_platform=vkvideo`) con un token anónimo de `login.vk.com`. Los segmentos salen de `vkvd*.okcdn.ru` con URLs firmadas (`expires`, `sig`, `srcIp`) que caducan en horas y van ligadas a IP. Dependería de una API no documentada cuyas firmas pueden cambiar sin aviso (investigado con navegador el 24/12/2026).
 - **Por qué no se fuerza:** el token es anónimo, pero replicar la llamada privada sería ingeniería inversa de una API que no es pública. Si el vídeo exigiera sesión, tampoco se usaría una sesión ajena.
 - **Para reabrirlo:** confirmar que `video.getEmbed` responde desde Deno con un vídeo público, y aceptar que puede romperse en cualquier momento.
-- **Pendiente relacionado:** que `src/sources/pandrama.ts` (~475-482) pase por `embedProbe` para no generar el 404 de `/embed` en el log.
+- **Pendiente relacionado:** resuelto. `src/sources/pandrama.ts` solo devuelve enlaces y la sonda (`embedProbe`) se hace en el paso común, `resolveEmbed`.
 
 ## lulustream.com descartado de momento
 
-- **Decisión:** `lulustream.com` queda fuera del addon. Se quita de todas las allowlists y regex (`deno/pure.ts`, `deno/routes/streamwish.ts`, `src/debug/extractor.ts`, `CLAUDE.md`, `docs/ENDPOINTS.md`, `README.md`). `luluvdo.com` y `lulu.st` siguen activos.
+- **Decisión:** `lulustream.com` queda fuera del addon. Se quita de todas las allowlists y regex (`deno/pure.ts`, `deno/routes/streamwish.ts`, `src/debug/extractor.ts`, `CLAUDE.md`, `docs/ENDPOINTS.md`, `README.md`). `luluvdo.com` sigue activo. `lulu.st` también lo estaba entonces, pero se retiró el 25/12/2026 (ver `docs/DECISIONES.md`, «Allowlists con dominios exactos»).
 - **Motivo:** `lulustream.com/e/<código>` responde 301 a `lplaygo.com`, así que el dominio ha cambiado. El relay `/hls` para la familia lulu exige el Referer exacto del embed, y con el cambio de dominio no está verificado.
 - **Mediaflow:** el extractor `FileLions` de mediaflow devuelve un master m3u8 para `lulustream.com/e/d1hwi9oipe2o` (200), pero `Lulustream` responde 502 `source URL not found`. El master no se pudo reproducir desde fuera de la LAN (403 también con Referer), así que no se considera validado y no se añade a mediaflow.
 - **Para reabrirlo:** confirmar el dominio actual del embed, probar el relay `/hls` con el Referer correcto desde Deno y, si hace falta, pasar por mediaflow `FileLions` desde la LAN.

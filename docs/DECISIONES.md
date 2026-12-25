@@ -1,5 +1,8 @@
 # Decisiones de arquitectura
 
+Registro histórico: cada entrada cuenta lo que se decidió en su fecha. Las notas
+«Actualización» señalan lo que ha cambiado después.
+
 ## 2026-12-24 — Eliminación de la fuente GoPlay (gplay)
 
 ### Contexto
@@ -27,8 +30,9 @@ Eliminar la fuente por completo, no dejarla desactivada.
 ### Motivos
 
 1. **Política del proyecto.** `CLAUDE.md` prohíbe el navegador headless en el
-   Worker y el uso de `@cloudflare/puppeteer` (ver "Extracción manual-first").
-   También prohíbe la evasión de controles anti-bot.
+   Worker y el uso de `@cloudflare/puppeteer` (ver "Red y tiempo").
+   Además, eludir controles anti-bot no se hace en este proyecto (ver las entradas de
+   primeload y byse en `DECISIONES.md` de la raíz).
 2. **Código activo aunque esté desactivada.** Con `enabled: false` el módulo
    seguía importándose, así que el import de Puppeteer se cargaba en cada
    arranque y el binding `BROWSER` seguía provisionado.
@@ -63,7 +67,8 @@ Eliminar la fuente por completo, no dejarla desactivada.
 - Tests: `tests/sources/goplay.test.ts` y `tests/sources/goplayCookies.test.ts`.
 - Docs: secciones de GoPlay y del binding en `docs/CONFIG.md`, filas `gplay:*`
   de `docs/CACHE.md`, `/debug-goplay` en `docs/ENDPOINTS.md`, subgrafo de
-  `docs/FLUJOS.md`, `.dev.vars.example` y la mención en `ERRORES.md`.
+  `docs/FLUJOS.md` (quedó una mención en el texto, quitada el 2026-12-25),
+  `.dev.vars.example` y la mención en `ERRORES.md`.
 
 ### Consecuencias
 
@@ -80,6 +85,10 @@ Eliminar la fuente por completo, no dejarla desactivada.
 
 ## 2026-12-24 — Allowlist de hosts compartida (paso 2 de 4)
 
+> **Actualización (2026-12-25):** los pasos 3 y 4 están hechos. `famRe`,
+> `DOOD_HOSTS_RE` y `HOST_FAMILY_RE` ya no existen; ver «Fuera DOOD_HOSTS_RE»,
+> «Allowlists con dominios exactos» y «DoramaExpress: servidores por botón».
+
 Las funciones de allowlist del relay Deno (`famRe`, `hlsHostAllowed`,
 `doodMp4HostAllowed`) se movieron de `deno/pure.ts` a `shared/hosts.ts`, sin
 cambios de código. `deno/pure.ts` las reexporta, así que los consumidores no
@@ -94,6 +103,10 @@ altera qué hosts aceptan, así que se hace con un inventario de hosts reales
 
 ## 2026-12-24 — Hosts descartados/desactivados → externalUrl
 
+> **Actualización (2026-12-25):** `addEmbedStreams` ya no existe; lo hace `resolveEmbed`
+> (`src/lib/extractors.ts`). La lista incluye además Streamtape y los dominios
+> abandonados de StreamWish. La vigente es `shared/stream-hosts.ts`.
+
 `shared/stream-hosts.ts` clasifica cada URL de embed con `classifyEmbedHost`:
 
 - `resolve` (validado/parcial/pendiente): sigue el camino de extractores o relay.
@@ -105,6 +118,10 @@ Tests: `tests/lib/streamHosts.test.ts`.
 
 ## 2026-12-24 — Fuera DOOD_HOSTS_RE
 
+> **Actualización (2026-12-25):** el patrón `^dood(?:stream)?\.<tld>$` se sustituyó por
+> dominios exactos (`dood.la`, `dood.wf`, `doodstream.com`), y `pandrama.ts` ya no usa
+> `isDoodHost`: la clasificación se hace en el paso común.
+
 `DOOD_HOSTS_RE` (subcadena sobre la URL completa) se sustituye por `isDoodHost` (`shared/stream-hosts.ts`), que consulta la lista. Usos migrados: `extractors.ts` (rama Dood), `pandrama.ts`, `debug/extractor.ts`.
 
 Se estrecha el patrón de la familia `dood` a `^dood(?:stream)?\.<tld>$`. Antes `dood[a-z0-9-]*` dejaba pasar `dood-evil.com`. Riesgo: un dominio Dood con otro nombre (p. ej. `doodcdn.*`) dejará de resolverse hasta que se añada a la lista; los logs lo mostrarán.
@@ -114,8 +131,8 @@ Se estrecha el patrón de la familia `dood` a `^dood(?:stream)?\.<tld>$`. Antes 
 
 ## 2026-12-24 — Dos capas: relay (Deno) y política (Worker)
 
-- **Capa 1 — `shared/hosts.ts`:** capacidad del relay Deno. Es la barrera contra abuso (nuestra IP pidiendo URLs ajenas). Solo lista lo que Deno procesa.
-- **Capa 2 — `shared/stream-hosts.ts`:** política del Worker. Decide resolver, mostrar como `externalUrl` o descartar. No implica capacidad de relay.
+- **Capa 1 — `shared/hosts.ts`:** capacidad del relay Deno. Es la barrera contra abuso (nuestra IP pidiendo URLs ajenas) de `/embed`, `/hls` y `/mp4`. **No cubre `/fetch`**, que tiene la allowlist comentada y acepta cualquier URL. Solo lista lo que Deno procesa.
+- **Capa 2 — `shared/stream-hosts.ts`:** política del Worker. Decide resolver o mostrar como `externalUrl`; un host `descartado` también sale como enlace externo. No implica capacidad de relay.
 - **Invariante** (`tests/lib/relayInvariant.test.ts`): todo CDN de la política reproducible pasa la capa 1.
 
 
@@ -131,6 +148,7 @@ Se estrecha el patrón de la familia `dood` a `^dood(?:stream)?\.<tld>$`. Antes 
 - **Motivo:** `streamwish-loquesea.com` o `streamwish.xyz` los puede registrar cualquiera y pasaban el filtro.
 - **Retirados:** `lulu.st`, `sfastwish.com`, `streamaly.com` y `wishfast.top` (en venta o redirigen a webs ajenas), `streamwish.top` y `flaswish.com` (no responden), y los comodines `streamis`, `luluvido`, `owphbf24`, `doodcdn`, `dscdn` y `dood.<tld>`.
 - **Coste:** un dominio nuevo se añade a mano. Riesgo principal: `cdn-tnmr`, que rota de TLD y solo tiene `.org` documentado.
+- **Excepciones:** el Worker detecta mp4upload, hexload y pixeldrain buscando el dominio dentro de la URL completa, y en Deno las páginas a las que salta VOE pueden estar en cualquier dominio público con https si la ruta es `/e/<código>`.
 - **Mixdrop:** mismo criterio (`isMixdropHost`): solo `mixdrop.top`, `mixdrop.co` y `m1xdrop.bz`. Antes pasaban `mixdrop.evil.com` y cualquier host con `m1xdrop`.
 
 ## 2026-12-25 — ok.ru pasa a depender de RELAY_ENABLED

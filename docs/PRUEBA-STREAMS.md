@@ -1,10 +1,23 @@
 # Prueba de streams: todas las fuentes, por servidor
 
-Generado el 24/12/2026 desde `/debug-all?n=10` (wrangler dev local). 511 filas, 71 grupos, 120 episodios probados.
+Generado el 24/12/2026 desde `/debug-all?n=10` (wrangler dev local). 477 filas en 69 grupos, de 120 episodios probados (los que dieron 0 streams no figuran).
+
+> **Documento histórico.** Es una foto del 24/12/2026 y no refleja el comportamiento
+> actual. Para el estado de cada servidor, ver `docs/SERVIDORES.md`. Lo que ha cambiado:
+>
+> - Solo hay filas de 11 fuentes: `dplay` no aparece y `dexpress` se añadió después.
+> - Los totales originales (511 y 71) incluían dos grupos que se retiraron.
+> - Las filas `localhost → <host>` de servidores sin backend en Deno (byse, vk, mega,
+>   streamtape, primeload, goofy-banana, dwish, abyssplayer, d.tube, dzen y similares) no
+>   eran reproducibles: `/embed` responde 404. Hoy salen solo como enlace externo.
+> - `ok.ru/videoembed/<id>` da ahora un MP4 por Deno además del enlace externo, con el
+>   relay activo. `ok.ru/video/<id>` sigue siendo solo externo.
+> - Para repetir la prueba hace falta `RELAY_ENABLED=true` en el Worker y en Deno; sin
+>   ella no hay filas `localhost`.
 
 Notas:
 - Streams crudos: sin caché KV ni filtro `isDecoyUrl`.
-- `external` (🌐) no reproduce: es un enlace al sitio. Solo `hls` y `mp4` cuentan como reproducibles.
+- `external` (🌐) no reproduce: es un enlace al sitio. `hls` y `mp4` son lo que el addon ofreció como reproducible, no vídeos comprobados.
 - Las filas `localhost → <host>` pasan por Deno en `localhost:8000` (`deno run -A deno/fetch.ts`); se agrupan por el host del embed o del vídeo (`url=` / `u=`).
 
 ## Resumen

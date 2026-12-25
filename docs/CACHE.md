@@ -1,7 +1,7 @@
 # Caché KV — qué se guarda y dónde
 
 Inventario de todo lo que se persiste en `env.STREAM_CACHE` (Cloudflare KV),
-con un ejemplo real de cada clave. Revisado 2026-12-14 · manifest **1.17.5**.
+con un ejemplo real de casi todas las claves. Revisado el 2026-12-25.
 La API está en `docs/ENDPOINTS.md` y los diagramas en `docs/FLUJOS.md`.
 
 En local el KV vive en
@@ -19,13 +19,16 @@ namespace `STREAM_CACHE`.
 
 Convenciones:
 
-- Formato `ns:vN:...`; la negativa se distingue por el infijo `nx`
-  (p. ej. `seriesmap:v3nx:`).
+- Formato habitual `ns:vN:...`. No llevan versión `catalog:`, `ka:*` ni `kc:*`.
+- Los negativos van en clave aparte, con el infijo `nx`, solo en `seriesmap` y
+  `epmap`. En `tmdb:find`, `tmdb:series`, `imdb:v4` y `pandrama:fanout` son un valor
+  especial guardado en la misma clave.
 - Los TTL están repartidos entre `TTL` de `src/lib/cache.ts` y constantes
   locales de cada módulo (`TTL.catalog` 10 min, `TTL.meta` 2 h,
   `TTL.metaNeg` 10 min, `TTL.stream` 30 min).
-- **No hay estado en memoria a nivel de módulo**: un `Map` así creció sin
-  límite y provocó crashes 1101.
+- **No hay estado en memoria que crezca**: un `Map` a nivel de módulo creció sin
+  límite y provocó crashes 1101. La única variable de módulo es la `CryptoKey` de
+  `onetouch` (`src/sources/onetouchtv.ts`), un valor fijo.
 - Los valores de ejemplo son recortes reales del KV local (los `...` indican
   corte; los `poster`/`background` largos van abreviados).
 
@@ -52,7 +55,7 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
-| `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/identity/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
+| `seriesinfo:v1:{videoBase}` | `{ seriesId, name, names?, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/identity/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. `names` son los nombres de TMDB, incluidos los alternativos, con los que se busca en las demás fuentes. |
 | `seriesmap:v2:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío ni la lista de episodios es incompleta | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
 | `seriesmap:v3nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando todas las búsquedas respondieron y no hubo candidato ≥ 0,75 | No se escribe si alguna búsqueda lanzó error/timeout. |
 | `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
@@ -66,8 +69,8 @@ Convenciones:
 - `seriesmap:v2:dyt:tt:tt36955608` →
   `{"1x1":"dyt:acaramelados-latino-1x1","1x2":"dyt:acaramelados-latino-1x2",...,"1x12":"dyt:acaramelados-latino-1x12"}`
 - `seriesmap:v3nx:dflix:tt:tt8242904` → `true`
-- `epmap:v1:dsub:light shop entre la vida y la muerte` →
-  `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...,"1x8":"light-shop-1x8"}`
+- `epmap:v1:{site}:{title}` → `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...}`.
+  En `dsub` los valores son la ruta del post: `2026/10/{serie}-capitulo-1`
 - `epmap:v1nx:dsub:light shop entre la vida y la muerte` → `true`
 - `epmap:v1nx:dyt:light shop entre la vida y la muerte:1x9` → `true`
 
@@ -96,13 +99,14 @@ Convenciones:
 - `tmdb:meta:v1:291496` →
   `{"meta":{"id":"tmdb:291496","type":"series","name":"Acaramelados","poster":"...","background":"...","description":"...","releaseInfo":"2026","genres":["Drama","Comedia"],"videos":[{"id":"tmdb:291496:1:1","name":"Episodio 1","season":1,"episode":1,"released":"..."}, ...]}}`
 - `tmdb:cover:v1:291496` →
-  `{"tmdbId":291496,"key":"tt:tt36955608","sxe":"1x1","at":1797281637525,"found":4,"checked":12,"sources":{"dlat":{"id":"dlat:acaramelados-1x1"},"dplay":{"reason":"no-series"},"yandi":{"id":"yandi:ep:our-sticky-love-1x1"},"dflix":{"reason":"no-series"},"tudorama":{"id":"tudorama:our-sticky-love-1x1"},"pandrama":{"reason":"no-series"},"dyt":{"id":"dyt:acaramelados-latino-1x1"},"dsub":{"reason":"no-series"},"kisskh":{"reason":"no-series"},"onetouch":{"reason":"no-series"},"korg":{"reason":"no-series"},"kclub":{"reason":"no-series"}}}`
+  `{"tmdbId":291496,"key":"tt:tt36955608","sxe":"1x1","at":1797281637525,"found":4,"checked":13,"sources":{"dlat":{"id":"dlat:acaramelados-1x1"},"dplay":{"reason":"no-series"},"yandi":{"id":"yandi:ep:our-sticky-love-1x1"},"dflix":{"reason":"no-series"},"tudorama":{"id":"tudorama:our-sticky-love-1x1"},"pandrama":{"reason":"no-series"},"dyt":{"id":"dyt:acaramelados-latino-1x1"},"dsub":{"reason":"no-series"},"kisskh":{"reason":"no-series"},"onetouch":{"reason":"no-series"},"korg":{"reason":"no-series"},"kclub":{"reason":"no-series"},"dexpress":{"reason":"no-series"}}}`
+  (`checked` es el número de fuentes activas)
 
 ## 4. IMDb (`src/lib/identity/imdb.ts`)
 
 | Clave | Qué guarda | TTL | Notas |
 |---|---|---|---|
-| `imdb:v4:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) / **1 h** si TMDB falló (ficha de Cinemeta, o de TMDB sin algún detalle) / **24 h** negativo | El negativo se devuelve como `null` al leer. Un fallo de red o HTTP sin ficha no se cachea. |
+| `imdb:v4:{tt}` | `ImdbSeriesInfo` (`imdbId`, `tmdbId`, `name`, `names?` si la ficha viene de TMDB, `originalName`, `poster`, `background`, `description`, `year`, `cinemetaVideos?`) o un objeto vacío con `name: ""` como negativo | **30 d** (`IMDB_INFO_TTL`) / **1 h** si TMDB falló (ficha de Cinemeta, o de TMDB sin algún detalle) / **24 h** negativo | El negativo se devuelve como `null` al leer. Un fallo de red o HTTP sin ficha no se cachea. |
 | `imdb:v1eps:{tt}` | `videos[]`: `{ id: "tt:s:e", name, season, episode }` | **30 d** | Se genera desde Cinemeta o desde `/tv/{id}` de TMDB en `getMetaFromImdb`. |
 
 **Ejemplos**
@@ -120,7 +124,7 @@ Convenciones:
 | `ka:content:{contentId}` | Ficha de `/api/content?id=` (slug, título, géneros...) | **24 h** | `kissasia` (desactivada) | Entradas antiguas pueden ser solo el slug (string). |
 | `ka:slug:{slug}` | `contentId` (string) | **24 h** | `kissasia` | |
 | `ka:eps:{contentId}` | `[{ id, seasonNum, episodeNum }]` | **24 h** | `kissasia` | |
-| `kc:content:{id}` | Detalle de la serie/capítulo | **24 h** | `kisskhclub` (desactivada) | |
+| `kc:content:{id}` | Detalle de la serie/capítulo | **24 h** | `kisskhclub` | |
 | `kc:slug:{slug}` | `id` (string) | **24 h** | `kisskhclub` | |
 
 **Ejemplos**
@@ -134,6 +138,16 @@ Convenciones:
 - `kc:content:1725` →
   `{"status":"ok","id":"1725","slug":"the-remarried-empress","title":"The Remarried Empress","description":"When Navier, the flawless Empress, is blindsided...","...": ...}`
 - `kc:slug:the-remarried-empress` → `"1725"`
+
+### Sonda de embeds
+
+| Clave | Qué guarda | TTL | Escrita en |
+|---|---|---|---|
+| `embedprobe:v1:{host}` | `1` si el `/embed` de Deno tiene backend para ese host, `0` si no | **24 h** si respondió 200 / **1 h** si respondió 404 o 410 | `embedProbe` (`src/lib/embedProbe.ts`), llamado desde `resolveEmbed` |
+
+Otros códigos, un timeout o un error de red no se cachean. Solo se escribe con
+`RELAY_ENABLED=true`. Es por host, no por vídeo: tras añadir un backend en Deno, un `0`
+puede tardar hasta 1 h en caducar.
 
 ### Diagnóstico
 
@@ -162,5 +176,8 @@ Convenciones:
   tiempo: `GET /cache-clear?key=<clave completa>`.
 - `tmdb:meta:v1:{id}` no depende de `meta:v3:`; si se cambia el ensamblado de
   la ficha TMDB hay que limpiar las dos.
-- `/catalog-all-tmdb-result?cover=0` sirve para ver qué cobertura hay en KV
-  sin gastar red; `/catalog-all-tmdb?budget=0` hace lo mismo con `tmdb:find:v2:`.
+- `/catalog-all-tmdb-result?cover=0&budget=0` muestra la cobertura que hay en KV sin
+  calcular ninguna nueva ni buscar en TMDB, y `/catalog-all-tmdb?budget=0` hace lo
+  mismo con `tmdb:find:v2:`. Ambas siguen descargando el catálogo de cada fuente: no
+  son gratis en red. Sin `budget=0`, `cover=0` todavía busca títulos en TMDB.
+- Con `?tmdb=<id>` se ignora `cover`: si falta la clave, se calcula en red.

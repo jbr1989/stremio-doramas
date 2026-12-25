@@ -4,55 +4,57 @@
 #
 #   cp .dev.vars.example .dev.vars
 #
+# Lo que pongas aquí tiene prioridad sobre [vars] de wrangler.toml, también si
+# lo dejas vacío: para usar el valor de wrangler.toml, borra la línea.
+#
 # NOTA: aquí SOLO van variables de entorno planas. El binding KV
 # (STREAM_CACHE) y su id viven en wrangler.toml ([[kv_namespaces]]) y en
 # `wrangler dev` no hace falta configurarlo: se emula localmente.
+#
+# Este fichero solo sirve en local. Para producción, ver docs/CONFIG.md
+# (sección 4): las variables de texto puestas en el dashboard se pierden en el
+# siguiente despliegue.
 
-# Clave de API de TMDB (https://www.themoviedb.org/settings/api).
-# Opcional: sin ella el addon sigue funcionando con metadatos de IMDb.
+# Clave de API v3 de TMDB (https://www.themoviedb.org/settings/api).
+# Opcional. Sin ella el catálogo "Doramas (TMDB)" sale vacío y las fichas
+# "tmdb:" no cargan; los ids de IMDb usan Cinemeta y las fichas de las fuentes,
+# solo los datos de su propia web.
 TMDB_KEY=
 
 # Cuenta de Cloudflare (id de cuenta, no es un secreto pero es personal).
-# Dice a qué cuenta de Cloudflare pertenece el Worker; lo usa el addon
-# junto con CF_API_TOKEN para activar Browser Rendering. Sin él no hay
-# Browser Rendering (la extracción sigue en modo manual/normal).
-# En producción NO va aquí: define la variable en el dashboard de Cloudflare
-# (Settings > Variables) o usa `wrangler deploy --var CF_ACCOUNT_ID:<id>`.
+# El addon la usa junto con CF_API_TOKEN para activar Browser Rendering. Si
+# falta cualquiera de las dos no hay Browser Rendering (la extracción sigue en
+# modo manual/normal).
 CF_ACCOUNT_ID=
 
 # Token de API de Cloudflare con permiso "Browser Rendering: Edit".
 # No es lo mismo que CF_ACCOUNT_ID: el account_id dice "quién", el token
 # es la credencial que AUTORIZA al Worker a usar Browser Rendering
-# (navegador headless de Cloudflare, para extraer streams de sitios muy
-# protegidos tipo dood/playmogo). Sin él la extracción funciona igual,
-# solo que sin la vía del navegador.
+# (navegador headless de Cloudflare, para páginas con reto anti-bot, como
+# playmogo). Sin él la extracción funciona igual, solo que sin esa vía.
 # Crear en: dashboard Cloudflare > My Profile > API Tokens
-# En producción NO va aquí: usa  wrangler secret put CF_API_TOKEN
-#   (guardo cifrado en Cloudflare, nunca en este fichero ni en el repo)
+# En producción: wrangler secret put CF_API_TOKEN
 CF_API_TOKEN=
 
-# URL del proxy de fetch de Deno (deno/fetch.ts en Deno Deploy) con /fetch final.
-# Qué hace: la fuente latanime.org BLOQUEA el tráfico saliente de los
-# Workers de Cloudflare, así que el Worker reenvía sus peticiones HTML
-# a través de este proxy (Deno sí puede llegar al sitio). Sin él todo
-# funciona salvo la fuente latanime.
+# URL del servicio Deno (deno/fetch.ts), terminada en /fetch.
+# Muchos sitios de doramas bloquean el tráfico saliente de los Workers, así que
+# el Worker pide su HTML a la vez directamente y a través de este proxy. De esta
+# URL sale también la base de los relays /embed, /hls y /mp4: sin ella no hay
+# relay de Deno aunque RELAY_ENABLED sea true.
 # En local: http://localhost:8000/fetch (arrancando `deno run -A deno/fetch.ts`).
-# En producción NO va aquí: define la variable en el dashboard de Cloudflare
-# (Settings > Variables) o usa `wrangler deploy --var FETCH_PROXY_URL:<url>`.
 FETCH_PROXY_URL=
 
-# Relay mediaflow-proxy-light self-hosted (Docker) para streams: proxy de MP4
-# (Dood con Range/Referer), extractores adicionales (mixdrop) y fallback HLS.
-# Opcional: sin MEDIAFLOW_URL el Worker sigue usando denoBase/externalUrl igual
-# que antes. En local apunta al Docker de tu servidor (p. ej.
-# http://192.168.6.6:8888); en produccion define MEDIAFLOW_URL como variable y
-# MEDIAFLOW_API_PASSWORD como secret (wrangler secret put MEDIAFLOW_API_PASSWORD).
+# Relay mediaflow-proxy-light self-hosted (Docker). Opcional; requiere
+# RELAY_ENABLED=true. El Worker solo lo usa para los MP4 de Dood; sin él van por
+# /mp4 de Deno. Mixdrop lo resuelve Deno con SU PROPIA MEDIAFLOW_URL: definirla
+# aquí no basta. En local apunta al Docker de tu servidor (p. ej.
+# http://192.168.6.6:8888).
+# La contraseña viaja en la URL que recibe el cliente.
 MEDIAFLOW_URL=
 MEDIAFLOW_API_PASSWORD=
 
 # Interruptor de los relays de media (Deno /embed, /mp4, /hls y mediaflow).
 # Por defecto DESACTIVADO: sin RELAY_ENABLED=true los streams que necesitan
-# relay salen como externalUrl (la página del sitio), y Deno responde 503 en
+# relay salen como externalUrl (enlace externo), y Deno responde 503 en
 # esas rutas. Debe valer lo mismo en el Worker y en el servicio Deno.
 RELAY_ENABLED=
-

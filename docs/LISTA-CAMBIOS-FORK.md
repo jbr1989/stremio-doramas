@@ -11,6 +11,10 @@
 | Commits del fork desde la bifurcación | 242 |
 | Commits nuestros que el fork no tiene | 18 |
 
+> **Actualización (2026-12-25):** la lista numerada de cambios revisados se retiró de este
+> documento al incorporarse o descartarse. Los números que se citan abajo (24, 28–41) son
+> de esa lista y solo se conservan en el historial de git.
+
 Todo lo de esta lista se refiere a los commits del fork **hasta `671bf817`** inclusive. El fork tiene commits posteriores (ver sección de pendientes); no están incluidos aquí.
 
 Base del proyecto: nuestro `main`. Solo se incorporan los cambios válidos; no hay merge del fork.
@@ -19,7 +23,7 @@ Base del proyecto: nuestro `main`. Solo se incorporan los cambios válidos; no h
 
 Estos 16 commits aparecieron después de la comparación. Hay que revisarlos antes de incorporarlos:
 
-- `8c65a684` Relay OneTouch MP4 with Referer and range support (ya incluido arriba como 24; se repite aquí porque figura en el listado del compare)
+- `8c65a684` Relay OneTouch MP4 with Referer and range support (era el 24 de la lista retirada; se repite aquí porque figura en el listado del compare)
 - `06697955` Relay Pandrama MP4 and avoid treating Shaka as HLS
 - `c58451fa` Permit OneTouch and Pandrama provider Referers
 - `a52c97a8` Correct Pandrama MP4 URL matching
@@ -43,7 +47,7 @@ Estos 16 commits aparecieron después de la comparación. Hay que revisarlos ant
 - L. Smoke tests y diagnósticos temporales.
 
 ## Decisiones que condicionan la lista
-1. StreamWish/Lulu: relay por Deno primero; el Worker solo como fallback. Afecta a 28–41.
+1. StreamWish/Lulu: relay por Deno, sin alternativa en el Worker. Si Deno no responde o `RELAY_ENABLED` no es `true`, el embed sale como `externalUrl`; `extractStreamwish` solo lo usa `/debug-extractor`. Afectaba a 28–41.
 2. luluvid: no se añade por ahora.
 3. Filas de fuentes vacías: se mantienen (`sourceRows`). El fork las quita (`bf0612a1`, `7d7f2e9b`), y no se incorpora.
 4. Smoke test post-deploy: no se porta.
