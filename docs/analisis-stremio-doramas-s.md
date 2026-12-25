@@ -88,7 +88,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
 
-| F2 | voeHopTarget sigue saltos a cualquier https sin allowlist; el origen final sí se valida, pero el fetch del master sigue redirecciones sin revalidar | TEÓRICO (requiere control del HTML de voe y el relay activo; hoy 503) | deno/routes/voe.ts:24-27, 43, 48-51 |
+
 | F3 | /hls no reenvía Range | TEÓRICO | deno/routes/hls.ts:25, 30; en producción /hls solo recibe .m3u8 (kisskh.ts:273-274, kisskhclub.ts:372, kisskhorg.ts:299, kissasia.ts:620-621); los MP4 van por /mp4, que sí reenvía Range (mp4.ts:44-45, 61) |
 | F4 | /hls: el timeout de 15 s cubre el body streameado. Puede cortar segmentos de alto bitrate o enlaces lentos | REAL-CONDICIONAL (relay activo; hoy 503). No probado en vivo | deno/routes/hls.ts:25, 30, 50 |
 | F5 | OK.ru: inalcanzable (OKRU_ENABLED=false y el Worker lo devuelve como externo) | TEÓRICO | deno/routes/embed.ts:14, 23, 30; src/lib/extractors.ts:368; shared/stream-hosts.ts:76 |

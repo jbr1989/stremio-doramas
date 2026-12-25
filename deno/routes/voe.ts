@@ -1,6 +1,7 @@
 // Resolución de VOE: payload de la página y master HLS (/voe).
 import { CHROME_UA, cors, jsonError, errText, logErr } from "../common.ts";
-import { hlsHostAllowed, rewriteM3u8, decodeVoePayload, voePayloadFrom, voeHopTarget, voeFileCode } from "../pure.ts";
+import { decodeVoePayload, isAllowedMaster, isAllowedVoePage, isValidHlsPlaylist, rewriteM3u8, voeFileCode, voeHopTarget, voePayloadFrom } from "../pure.ts";
+import { fetchAllowed, HostNotAllowedError } from "../safeFetch.ts";
 
 // GET /voe?url=<embed voe.sx/e/<code>> → sigue el redirect, decodifica el payload
 // de la página y sirve el master HLS reescrito por /hls. La URL del CDN va firmada
@@ -13,10 +14,11 @@ export async function handleVoe(embedUrl: string, selfBase: string): Promise<Res
   let html = "";
   try {
     for (let hop = 0; hop < 3 && !payload; hop++) {
-      const r = await fetch(pageUrl, {
+      const { res: r, url: finalUrl } = await fetchAllowed(pageUrl, {
         headers: { "User-Agent": CHROME_UA, Referer: "https://voe.sx/" },
         signal: AbortSignal.timeout(12000),
-      });
+      }, (u) => isAllowedVoePage(u, code));
+      pageUrl = finalUrl;
       if (!r.ok) return jsonError(`voe HTTP ${r.status}`, 502);
       html = await r.text();
       payload = voePayloadFrom(html);
@@ -24,34 +26,34 @@ export async function handleVoe(embedUrl: string, selfBase: string): Promise<Res
       const next = voeHopTarget(html);
       if (!next) break;
       pageUrl = new URL(next, pageUrl).href;
-      if (!pageUrl.startsWith("https://")) return jsonError("voe: hop no https", 502);
     }
   } catch (e) {
     logErr("voe", `embed ${code}: ${errText(e)}`);
+    if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
     return jsonError("voe fetch failed", 502);
   }
   if (!payload) return jsonError("voe: sin payload", 502);
   const dec = decodeVoePayload(payload);
   if (!dec || dec.file_code !== code || typeof dec.source !== "string")
     return jsonError("voe: payload no coincide", 502);
-  let src: URL;
-  try {
-    src = new URL(dec.source);
-  } catch {
-    return jsonError("voe: source inválida", 502);
-  }
-  if (src.protocol !== "https:" || !hlsHostAllowed(src.hostname)) {
-    logErr("voe", `host no permitido: ${src.hostname}`);
-    return jsonError("host not allowed", 403);
-  }
   const referer = new URL(pageUrl).origin + "/";
-  const master = await fetch(dec.source, {
-    headers: { "User-Agent": CHROME_UA, Referer: referer },
-    signal: AbortSignal.timeout(12000),
-  });
-  if (!master.ok) return jsonError(`voe master HTTP ${master.status}`, 502);
-  const text = await master.text();
-  return cors(rewriteM3u8(text, dec.source, selfBase, referer), {
-    headers: { "Content-Type": "application/vnd.apple.mpegurl" },
-  });
+  try {
+    const { res: master, url: masterUrl } = await fetchAllowed(dec.source, {
+      headers: { "User-Agent": CHROME_UA, Referer: referer },
+      signal: AbortSignal.timeout(12000),
+    }, isAllowedMaster);
+    if (!master.ok) return jsonError(`voe master HTTP ${master.status}`, 502);
+    const text = await master.text();
+    if (!isValidHlsPlaylist(text)) {
+      logErr("voe", `master no válido: ${code}`);
+      return jsonError("invalid hls playlist", 502);
+    }
+    return cors(rewriteM3u8(text, masterUrl, selfBase, referer), {
+      headers: { "Content-Type": "application/vnd.apple.mpegurl" },
+    });
+  } catch (e) {
+    logErr("voe", `master ${code}: ${errText(e)}`);
+    if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
+    return jsonError("voe master fetch failed", 502);
+  }
 }

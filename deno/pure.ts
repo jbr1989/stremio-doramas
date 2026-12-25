@@ -106,6 +106,19 @@ export function voeHopTarget(html: string): string | null {
   return m ? m[1] : null;
 }
 
+/** Página de VOE que el relay puede pedir. Los hosts de los saltos rotan, así que
+ *  no hay allowlist: https, puerto estándar, dominio público (ni IP ni nombre
+ *  interno) y la misma ruta /e/<code> del embed pedido. */
+export function isAllowedVoePage(u: URL, code: string): boolean {
+  return (
+    u.protocol === "https:" &&
+    u.port === "" &&
+    /\.[a-z][a-z0-9-]*$/i.test(u.hostname) &&
+    !/\.(localhost|local|internal|lan|home|arpa)$/i.test(u.hostname) &&
+    u.pathname.replace(/\/$/, "").toLowerCase() === `/e/${code}`
+  );
+}
+
 /** Código del embed: https://voe.sx/e/<code> → <code>. */
 export function voeFileCode(embedUrl: string): string | null {
   const m = embedUrl.match(/\/e\/([a-z0-9]{6,20})/i);

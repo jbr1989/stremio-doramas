@@ -117,8 +117,8 @@ Ver arriba (arreglado en la temporada; la meta sigue en temporada 1).
 ### E-18
 **Allowlists por subcadena.** Estado: **parcial**.
 - **Arreglado** (commit `5441445`): `/hls`, `/mp4` y el host de `/streamwish` en `deno/fetch.ts` usan `famRe`, que exige que el token empiece etiqueta y el host acabe en `.<tld>`. `evildood.example` y `dood.attacker.com` ya no pasan.
-- **Arreglado** (2026-12-25): `/hls`, el embed de StreamWish y los masters de StreamWish, Morencius y savefiles validan cada redirección con `fetchAllowed` (`deno/safeFetch.ts`).
-- **Pendiente:** `/fetch`, `/mp4`, el master de VOE y las páginas iniciales de Morencius y savefiles siguen redirecciones sin revalidar.
+- **Arreglado** (2026-12-25): `/hls`, el embed de StreamWish y los masters de StreamWish, Morencius, savefiles y VOE validan cada redirección con `fetchAllowed` (`deno/safeFetch.ts`). Los saltos de página de VOE rotan de dominio, así que `isAllowedVoePage` exige https, dominio público y la misma ruta `/e/<code>` en vez de una allowlist.
+- **Pendiente:** `/fetch`, `/mp4` y las páginas iniciales de Morencius y savefiles siguen redirecciones sin revalidar.
 - **Arreglado** (2026-12-25): eliminado `famRe`. `shared/hosts.ts` y `shared/stream-hosts.ts` usan dominios exactos; `dood-algo.com` o `streamwish.xyz` ya no pasan.
 
 ### E-19

@@ -113,3 +113,76 @@ describe("redirecciones", () => {
     expect(upstream).toHaveBeenCalledTimes(6);
   });
 });
+
+describe("VOE", () => {
+  const CODE = "abc123def456";
+  const start = `https://voe.sx/e/${CODE}`;
+  const player = `https://espejo-rotativo.com/e/${CODE}`;
+  const master = "https://x.latencywriter-uplink.com/a/master.m3u8";
+  const hop = (to: string) => () => new Response(`<script>window.location.href = '${to}';</script>`);
+  // Inverso de decodeVoePayload: JSON → b64 → invertir → +3 → b64 → ROT13.
+  const page = (source: string) => () => {
+    const b64 = btoa(JSON.stringify({ file_code: CODE, source }));
+    const shifted = [...b64].reverse().map((c) => String.fromCharCode(c.charCodeAt(0) + 3)).join("");
+    const payload = btoa(shifted).replace(/[a-zA-Z]/g, (c) => {
+      const base = c <= "Z" ? 65 : 97;
+      return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+    });
+    return new Response(`<script type="application/json">["${payload}"]</script>`);
+  };
+
+  it("sigue el salto a un espejo y sirve el master", async () => {
+    routes = { [start]: hop(player), [player]: page(master), [master]: () => new Response(M3U8) };
+    const res = await embed(start);
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).toContain(encodeURIComponent("https://x.latencywriter-uplink.com/a/v/index.m3u8"));
+    expect(text).toContain(encodeURIComponent("https://espejo-rotativo.com/"));
+  });
+
+  const BAD_PAGES = [
+    `http://espejo.com/e/${CODE}`,
+    `https://espejo.com:8443/e/${CODE}`,
+    `https://127.0.0.1/e/${CODE}`,
+    `https://[::1]/e/${CODE}`,
+    `https://localhost/e/${CODE}`,
+    `https://metadata.internal/e/${CODE}`,
+    "https://espejo.com/privado",
+    "https://espejo.com/e/otrocodigo99",
+  ];
+  it.each(BAD_PAGES)("no salta a %s, ni por JavaScript ni por 302", async (target) => {
+    for (const via of [hop(target), redirect(target)]) {
+      upstream.mockClear();
+      routes = { [start]: via };
+      expect((await embed(start)).status).toBe(403);
+      expect(requested()).toEqual([start]);
+    }
+  });
+
+  it("rechaza un master fuera de la allowlist sin pedirlo", async () => {
+    routes = { [start]: page("https://interno.example/a.m3u8") };
+    expect((await embed(start)).status).toBe(403);
+    expect(requested()).toEqual([start]);
+  });
+
+  it("rechaza la redirección del CDN a un host no permitido", async () => {
+    routes = { [start]: page(master), [master]: redirect(EVIL) };
+    expect((await embed(start)).status).toBe(403);
+    expect(requested()).toEqual([start, master]);
+  });
+
+  it("resuelve las rutas relativas contra la URL final del master", async () => {
+    const final = "https://y.latencywriter-uplink.com/b/c.m3u8";
+    routes = { [start]: page(master), [master]: redirect(final), [final]: () => new Response(M3U8) };
+    expect(await (await embed(start)).text()).toContain(
+      encodeURIComponent("https://y.latencywriter-uplink.com/b/v/index.m3u8")
+    );
+  });
+
+  it("no devuelve un cuerpo que no sea una playlist", async () => {
+    routes = { [start]: page(master), [master]: () => new Response("secreto") };
+    const res = await embed(start);
+    expect(res.status).toBe(502);
+    expect(await res.text()).not.toContain("secreto");
+  });
+});
