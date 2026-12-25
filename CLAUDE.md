@@ -242,11 +242,9 @@ dejes la variante vieja detrás:
   Voe/Okru/Streamtape/FileLions fallaron en la prueba local (no añadirlos sin
   re-verificar). `/debug` muestra `mediaflow` y `/debug-extractor` devuelve
   `mediaflowUrl` para mixdrop/dood.
-- `unpackPacker` revierte el packing `eval(function(p,a,c,k,e,d){…})` de Dean
-  Edwards — reúsalo para cualquier host que mande su config así. Existe una copia
-  en `deno/fetch.ts` para StreamWish; las dos copias hoy no resuelven el diccionario
-  igual (uno usa `words[i] || k`, el otro encadena fallbacks) — unificarlas antes
-  de fiarse del caso límite.
+- `unpackPacker` (`shared/packer.ts`) revierte el packing `eval(function(p,a,c,k,e,d){…})` de Dean
+  Edwards — reúsalo para cualquier host que mande su config así. Una sola
+  copia para el Worker y Deno (`deno/pure.ts` la reexporta).
 - `findMediaUrl` + `decodeVoe` + `isDecoyUrl` — detección de MP4/HLS directo y de
   enlaces señuelo dentro del HTML de un embed; los usan `/debug-host` y el filtro
   de streams de `src/routes/stremio.ts` (la extracción vive en `src/services/streams.ts` y `src/lib/extractors.ts`).

@@ -1,4 +1,5 @@
 import { isMixdropHost, isStreamwishHost, hlsHostAllowed, doodMp4HostAllowed } from "../shared/hosts.ts";
+export { unpackPacker } from "../shared/packer.ts";
 export { isMixdropHost, isStreamwishHost, hlsHostAllowed, doodMp4HostAllowed };
 // Funciones puras de la allowlist y del reescritor HLS. Sin efectos ni
 // APIs de Deno: se separan de fetch.ts para poder testearlas con vitest.
@@ -7,25 +8,6 @@ export { isMixdropHost, isStreamwishHost, hlsHostAllowed, doodMp4HostAllowed };
 export function isAllowedMaster(u: URL): boolean {
   return u.protocol === "https:" && hlsHostAllowed(u.hostname);
 }
-
-
-
-// Dean Edwards p.a.c.k.e.r unpacker
-export function unpackPacker(source: string): string | null {
-  const m = source.match(/}\s*\(\s*'(.*?)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,'(.*?)'\.split\('\|'\)/s);
-  if (!m) return null;
-  const base = parseInt(m[2], 10);
-  const count = parseInt(m[3], 10);
-  const words = m[4].split("|");
-  const payload = m[1].replace(/\\'/g, "'").replace(/\\\\/g, "\\");
-  const encode = (n: number): string =>
-    (n < base ? "" : encode(Math.floor(n / base))) +
-    ((n = n % base) > 35 ? String.fromCharCode(n + 29) : n.toString(36));
-  const dict: Record<string, string> = {};
-  for (let i = count - 1; i >= 0; i--) dict[encode(i)] = words[i] || dict[encode(i)] || encode(i);
-  return payload.replace(/\b\w+\b/g, (w) => dict[w] || w);
-}
-
 
 export function rewriteM3u8(text: string, sourceUrl: string, selfBase: string, referer: string): string {
   const proxied = (abs: string) =>

@@ -72,6 +72,9 @@ describe("unpackPacker (p.a.c.k.e.r)", () => {
   it("desempaqueta un bloque mínimo", () => {
     expect(unpackPacker("}('0 1',10,2,'hello|world'.split('|')")).toBe("hello world");
   });
+  it("admite espacios antes del diccionario y deja el código si la palabra está vacía", () => {
+    expect(unpackPacker("}('0 1', 10, 2, 'hello|'.split('|')")).toBe("hello 1");
+  });
   it("null si no hay bloque packer", () => {
     expect(unpackPacker("var x = 1;")).toBeNull();
   });

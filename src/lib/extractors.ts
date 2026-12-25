@@ -8,26 +8,7 @@ import { embedProbe } from "./embedProbe";
 import { extractDriveStream, driveFileId } from "./drive";
 import { Env } from "./types";
 import { classifyEmbedHost } from "../../shared/stream-hosts";
-
-function unpackPacker(source: string): string | null {
-  const m = source.match(
-    /}\s*\(\s*'(.*?)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/s
-  );
-  if (!m) return null;
-  const base = parseInt(m[2], 10);
-  const count = parseInt(m[3], 10);
-  const words = m[4].split("|");
-  const payload = m[1].replace(/\\'/g, "'").replace(/\\\\/g, "\\");
-  const encode = (n: number): string =>
-    (n < base ? "" : encode(Math.floor(n / base))) +
-    ((n = n % base) > 35 ? String.fromCharCode(n + 29) : n.toString(36));
-  const dict: Record<string, string> = {};
-  for (let i = count - 1; i >= 0; i--) {
-    const k = encode(i);
-    dict[k] = words[i] || k;
-  }
-  return payload.replace(/\b\w+\b/g, (w) => dict[w] || w);
-}
+import { unpackPacker } from "../../shared/packer";
 
 export async function extractMp4upload(embedUrl: string) {
   // "embed-undef.html" es la página genérica de mp4upload para archivo
