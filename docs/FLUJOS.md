@@ -272,7 +272,7 @@ flowchart TD
   E --> F3["/catalog-all-tmdb-result"]
 
   F2 --> G["enrichTmdb()"]
-  G --> G1["memo por normTitle(tmdbBaseTitle(title)):year"]
+  G --> G1["memo por titleKey(title):year"]
   G1 --> G2["resolveTmdbMeta()"]
   G2 --> G3["KV tmdb:find:v2 / título<br/>si falta → tmdbLookupByTitle()<br/>presupuesto 60/máx 90, deadline 12 s"]
   G3 --> G4["metas + tmdbId/tmdb/tmdbScore/tmdbVia/tmdbStatus"]

@@ -3,7 +3,7 @@ import { mapLimit, withTimeout } from "../lib/streams";
 import { SOURCES } from "../registry";
 import type { SourceDef } from "../sources/types";
 import { titleKey } from "../lib/titleMatch";
-import { tmdbBaseTitle, tmdbMetaTitle } from "../lib/tmdb";
+import { tmdbMetaTitle } from "../lib/tmdb";
 import {
   resolveTmdbMeta,
   type TmdbLookupBudget,
@@ -174,10 +174,10 @@ async function enrichTmdb(
   // haber una consulta (o un acierto de KV) por título en esta respuesta.
   const memo = new Map<string, Promise<TmdbMetaMatch>>();
   const lookup = (meta: any): Promise<TmdbMetaMatch> => {
-    // Se memoiza por título base+año: "Lovely Runner: Salvando a mi Ídolo" y
-    // "Lovely Runner" son la misma búsqueda en esta respuesta.
+    // Título completo, no el base: "X: sub1" y "X: sub2" pueden ser series
+    // distintas y aquí no se recalcula el score.
     const { title, year } = tmdbMetaTitle(meta);
-    const key = `${titleKey(tmdbBaseTitle(title)) || title}:${year}`;
+    const key = `${titleKey(title) || title}:${year}`;
     const inflight = memo.get(key);
     if (inflight) return inflight;
     const p = resolveTmdbMeta(meta, env, budget);

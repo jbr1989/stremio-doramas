@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C4 | {missing} se escribe en todas las claves, incluida la del título base. "X: sub2" queda 24 h en missing si "X: sub1" falló y la base no dio match. ok sí se protege (cachedForTitle recalcula) | REAL (acotado) | src/lib/tmdb/match.ts:131-140, 234-240, 373-377; src/services/catalogAll.ts:177 |
 | C5 | Identidad de series sin letras latinas: n:${normTitle(...)} da "n:" compartido. Una negativa no-series de 7 días bloquea a todas las series sin ids y nombre vacío, por fuente. Hallazgo nuevo | REAL-CONDICIONAL (raro) | src/lib/identity/seriesIdentity.ts:95, 105; src/lib/identity/seriesMatch.ts:88-103 |
 | C6 | computeCoverage guarda 24 h incluso si el resultado es timeout. Solo afecta al diagnóstico de /catalog-all-tmdb, no a /stream | REAL (solo diagnóstico) | src/lib/identity/coverage.ts:22, 82-103; src/services/catalogAll.ts:328, 392 |
 | C7 | tmdbSeriesById no cachea negativos (404/null); cada llamada repite la petición | REAL (bajo) | src/lib/tmdb/client.ts:155-157 |

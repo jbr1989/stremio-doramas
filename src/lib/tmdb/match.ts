@@ -128,6 +128,7 @@ export function tmdbScoreHint(names: string[], hint: string): number {
 
 /** Claves de búsqueda para un título+año: la del título tal cual y, si
  *  difiere, la del título base (así "X: subtítulo" y "X" comparten caché).
+ *  La primera es siempre la del título exacto, la única que admite negativos.
  *  Un título sin letras ni números no tiene clave: no se cachea. */
 function findKeys(title: string, year: string | undefined): string[] {
   const names = [titleKey(title), titleKey(tmdbBaseTitle(title))];
@@ -229,12 +230,16 @@ export async function tmdbLookupByTitle(
   const kv = env?.STREAM_CACHE;
   const keys = findKeys(title, year);
   if (kv) {
-    for (const ck of keys) {
+    for (const [i, ck] of keys.entries()) {
       const cached = (await cacheGet(ck, kv)) as
         | (TmdbSeries & { missing?: boolean })
         | null;
       if (!cached) continue;
-      if (cached.missing) return { status: "missing" };
+      if (cached.missing) {
+        // Un negativo solo vale para su título exacto, no para sus variantes.
+        if (i > 0) continue;
+        return { status: "missing" };
+      }
       const series = cachedForTitle(cached, title);
       const score = series.matchScore || 0;
       // Una entrada de otro título puede no valer para este: se sigue mirando
@@ -367,10 +372,10 @@ export async function tmdbLookupByTitle(
   }
 
   if (hadError) return { status: "error" };
-  if (kv) {
-    for (const ck of keys) {
-      await cacheSet(ck, { missing: true }, TTL_MISSING, kv);
-    }
+  // Solo la clave del título exacto: que falle "X: sub1" no dice nada de "X"
+  // ni de "X: sub2".
+  if (kv && keys.length) {
+    await cacheSet(keys[0], { missing: true }, TTL_MISSING, kv);
   }
   return { status: "missing" };
 }
@@ -395,12 +400,15 @@ export async function tmdbCachedByTitle(
 ): Promise<TmdbSeries | null | "missing"> {
   const kv = env?.STREAM_CACHE;
   if (!kv) return null;
-  for (const ck of findKeys(title, year)) {
+  for (const [i, ck] of findKeys(title, year).entries()) {
     const cached = (await cacheGet(ck, kv)) as
       | (TmdbSeries & { missing?: boolean })
       | null;
     if (!cached) continue;
-    if (cached.missing) return "missing";
+    if (cached.missing) {
+      if (i > 0) continue;
+      return "missing";
+    }
     const series = cachedForTitle(cached, title);
     if (!tmdbMatchAccepted(series, series.matchScore || 0)) return null;
     return series;

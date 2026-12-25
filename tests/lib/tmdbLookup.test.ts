@@ -257,4 +257,80 @@ describe("tmdbLookupByTitle (fetch y KV mockeados)", () => {
       expect(kv.store.size).toBe(0);
     });
   });
+
+  describe("negativos con título base compartido", () => {
+    const setup = () => {
+      const kv = createFakeKV();
+      const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+      // Solo la consulta exacta de este título devuelve ficha.
+      const calls = mockFetch((url) => {
+        if (url.includes("/search/tv")) {
+          const q = new URL(url).searchParams.get("query");
+          return fakeJsonResponse({
+            results:
+              q === "Moonlit Garden: Second Bloom"
+                ? [{ id: 500, name: "Second Bloom Garden", origin_country: ["KR"] }]
+                : [],
+          });
+        }
+        return fakeJsonResponse(seriesDetail(500, "Second Bloom Garden"));
+      });
+      return { kv, env, calls };
+    };
+
+    it("el missing de un subtítulo no bloquea a otro ni al título base", async () => {
+      const { kv, env, calls } = setup();
+      const first = "Moonlit Garden: First Snow";
+      expect(await tmdbLookupByTitle(first, "2024", env)).toEqual({
+        status: "missing",
+      });
+      expect([...kv.store.keys()]).toEqual([
+        "tmdb:find:v2:moonlit garden first snow:2024",
+      ]);
+      expect(await tmdbCachedByTitle("Moonlit Garden", "2024", env)).toBeNull();
+
+      const before = calls.length;
+      expect(await tmdbLookupByTitle(first, "2024", env)).toEqual({
+        status: "missing",
+      });
+      expect(calls.length).toBe(before);
+
+      expect(
+        await tmdbLookupByTitle("Moonlit Garden: Second Bloom", "2024", env)
+      ).toMatchObject({ status: "ok", series: { tmdbId: 500 } });
+    });
+
+    it("un missing ya guardado en la clave base no responde por el subtítulo", async () => {
+      const { kv, env } = setup();
+      kv.store.set(
+        "tmdb:find:v2:moonlit garden:2024",
+        JSON.stringify({ missing: true })
+      );
+      const title = "Moonlit Garden: Second Bloom";
+      expect(await tmdbCachedByTitle(title, "2024", env)).toBeNull();
+      expect(await tmdbLookupByTitle(title, "2024", env)).toMatchObject({
+        status: "ok",
+      });
+    });
+
+    it("un acierto del título base sigue sirviendo al subtítulo sin red", async () => {
+      const kv = createFakeKV();
+      const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+      const calls = mockFetch((url) =>
+        url.includes("/search/tv")
+          ? fakeJsonResponse({
+              results: [
+                { id: 600, name: "Moonlit Garden", origin_country: ["KR"] },
+              ],
+            })
+          : fakeJsonResponse(seriesDetail(600, "Moonlit Garden"))
+      );
+      await tmdbLookupByTitle("Moonlit Garden", "2024", env);
+      const before = calls.length;
+      expect(
+        await tmdbLookupByTitle("Moonlit Garden: First Snow", "2024", env)
+      ).toMatchObject({ status: "ok", series: { tmdbId: 600 } });
+      expect(calls.length).toBe(before);
+    });
+  });
 });

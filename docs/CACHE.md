@@ -75,7 +75,7 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
-| `tmdb:find:v2:{titleKey(titulo)}:{year}` | Ficha `TmdbSeries` con `matchScore`/`matchTitle`/`matchVia`, o `{ missing: true }` | **30 d** acierto / **24 h** missing | `tmdbLookupByTitle` | Si el título base difiere, se guarda también en la clave del base. `titleKey` = `normTitle` en latino, pero conserva otros alfabetos (`도깨비`); sin letras ni números no se cachea. Un fallo de red/timeout **no** se cachea. |
+| `tmdb:find:v2:{titleKey(titulo)}:{year}` | Ficha `TmdbSeries` con `matchScore`/`matchTitle`/`matchVia`, o `{ missing: true }` | **30 d** acierto / **24 h** missing | `tmdbLookupByTitle` | Si el título base difiere, el acierto se guarda también en la clave del base; el `missing`, solo en la del título exacto. `titleKey` = `normTitle` en latino, pero conserva otros alfabetos (`도깨비`); sin letras ni números no se cachea. Un fallo de red/timeout **no** se cachea. |
 | `tmdb:series:v2:{id}` | `TmdbSeries`: `tmdbId`, `imdbId`, `name`, `originalName`, `names[]` (es-ES + original + `alternative_titles`), `year`, `poster`, `background`, `description`, `genres[]`, `seasonsCount` | **30 d** | `tmdbSeriesById` | |
 | `tmdb:detail:v1:{id}` | JSON crudo de `/tv/{id}?language=es-ES` (incluye `seasons[]`) | **7 d** | `tmdbTvDetail` | |
 | `tmdb:season:v1:{id}:{season}` | Array de episodios de la temporada (es-ES) | **7 d** | `tmdbSeason` | Solo si la temporada trae episodios. |
@@ -144,7 +144,8 @@ Convenciones:
 ## 6. Reglas de los negativos
 
 - `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match
-  aceptable. Error de red ⇒ no se cachea.
+  aceptable. Error de red ⇒ no se cachea. Solo vale para el título exacto: se
+  ignora si se lee desde la clave del título base.
 - `seriesmap:v2nx`: `true` solo en `no-series` limpio (todas las búsquedas
   respondieron y ninguna llegó a 0,75). Error/timeout ⇒ no.
 - `imdb:v4`: objeto vacío con `name: ""`, 24 h, solo si TMDB (con clave) y

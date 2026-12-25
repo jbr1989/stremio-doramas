@@ -198,6 +198,19 @@ describe("catalogAll service", () => {
     });
   });
 
+  it("buildCatalogAllTmdb comparte la búsqueda por título completo, no por título base", async () => {
+    mocks.okSource.getCatalog.mockResolvedValueOnce({
+      metas: [
+        { id: "ok:1", name: "Amor: Primera Parte" },
+        { id: "ok:2", name: "Amor: Segunda Parte" },
+        { id: "ok:3", name: "Amor: primera parte" },
+      ],
+    });
+    const out = await buildCatalogAllTmdb({ source: "ok", budget: 10 }, makeEnv());
+    expect(mocks.resolveTmdbMeta).toHaveBeenCalledTimes(2);
+    expect(out.data.sources[0].metas.map((m: any) => m.tmdbId)).toEqual([10, null, 10]);
+  });
+
   it("buildCatalogAllTmdb propaga el 400 de source desconocido", async () => {
     const out = await buildCatalogAllTmdb({ source: "nope" }, makeEnv());
     expect(out.status).toBe(400);

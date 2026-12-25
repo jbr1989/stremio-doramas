@@ -182,7 +182,7 @@ Igual que `/catalog-all` más `tmdbId`, `tmdb`, `tmdbScore`, `tmdbStatus` y
 
 - Cache-first `tmdb:find:v2:` (ficha 30 d, negativo `{missing}` 24 h).
 - `budget` = búsquedas de red por petición (60 por defecto, máx 90); memo por
-  título base + año (varias fuentes, una sola búsqueda) y deadline TMDB 12 s.
+  título completo + año (varias fuentes, una sola búsqueda) y deadline TMDB 12 s.
 - `tmdbVia` dice cómo se aceptó: `score` (puntuó), `single` (resultado único de
   la búsqueda) o `slug` (pista del slug del id).
 
