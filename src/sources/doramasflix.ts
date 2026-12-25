@@ -277,7 +277,8 @@ class DoramasflixSource extends SourceBase {
 
     try {
       const linksData = await gqlFetch(GRAPHQL_ENDPOINT, linksQuery, { episode_id: epId }, GQL_ORIGINS);
-      rawLinks = linksData?.getEpisodeLinks?.links_online || [];
+      const online = linksData?.getEpisodeLinks?.links_online;
+      rawLinks = Array.isArray(online) ? online : [];
 
       console.log(`[dflix] ${rawLinks.length} links para ${epSlug}`);
 
@@ -289,7 +290,7 @@ class DoramasflixSource extends SourceBase {
 
     const links: StreamLink[] = [];
     for (const item of rawLinks) {
-      if (!item.link) continue;
+      if (typeof item?.link !== "string" || !item.link) continue;
       const decodedEmbed = decodeEmbedUrl(item.link);
       if (decodedEmbed)
         links.push({

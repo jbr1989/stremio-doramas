@@ -88,8 +88,6 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
 
-| F15 | doramasflix: la iteración de links fuera de try. El único throw posible está cubierto por allSettled en streams.ts:106 | NO REAL | src/lib/extractors.ts:253-268; src/services/streams.ts:106 |
-
 
 ---
 
@@ -134,44 +132,6 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 
 ---
 
-## 8. Refutado o no aplica en local
-
-Refutado (la afirmación del análisis anterior era falsa):
-
-- hostByName como Map de módulo "falso": es un Map de módulo (tudorama.ts:389).
-- lulu\\.st en extractors.ts:117: la regex es lulu\.st, y no está en extractors.ts.
-- DOOD_HOSTS_RE y STREAMWISH_HOSTS_RE en src/lib/hosts.ts: no existen; las allowlists están en shared/.
-- CHALLENGE_HOSTS_RE: no existe; la lógica es isChallengeHost.
-- legacy.ts como código muerto: tiene 6 llamadores.
-- @cloudflare/puppeteer en package.json: no está.
-- tt1234567:1:5 en ids.test.ts: el caso es tt1234567:2:5.
-- Rutas /proxy/streamwish y /proxy/mp4 en src/index.ts: no existen (tampoco ya /proxy/m3u8 y /proxy/seg, eliminadas el 2026-12-25).
-- Rutas /savefiles, /streamwish, /morencius como rutas propias del Deno: son módulos llamados desde /embed.
-- Versión del manifest 1.19.0: es 1.20.1.
-- Ruta de fetch.ts con rawUrl en hls.ts: usa r.url || rawUrl.
-- isPlaylist con includes(".m3u8"): usa isPlaylistUrl y valida #EXTM3U.
-- Concatenación base + uri en rewriteM3u8: usa new URL.
-- Negativa de 7 días por fallo de red en la búsqueda de base.ts: la búsqueda usa fetchSearchBody, que propaga el error y no escribe la negativa. Solo vale para las fuentes que usan esa búsqueda; Pandrama la sobrescribe y sí tiene el fallo (C10).
-- Inyección de ypg_chal: no existe.
-- Test de goplay y goplayCookies: no existen en local.
-- DOM en tsconfig como riesgo real: teórico.
-
-No aplica en local (solo en el repo externo):
-
-- Workflows deploy-cloudflare.yml, main.yml, post-deployment-tests.yml, deno-check.yml.
-- deno/byse.ts (anti-bot, PoW, attest forjado). CRÍTICO en el externo.
-- src/sources/goplay.ts, src/sources/goplay/client.ts, src/debug/goplay.ts (puppeteer, listeners tardíos, jar de cookies).
-- src/lib/render.ts: cookies de goplay, cooldown 429.
-- WORKER_BASE_URL, la URL stremio-doramas.yana-stoya8.workers.dev y lulu\\.st en la denylist del externo.
-- BYSE_SHAPE_RE, stream:v34, sort de dexpress, streamMediaInfo: diferencias de versión.
-
----
-
-## 9. Tests no mencionados en el análisis anterior
-
-tests/bingeGroup.test.ts, tests/deno/hlsPlaylistValid.test.ts, tests/install.test.ts, tests/isPlaylistUrl.test.ts, tests/lib/isFinalMediaUrl.test.ts, tests/lib/relayFlag.test.ts, tests/lib/relayInvariant.test.ts, tests/lib/streamHosts.test.ts, tests/routes/cacheClear.test.ts, tests/services/streamLinks.test.ts.
-
----
 
 ## 10. Comprobado en vivo y pendiente
 
