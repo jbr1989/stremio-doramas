@@ -1,7 +1,8 @@
 // Resolución y relay de StreamWish (/streamwish).
 import { cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
 import { browserHeaders } from "../shared/headers.ts";
-import { famRe, unpackPacker, rewriteM3u8 } from "../pure.ts";
+import { isAllowedMaster, isStreamwishHost, unpackPacker, rewriteM3u8 } from "../pure.ts";
+import { fetchAllowed, HostNotAllowedError } from "../safeFetch.ts";
 
 const STREAMWISH_REFERER = "https://streamwish.top/";
 
@@ -12,11 +13,10 @@ async function resolveStreamwish(embedUrl: string): Promise<string | null> {
   const origin = (() => { try { return new URL(embed).origin; } catch { return "https://streamwish.top"; } })();
   const t0 = performance.now();
   try {
-    const r = await fetch(embed, {
+    const { res: r } = await fetchAllowed(embed, {
       headers: browserHeaders("desktop", `${origin}/`),
-      redirect: "follow",
       signal: AbortSignal.timeout(11000),
-    });
+    }, (u) => u.protocol === "https:" && isStreamwishHost(u.hostname));
     if (!r.ok) {
       logErr("streamwish", `resolve FAIL GET ${embed} → ${r.status} (${ms(t0)})`);
       return null;
@@ -37,6 +37,7 @@ async function resolveStreamwish(embedUrl: string): Promise<string | null> {
     log("streamwish", `resolve ${embed} → master ${trunc(master, 150)} (match ${which}, packed=${packed}, ${ms(t0)})`);
     return master;
   } catch (e) {
+    if (e instanceof HostNotAllowedError) throw e;
     logErr("streamwish", `resolve THROW GET ${embed} → ${errText(e)} (${ms(t0)})`);
     return null;
   }
@@ -47,36 +48,34 @@ async function resolveStreamwish(embedUrl: string): Promise<string | null> {
 export async function handleStreamwish(embedUrl: string, selfBase: string): Promise<Response> {
   let ok = false;
   let host = "(inválida)";
-  // Espejos de StreamWish admitidos. Mantén sincronizado con las regex de
-  // src/sources/{doramas,kdramasplay,doramasflix}.ts — un host que el Worker
-  // enruta aquí y no esté en esta allowlist muere con 403 silencioso.
-  try { host = new URL(embedUrl).hostname; ok = famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido").test(host) || /(^|\.)lulu\.st$/i.test(host); } catch { /* invalid */ }
+  // Espejos admitidos: STREAMWISH_DOMAINS en shared/hosts.ts.
+  try { host = new URL(embedUrl).hostname; ok = isStreamwishHost(host); } catch { /* invalid */ }
   if (!ok) {
     logErr("streamwish", `host no permitted / url inválida: ${trunc(embedUrl, 160)}`);
     return jsonError("host not allowed", 403);
   }
-  const master = await resolveStreamwish(embedUrl);
-  if (!master) return jsonError("could not resolve streamwish embed", 502);
   // Referer Ha de pasar a los /hls descendentes. La familia filelions (lulu)
   // exige Referer = la propia URL del embed (https://luluvdo.com/e/<code>)
   // con UA Chrome para sus variantes/segmentos (verificado: origin/ o
   // streamwish.top → 403); los espejos de StreamWish siguen con streamwish.top.
-  const isLulu = /luluvdo|lulu\.st/i.test(embedUrl);
+  const isLulu = /(^|\.)luluvdo\.com$/i.test(host);
   const hlsReferer = isLulu ? embedUrl : STREAMWISH_REFERER;
   const t0 = performance.now();
   try {
-    let masterRes = await fetch(master, {
+    const master = await resolveStreamwish(embedUrl);
+    if (!master) return jsonError("could not resolve streamwish embed", 502);
+    let { res: masterRes, url: masterUrl } = await fetchAllowed(master, {
       headers: { ...browserHeaders("desktop", hlsReferer), "Origin": new URL(hlsReferer).origin },
       signal: AbortSignal.timeout(12000),
-    });
+    }, isAllowedMaster);
     // Fallback sin Referer: el CDN de filelions (lulu/família) sirve el master
     // sin referer (verificado) — no morir por cabeceras de una familia ajena.
     if (!masterRes.ok) {
       logErr("streamwish", `master con referer → ${masterRes.status}; reintento sin referer`);
-      masterRes = await fetch(master, {
+      ({ res: masterRes, url: masterUrl } = await fetchAllowed(master, {
         headers: browserHeaders("desktop"),
         signal: AbortSignal.timeout(12000),
-      });
+      }, isAllowedMaster));
     }
     if (!masterRes.ok) {
       logErr("streamwish", `master FAIL → ${masterRes.status} (${ms(t0)})`);
@@ -84,11 +83,12 @@ export async function handleStreamwish(embedUrl: string, selfBase: string): Prom
     }
     const text = await masterRes.text();
     log("streamwish", `master → ${masterRes.status}, ${text.length}B reescrito (${ms(t0)})`);
-    return cors(rewriteM3u8(text, master, selfBase, hlsReferer), {
+    return cors(rewriteM3u8(text, masterUrl, selfBase, hlsReferer), {
       headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-cache" },
     });
   } catch (e) {
     logErr("streamwish", `master THROW → ${errText(e)} (${ms(t0)})`);
+    if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
     return jsonError(String(e), 502);
   }
 }

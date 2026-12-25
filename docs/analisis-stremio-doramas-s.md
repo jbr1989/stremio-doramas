@@ -87,7 +87,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| F1 | Streamwish: famRe acepta dominios registrables por terceros (streamwish-loquesea.com), y el master que indique ese HTML se pide sin hlsHostAllowed. Morencius y savefiles sí requieren un upstream hostil. Las variantes y segmentos pasan por /hls con allowlist | REAL-CONDICIONAL en streamwish (relay activo; hoy 503); TEÓRICO en morencius y savefiles | shared/hosts.ts:13-16; deno/pure.ts:121; deno/routes/streamwish.ts:27-35, 53, 68; morencius.ts:27, 37; savefiles.ts:23-31, 52 |
+
 | F2 | voeHopTarget sigue saltos a cualquier https sin allowlist; el origen final sí se valida, pero el fetch del master sigue redirecciones sin revalidar | TEÓRICO (requiere control del HTML de voe y el relay activo; hoy 503) | deno/routes/voe.ts:24-27, 43, 48-51 |
 | F3 | /hls no reenvía Range | TEÓRICO | deno/routes/hls.ts:25, 30; en producción /hls solo recibe .m3u8 (kisskh.ts:273-274, kisskhclub.ts:372, kisskhorg.ts:299, kissasia.ts:620-621); los MP4 van por /mp4, que sí reenvía Range (mp4.ts:44-45, 61) |
 | F4 | /hls: el timeout de 15 s cubre el body streameado. Puede cortar segmentos de alto bitrate o enlaces lentos | REAL-CONDICIONAL (relay activo; hoy 503). No probado en vivo | deno/routes/hls.ts:25, 30, 50 |
@@ -103,7 +103,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | F14 | tudorama.ts:126 usa includes sin anclar sobre item.url. El valor viene de la respuesta AJAX del propio sitio, no de un usuario. Requiere comprometer tudorama.com | NO REAL (no explotable desde fuera) | src/sources/dooplay/tudorama.ts:101-105, 116, 126-128 |
 | F15 | doramasflix: la iteración de links fuera de try. El único throw posible está cubierto por allSettled en streams.ts:106 | NO REAL | src/lib/extractors.ts:253-268; src/services/streams.ts:106 |
 | F16 | Yandi, Pandrama y Kissasia: ver D2, D3 y D8 | ver sección 1 | — |
-| F17 | Mediaflow: mixdrop.evil.com y cualquier host con "m1xdrop" pasan el filtro de /embed y llegan a mediaflow. Anclar el filtro no evita la fuga de la contraseña: también sale con un host legítimo (ver P7) | REAL-CONDICIONAL (relay activo y MEDIAFLOW_URL; hoy 503). SSRF a LAN no demostrado | deno/pure.ts:120, 150-159; deno/routes/mixdrop.ts:5-12 |
+
 
 ---
 
@@ -130,7 +130,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| T-A | tests/lib/hosts.test.ts reimplementa famRe. La regex de producción sí se prueba en pure.test.ts | REAL-MITIGADO | tests/lib/hosts.test.ts:2-6, 36-46; tests/deno/pure.test.ts:22-30 |
+| T-A | tests/lib/hosts.test.ts reimplementa famRe. La regex de producción sí se prueba en pure.test.ts | RESUELTO el 2026-12-25: famRe y su copia eliminados | tests/lib/hosts.test.ts:2-6, 36-46; tests/deno/pure.test.ts:22-30 |
 | T-B | Sincronía Worker/Deno: relayInvariant cubre CDN (cdn + hls/mp4), no embeds. Drift presente: luluvido en deno/pure.ts:121 | REAL (parcial) | tests/lib/relayInvariant.test.ts:14-28; tests/lib/streamHosts.test.ts:1-48; deno/pure.ts:121 |
 | T-C | tests/lib/extractors.test.ts usa toEqual y no tiene ok.ru ni packer (sí están en pure.test.ts). Uqload no aparece en ningún test | REAL (parcial) | tests/lib/extractors.test.ts:39-60; tests/deno/pure.test.ts:58-63, 195-231 |
 | T-D | tests/routes/stremio.test.ts fija error: "Error: boom" en fail-soft, es decir, filtra el mensaje interno como contrato | REAL | tests/routes/stremio.test.ts:232-237 |

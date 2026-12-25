@@ -288,27 +288,21 @@ relay es `${MEDIAFLOW_URL}/proxy/stream?d=…&h_referer=<origin>&h_origin=<origi
 (`mediaflowStreamUrl`, 206 con Range verificado); sin denoBase ni mediaflow
 queda como externalUrl. Sincronizado con la allowlist de /mp4 en deno/fetch.ts.
 
-## Allowlist de StreamWish (un contrato, 2 copias)
+## Allowlist de hosts del relay (una sola copia: `shared/hosts.ts`)
 
-La regex canónica vive en `STREAMWISH_HOSTS_RE` (`src/lib/hosts.ts`) y las fuentes
-la comparten (directamente `pandrama.ts` o vía `addEmbedStreams`). Debe
-quedarse idéntica a la allowlist de `/streamwish` en `deno/fetch.ts`:
+`shared/hosts.ts` lista los dominios que el relay Deno puede pedir:
+`STREAMWISH_DOMAINS` y `MIXDROP_DOMAINS` (embeds), `HLS_DOMAINS` (`/hls` y masters) y `MP4_DOMAINS`
+(`/mp4`). Son **dominios exactos** (más sus subdominios), nunca patrones: con
+`streamwish-*` o `streamwish.<tld>` cualquiera puede registrar un dominio que
+pase el filtro. `shared/stream-hosts.ts` (política del Worker) sigue la misma regla.
 
-```
-streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|lulu\.st
-```
-
-(`do7go|playmogo` salieron — son familia Dood, van por `/mp4` con
-`DOOD_HOSTS_RE`; `dsvplay` también es Dood.)
-
-Un host que el Worker enruta al proxy pero que Deno rechace muere con un 403
-silencioso (stream muerto sin log en el Worker) — históricamente pasó con
-`streamaly|streamis|flaswish` y fue la causa del bug de `kplay`. Si añades un
-host, complétalo en las 2 copias en el mismo commit (el Worker y el Proxy se
-despliegan por separado).
+Si un proveedor cambia de dominio hay que añadirlo a mano: un embed desconocido
+sale como `externalUrl`; un CDN desconocido da 403 y el log de Deno muestra el
+host. Antes de añadirlo, comprobar que no esté en venta o aparcado. El Worker y
+el proxy se despliegan por separado.
 
 **Gates de la familia filelions (lulu)**, verificados con sondas reales:
-el master m3u8 vive en `cdn-tnmr.*` (también permitido en `hlsHostAllowed`
+el master m3u8 vive en `cdn-tnmr.org` (también permitido en `hlsHostAllowed`
 del `/hls` de Deno), y variantes/segmentos exigen **Referer = la URL del
 embed exacta** (`https://luluvdo.com/e/<code>`) con **UA Chrome desktop** —
 por eso `handleStreamwish` pasa `r=<embed>` en el rewrite y `handleHls`

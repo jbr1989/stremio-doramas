@@ -1,5 +1,6 @@
 import { Env } from "./types";
 import { relayEnabledFromEnv } from "./hosts";
+import { isMixdropHost } from "../../shared/hosts";
 
 /** Config del relay mediaflow-proxy-light (Docker self-hosted). */
 export type MediaflowConfig = { base: string; password: string };
@@ -65,7 +66,7 @@ export function mediaflowHostForEmbed(
   } catch {
     return null;
   }
-  if (/(^|\.)mixdrop\./.test(hostname) || hostname.includes("m1xdrop")) {
+  if (isMixdropHost(hostname)) {
     return { host: "Mixdrop", ext: "mp4", label: "mixdrop", binge: "mixdrop" };
   }
   return null;

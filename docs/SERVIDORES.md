@@ -7,15 +7,14 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | URL / dominio de servidor | Estado | Ejecución | Función principal | Notas / pendiente |
 |---|---|---|---|---|
 | `voe.sx/e/<código>` | Validado | Worker + Deno | `decodeVoe` (`extractors.ts:219`) → `handleVoe` (`deno/routes/voe.ts:8`) | HLS verificado (12 en muestra). |
-| `streamwish.*` (familia StreamWish) | Validado | Deno | `extractStreamwish` (`extractors.ts:191`) → `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Regex `STREAMWISH_HOSTS_RE`. Allowlist sincronizada Worker/Deno. |
-| `embedwish.*`, `wishfast.*`, `sfastwish.*`, `swishsrv.*` | Validado (familia) | Deno | `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Sin prueba individual; cubiertos por la familia StreamWish. |
-| `streamaly.*`, `streamis.*`, `flaswish.*` | Validado (familia) | Deno | `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Sin prueba individual. Fallaron antes por allowlist (ver CLAUDE.md). |
+| `streamwish.to` | Validado | Deno | `extractStreamwish` (`extractors.ts:191`) → `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Allowlist en `shared/hosts.ts` (dominios exactos). |
+| `embedwish.com`, `swishsrv.com` | Validado (familia) | Deno | `handleStreamwish` (`deno/routes/streamwish.ts:46`) | Sirven la página del reproductor (sonda del 25/12/2026); sin vídeo probado. |
+| `lulu.st`, `sfastwish.com`, `streamaly.com`, `wishfast.top` | Descartado | — | — | En venta o redirigen a webs ajenas (25/12/2026): `externalUrl`. |
 | `luluvdo.com/e/<código>` | Validado | Deno (`/streamwish` + `/hls`) | `handleHls` (`deno/routes/hls.ts:6`) | HLS verificado (10). Referer = URL exacta del embed + UA Chrome. |
-| `lulu.st` | Validado (familia) | Deno | `handleHls` (`deno/routes/hls.ts:6`) | Sin prueba individual. |
 | `mixdrop.top/e/<código>` | Validado | Worker (mediaflow) + Deno | `extractMixdrop` (`extractors.ts:173`) → `handleMixdrop` (`deno/routes/mixdrop.ts:5`) | HLS vía mediaflow (10). Requiere `MEDIAFLOW_URL`. |
 | `m1xdrop.bz/e/<código>` | Validado (familia) | Worker (mediaflow) + Deno | `extractMixdrop` (`extractors.ts:173`) | Probado con mediaflow. |
-| `dood.*/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) → `handleDoodMp4` (`deno/routes/mp4.ts:9`) | MP4 verificado (CLAUDE.md). Requiere Referer del host del embed. |
-| `ds2play.*/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) | Misma familia Dood. |
+| `dood.la`, `dood.wf`, `doodstream.com` `/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) → `handleDoodMp4` (`deno/routes/mp4.ts:9`) | MP4 verificado (CLAUDE.md). Requiere Referer del host del embed. |
+| `ds2play.com/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) | Misma familia Dood. |
 | `pandrama.vip` (`sealed_src`) | Pendiente | Worker | `getStreams` en `src/sources/pandrama.ts` (`isPandramaDeadHls`) | Servidor "Brocoli" (shaka): segmentos que son imágenes de tiktokcdn, casi todas sin vídeo; no reproducible, se descarta por origen (E-26). Servidor "Chita" (DASH de Viki con DRM): siempre `externalUrl` a `pandrama.vip/ver/{id}`. Resto de servidores son embeds: ver `docs/PRUEBA-STREAMS.md`. |
 | Google Drive (`drive.google.com`) | Validado | Worker | `extractDriveStream` (`src/lib/drive.ts:19`) | Funciona correctamente (confirmado por el usuario, 24/12/2026). Sin filas en `PRUEBA-STREAMS.md`. |
 | `do7go.com/e/<código>` | Pendiente | Worker + Deno | `fetchHtml` (Browser Rendering como último recurso) | Challenge CF. Validar en producción con Deno. |

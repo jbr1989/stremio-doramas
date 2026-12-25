@@ -124,3 +124,11 @@ Pendiente: `HOST_FAMILY_RE` en `doramaexpress.ts` sigue como subcadena.
 `CHALLENGE_HOSTS_RE` y `VOE_EMBED_RE` salen de `src/lib/hosts.ts` y pasan a `shared/stream-hosts.ts` como `isChallengeHost` e `isVoeEmbed`, con la misma semántica (dominio exacto o subdominio; regex de path para VOE). Consumidores: `fetchHtml.ts`, `extractors.ts` y `tests/deno/pure.test.ts`.
 
 `STREAMWISH_HOSTS_RE` ya no existía en el código; no hubo nada que migrar.
+
+## 2026-12-25 — Allowlists con dominios exactos
+
+- **Decisión:** se elimina `famRe`; el relay y la política del Worker solo aceptan dominios concretos y sus subdominios.
+- **Motivo:** `streamwish-loquesea.com` o `streamwish.xyz` los puede registrar cualquiera y pasaban el filtro.
+- **Retirados:** `lulu.st`, `sfastwish.com`, `streamaly.com` y `wishfast.top` (en venta o redirigen a webs ajenas), `streamwish.top` y `flaswish.com` (no responden), y los comodines `streamis`, `luluvido`, `owphbf24`, `doodcdn`, `dscdn` y `dood.<tld>`.
+- **Coste:** un dominio nuevo se añade a mano. Riesgo principal: `cdn-tnmr`, que rota de TLD y solo tiene `.org` documentado.
+- **Mixdrop:** mismo criterio (`isMixdropHost`): solo `mixdrop.top`, `mixdrop.co` y `m1xdrop.bz`. Antes pasaban `mixdrop.evil.com` y cualquier host con `m1xdrop`.

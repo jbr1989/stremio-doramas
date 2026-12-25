@@ -64,5 +64,7 @@ describe("mediaflowHostForEmbed", () => {
   it("null para hosts no verificados y URLs inválidas", () => {
     expect(mediaflowHostForEmbed("https://voe.sx/e/abc")).toBeNull();
     expect(mediaflowHostForEmbed("no-es-url")).toBeNull();
+    expect(mediaflowHostForEmbed("https://mixdrop.evil.com/e/abc")).toBeNull();
+    expect(mediaflowHostForEmbed("https://evil-m1xdrop.com/e/abc")).toBeNull();
   });
 });

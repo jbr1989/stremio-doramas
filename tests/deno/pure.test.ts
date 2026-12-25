@@ -9,8 +9,9 @@ import {
   mediaflowExtractorUrl,
   mediaflowHostFor,
   doodMp4HostAllowed,
-  famRe,
   hlsHostAllowed,
+  isMixdropHost,
+  isStreamwishHost,
   rewriteM3u8,
   unpackPacker,
   voeFileCode,
@@ -19,14 +20,26 @@ import {
 } from "../../deno/pure";
 import { isVoeEmbed } from "../../shared/stream-hosts";
 
-describe("famRe — ancla por etiqueta", () => {
-  it("acepta la familia y rechaza substrings", () => {
-    expect(famRe("dood").test("dood.stream")).toBe(true);
-    expect(famRe("dood").test("edge2-dood.watch")).toBe(true);
-    expect(famRe("dood").test("evildood.example")).toBe(false);
-    expect(famRe("dood").test("dood.attacker.com")).toBe(false);
-    expect(famRe("zudrama").test("hlsz.zudrama.top")).toBe(true);
-    expect(famRe("zudrama").test("zudrama.attacker.top")).toBe(false);
+describe("allowlists de dominios exactos", () => {
+  const cases: [string, (h: string) => boolean, string[]][] = [
+    ["isStreamwishHost", isStreamwishHost, ["streamwish.to", "embedwish.com", "swishsrv.com", "luluvdo.com"]],
+    ["isMixdropHost", isMixdropHost, ["mixdrop.top", "mixdrop.co", "m1xdrop.bz"]],
+    ["hlsHostAllowed", hlsHostAllowed, ["premilkyway.com", "cdn-tnmr.org", "okcdn.ru", "latencywriter-uplink.com"]],
+    ["doodMp4HostAllowed", doodMp4HostAllowed, ["cloudatacdn.com", "okcdn.ru", "zudrama.top", "hlscdn.vip"]],
+  ];
+  it.each(cases)("%s acepta el dominio y sus subdominios, no los registrables por terceros", (_, allowed, domains) => {
+    for (const d of domains) {
+      const name = d.split(".")[0];
+      for (const ok of [d, "x." + d, d.toUpperCase()]) expect(allowed(ok), ok).toBe(true);
+      for (const bad of [name + "-loquesea.com", "loquesea-" + d, "evil" + d, name + ".xyz", d + ".evil.com"])
+        expect(allowed(bad), bad).toBe(false);
+    }
+  });
+  it("rechaza los espejos abandonados y los comodines retirados", () => {
+    for (const h of ["lulu.st", "streamaly.com", "wishfast.top", "sfastwish.com", "streamwish.top", "flaswish.com"])
+      expect(isStreamwishHost(h), h).toBe(false);
+    expect(hlsHostAllowed("x.owphbf24.evil.com")).toBe(false);
+    for (const h of ["dood.stream", "doodcdn.com", "dscdn.com"]) expect(doodMp4HostAllowed(h), h).toBe(false);
   });
 });
 
@@ -157,6 +170,12 @@ describe("mixdrop vía mediaflow", () => {
     expect(embedRouteFor("https://mixdrop.top/e/abc123")).toBe("mixdrop");
     expect(embedRouteFor("https://m1xdrop.bz/e/abc123")).toBe("mixdrop");
   });
+  it("no manda a mediaflow dominios registrables por terceros", () => {
+    for (const h of ["mixdrop.evil.com", "mixdrop.xyz", "evil-m1xdrop.com", "m1xdrop.evil.com"]) {
+      expect(mediaflowHostFor(`https://${h}/e/abc123`), h).toBeNull();
+      expect(embedRouteFor(`https://${h}/e/abc123`), h).toBeNull();
+    }
+  });
   it("mediaflowExtractorUrl construye el extractor con contraseña y redirect", () => {
     const u = mediaflowExtractorUrl("https://mf.example/", "p w", "Mixdrop", "https://mixdrop.top/e/abc123", "mp4");
     expect(u).toBe("https://mf.example/extractor/video.mp4?host=Mixdrop&d=https%3A%2F%2Fmixdrop.top%2Fe%2Fabc123&api_password=p%20w&redirect_stream=true");
@@ -165,13 +184,13 @@ describe("mixdrop vía mediaflow", () => {
 });
 
 describe("streamwish vía embedRouteFor", () => {
-  it("familia StreamWish y espejos lulu van a streamwish", () => {
+  it("familia StreamWish y luluvdo van a streamwish", () => {
     expect(embedRouteFor("https://streamwish.to/e/abc123")).toBe("streamwish");
-    expect(embedRouteFor("https://www.lulu.st/e/abc123")).toBe("streamwish");
     expect(embedRouteFor("https://luluvdo.com/e/abc123")).toBe("streamwish");
   });
   it("no confunde substrings", () => {
     expect(embedRouteFor("https://evilstreamwish.example/e/abc123")).toBeNull();
+    expect(embedRouteFor("https://streamwish-loquesea.com/e/abc123")).toBeNull();
     expect(embedRouteFor("https://do7go.com/e/abc123")).toBeNull();
   });
 });

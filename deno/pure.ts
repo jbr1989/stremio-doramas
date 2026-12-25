@@ -1,7 +1,12 @@
-import { famRe, hlsHostAllowed, doodMp4HostAllowed } from "../shared/hosts.ts";
-export { famRe, hlsHostAllowed, doodMp4HostAllowed };
+import { isMixdropHost, isStreamwishHost, hlsHostAllowed, doodMp4HostAllowed } from "../shared/hosts.ts";
+export { isMixdropHost, isStreamwishHost, hlsHostAllowed, doodMp4HostAllowed };
 // Funciones puras de la allowlist y del reescritor HLS. Sin efectos ni
 // APIs de Deno: se separan de fetch.ts para poder testearlas con vitest.
+
+/** Master HLS que declara la página de un embed: solo https y CDN permitido. */
+export function isAllowedMaster(u: URL): boolean {
+  return u.protocol === "https:" && hlsHostAllowed(u.hostname);
+}
 
 
 
@@ -118,7 +123,7 @@ export function embedRouteFor(embedUrl: string): "voe" | "mixdrop" | "streamwish
   }
   if (u.protocol !== "https:") return null;
   if (mediaflowHostFor(embedUrl)) return "mixdrop";
-  if (famRe("streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido").test(u.hostname) || /(^|\.)lulu\.st$/i.test(u.hostname)) return "streamwish";
+  if (isStreamwishHost(u.hostname)) return "streamwish";
   if (/(^|\.)(savefiles\.com|streamhls\.to)$/i.test(u.hostname)) return "savefiles";
   if (/(^|\.)ok\.ru$/i.test(u.hostname)) {
     return /^\/videoembed\/\d+\/?$/.test(u.pathname) ? "okru" : null;
@@ -154,7 +159,7 @@ export function mediaflowHostFor(embed: string): { host: string; ext: "m3u8" | "
   } catch {
     return null;
   }
-  if (/(^|\.)mixdrop\./.test(h) || h.includes("m1xdrop")) return { host: "Mixdrop", ext: "mp4" };
+  if (isMixdropHost(h)) return { host: "Mixdrop", ext: "mp4" };
   return null;
 }
 

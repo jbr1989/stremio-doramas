@@ -162,9 +162,9 @@ Autodetecta la familia del extractor y la ejecuta:
 | Familia | Hosts |
 |---|---|
 | savefiles | `savefiles.com`, `streamhls.to` |
-| streamwish | `STREAMWISH_HOSTS_RE` (streamwish, embedwish, wishfast, sfastwish, swishsrv, streamaly, streamis, flaswish, luluvdo, lulu.st) |
-| mixdrop | `mixdrop*` |
-| dood | `isDoodHost` (`shared/stream-hosts.ts`: do7go, playmogo, dood.* / doodstream.*, ds2play, dsvplay) |
+| streamwish | `isStreamwishHost` (`shared/hosts.ts`: streamwish.to, embedwish.com, swishsrv.com, luluvdo.com) |
+| mixdrop | `isMixdropHost` (`shared/hosts.ts`: mixdrop.top, mixdrop.co, m1xdrop.bz) |
+| dood | `isDoodHost` (`shared/stream-hosts.ts`: do7go.com, playmogo.com, dood.la, dood.wf, doodstream.com, ds2play.com, dsvplay.com) |
 
 Devuelve `streamUrl` + extras (`proxyUrl`, `denoUrl`, `ipBound`). Añadir una
 familia = una entrada en la tabla `DEBUG_EXTRACTORS`, no una ruta nueva.
@@ -237,9 +237,8 @@ Router en `deno/handler.ts`: `/` muestra el uso y cualquier otra ruta da **404**
 `/savefiles` y `/streamwish` ya no son rutas propias; van por `/embed`.
 `/embed`, `/hls` y `/mp4` dan 503 sin `RELAY_ENABLED=true`.
 
-La allowlist de StreamWish debe quedarse **idéntica** a `STREAMWISH_HOSTS_RE`
-de `src/lib/hosts.ts`: un host que el Worker enruta y Deno rechaza es un stream
-muerto sin log.
+Las allowlists de `/embed`, `/hls` y `/mp4` están en `shared/hosts.ts`: dominios
+exactos y sus subdominios, sin patrones. Un host fuera de la lista se rechaza.
 
 ---
 

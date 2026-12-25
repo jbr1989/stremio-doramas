@@ -2,6 +2,7 @@
 import { STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
 import { browserHeaders, type HeaderProfile } from "../shared/headers.ts";
 import { hlsHostAllowed, isPlaylistUrl, isValidHlsPlaylist, rewriteM3u8 } from "../pure.ts";
+import { fetchAllowed, HostNotAllowedError } from "../safeFetch.ts";
 
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
 export async function handleHls(rawUrl: string, referer: string, selfBase: string): Promise<Response> {
@@ -17,17 +18,18 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     return jsonError("host not allowed", 403);
   }
   const t0 = performance.now();
+  const allowed = (target: URL) => hlsHostAllowed(target.hostname);
   const tryHeaders = (profile: HeaderProfile): Record<string, string> => {
     const ref = referer || STREAMHLS_REFERER;
     return { ...browserHeaders(profile, ref), "Origin": new URL(ref).origin };
   };
   try {
-    let r = await fetch(rawUrl, { headers: tryHeaders("mobile"), signal: AbortSignal.timeout(15000) });
+    let { res: r, url: finalUrl } = await fetchAllowed(rawUrl, { headers: tryHeaders("mobile"), signal: AbortSignal.timeout(15000) }, allowed);
     // Reintento con UA Chrome: la CDN de filelions (lulu) rechaza el móvil
     // aunque el Referer sea correcto (verificado; Chrome desktop sí pasa).
     if (!r.ok) {
       logErr("hls", `UA móvil → ${r.status}, reintento con Chrome: ${u.hostname}`);
-      r = await fetch(rawUrl, { headers: tryHeaders("desktop"), signal: AbortSignal.timeout(15000) });
+      ({ res: r, url: finalUrl } = await fetchAllowed(rawUrl, { headers: tryHeaders("desktop"), signal: AbortSignal.timeout(15000) }, allowed));
     }
     if (!r.ok) {
       logErr("hls", `FAIL ${u.pathname} → ${r.status} (${ms(t0)})`);
@@ -42,7 +44,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
         return jsonError("invalid hls playlist", 502);
       }
       log("hls", `playlist ${u.pathname} → ${r.status}, ${text.split("\n").length} líneas (${ms(t0)})`);
-      return cors(rewriteM3u8(text, r.url || rawUrl, selfBase, referer || STREAMHLS_REFERER), {
+      return cors(rewriteM3u8(text, finalUrl, selfBase, referer || STREAMHLS_REFERER), {
         headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-cache" },
       });
     }
@@ -56,6 +58,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     });
   } catch (e) {
     logErr("hls", `THROW ${u.pathname} → ${errText(e)} (${ms(t0)})`);
+    if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
     return new Response(String(e), { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
   }
 }

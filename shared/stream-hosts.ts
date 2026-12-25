@@ -12,10 +12,8 @@
 //                 deje fuera explícitamente (ver docs/DECISIONES.md).
 //
 // Coincidencia: "domains" es dominio exacto o subdominio ("x.dood.wf" acepta
-// "dood.wf"). "patterns" solo para CDN que rotan nombres; siempre anclados.
-// Las entradas marcadas "familia-sin-dominios" son la regex de la familia en
-// el código, sin TLD confirmado: NO pasan la validación hasta que el inventario
-// de logs fije los dominios reales.
+// "dood.wf"). Sin patrones: con "dood.<tld>" cualquiera podría registrar un
+// dominio que pasara el filtro.
 
 export type HostStatus = "validado" | "parcial" | "pendiente" | "desactivado" | "descartado";
 export type HostUse = "embed" | "hls" | "mp4" | "cdn" | "drive";
@@ -25,7 +23,6 @@ export interface StreamHostEntry {
   status: HostStatus;
   uses: HostUse[];
   domains: string[];
-  patterns?: RegExp[];
   /** Solo por documentación: de dónde sale la entrada. */
   source: string;
 }
@@ -33,21 +30,21 @@ export interface StreamHostEntry {
 export const STREAM_HOSTS: StreamHostEntry[] = [
   // --- VOE ---
   { family: "voe", status: "validado", uses: ["embed", "hls"], domains: ["voe.sx"], source: "SERVIDORES.md" },
-  { family: "voe-cdn", status: "validado", uses: ["cdn", "hls"], domains: ["latencywriter-uplink.com"], source: "pure.ts famRe latencywriter-uplink" },
+  { family: "voe-cdn", status: "validado", uses: ["cdn", "hls"], domains: ["latencywriter-uplink.com"], source: "hosts.ts HLS_DOMAINS" },
 
   // --- StreamWish y familia ---
-  { family: "streamwish", status: "validado", uses: ["embed", "hls"], domains: ["streamwish.to", "streamwish.top"], source: "SERVIDORES.md / hosts.ts" },
-  { family: "streamwish-familia", status: "validado", uses: ["embed", "hls"], domains: [], patterns: [/^(?:embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish)\.[a-z]{2,}$/i], source: "familia sin dominios confirmados (SERVIDORES.md)" },
+  { family: "streamwish", status: "validado", uses: ["embed", "hls"], domains: ["streamwish.to"], source: "SERVIDORES.md / hosts.ts" },
+  { family: "streamwish-espejos", status: "validado", uses: ["embed", "hls"], domains: ["embedwish.com", "swishsrv.com"], source: "sonda del 25/12/2026: sirven la página del reproductor" },
   { family: "streamwish-hls-cdn", status: "validado", uses: ["cdn", "hls"], domains: ["premilkyway.com"], source: "pure.ts hlsHostAllowed" },
-  { family: "lulu", status: "validado", uses: ["embed", "hls"], domains: ["luluvdo.com", "lulu.st"], source: "SERVIDORES.md" },
-  { family: "filelions-cdn", status: "validado", uses: ["cdn", "hls"], domains: ["cdn-tnmr.org"], source: "pure.ts famRe cdn-tnmr" },
+  { family: "lulu", status: "validado", uses: ["embed", "hls"], domains: ["luluvdo.com"], source: "SERVIDORES.md" },
+  { family: "filelions-cdn", status: "validado", uses: ["cdn", "hls"], domains: ["cdn-tnmr.org"], source: "hosts.ts HLS_DOMAINS" },
 
   // --- Mixdrop ---
   { family: "mixdrop", status: "validado", uses: ["embed", "hls"], domains: ["mixdrop.top", "mixdrop.co"], source: "SERVIDORES.md / extractors.ts" },
   { family: "m1xdrop", status: "validado", uses: ["embed", "hls"], domains: ["m1xdrop.bz"], source: "SERVIDORES.md" },
 
   // --- Dood (MP4 progresivo) ---
-  { family: "dood", status: "validado", uses: ["embed", "mp4"], domains: [], patterns: [/^dood(?:stream)?\.[a-z]{2,}$/i], source: "familia sin dominios confirmados; el patrón deja pasar dood-*.tld (residual conocido)" },
+  { family: "dood", status: "validado", uses: ["embed", "mp4"], domains: ["dood.la", "dood.wf", "doodstream.com"], source: "sonda del 25/12/2026: redirigen al reproductor" },
   { family: "ds2play", status: "validado", uses: ["embed", "mp4"], domains: ["ds2play.com"], source: "SERVIDORES.md" },
   { family: "dsvplay", status: "parcial", uses: ["embed", "mp4"], domains: ["dsvplay.com"], source: "SERVIDORES.md" },
   { family: "do7go", status: "pendiente", uses: ["embed", "mp4"], domains: ["do7go.com"], source: "SERVIDORES.md (challenge CF)" },
@@ -73,10 +70,11 @@ export const STREAM_HOSTS: StreamHostEntry[] = [
 
   // --- ok.ru: apagado (410) ---
   { family: "okru", status: "desactivado", uses: ["embed", "hls"], domains: ["ok.ru"], source: "SERVIDORES.md (DECISIONES okru)" },
-  { family: "okru-cdn", status: "desactivado", uses: ["cdn", "hls", "mp4"], domains: ["okcdn.ru"], patterns: [], source: "pure.ts famRe okcdn" },
+  { family: "okru-cdn", status: "desactivado", uses: ["cdn", "hls", "mp4"], domains: ["okcdn.ru"], source: "hosts.ts HLS_DOMAINS / MP4_DOMAINS" },
 
   // --- Descartados por decisión (se listan para rechazarlos explícitamente) ---
   { family: "byse", status: "descartado", uses: ["embed"], domains: ["bysekoze.com", "bysesukior.com", "bysevepoin.com", "bysefujedu.com"], source: "SERVIDORES.md (DECISIONES byse)" },
+  { family: "streamwish-abandonados", status: "descartado", uses: ["embed"], domains: ["lulu.st", "sfastwish.com", "streamaly.com", "wishfast.top"], source: "sonda del 25/12/2026: en venta o redirigen a webs ajenas" },
   { family: "lulustream", status: "descartado", uses: ["embed"], domains: ["lulustream.com"], source: "SERVIDORES.md" },
   { family: "primeload", status: "descartado", uses: ["embed"], domains: ["primeload.co"], source: "SERVIDORES.md" },
   { family: "streamtape", status: "descartado", uses: ["embed"], domains: ["streamtape.com", "tapecontent.net"], source: "SERVIDORES.md (DECISIONES streamtape)" },
@@ -89,7 +87,6 @@ function entryForHost(hostname: string): StreamHostEntry | null {
   const h = hostname.toLowerCase();
   for (const e of STREAM_HOSTS) {
     if (e.domains.some((d) => h === d || h.endsWith("." + d))) return e;
-    if (e.patterns?.some((p) => p.test(h))) return e;
   }
   return null;
 }

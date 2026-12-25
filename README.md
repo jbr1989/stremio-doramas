@@ -109,8 +109,8 @@ Los tres sitios WordPress usan el tema **DooPlay**, cuyo patrón es idéntico:
 
 | Host / familia | Resolución | Vía |
 |---|---|---|
-| StreamWish y espejos (`streamwish`, `embedwish`, `wishfast`, `sfastwish`, `swishsrv`, `streamaly`, `streamis`, `flaswish`) | HLS `.m3u8` | Proxy Deno `/embed` |
-| Familia filelions "lulu" (`luluvdo.com`) — hop entre dominios; master en CDN `cdn-tnmr.*` | HLS `.m3u8` | Mismo relay `/embed`; exige `Referer` = la URL del embed exacta + UA Chrome (el `/hls` reintentа con Chrome si el móvil da 403) |
+| StreamWish y espejos (`streamwish.to`, `embedwish.com`, `swishsrv.com`) | HLS `.m3u8` | Proxy Deno `/embed` |
+| Familia filelions "lulu" (`luluvdo.com`) — hop entre dominios; master en CDN `cdn-tnmr.org` | HLS `.m3u8` | Mismo relay `/embed`; exige `Referer` = la URL del embed exacta + UA Chrome (el `/hls` reintentа con Chrome si el móvil da 403) |
 | `savefiles.com`, `streamhls.to` | HLS `.m3u8` | Proxy Deno `/embed` |
 | `mp4upload.com` | MP4 directo | `extractMp4upload` (`src/lib/extractors.ts`) — descarta sin fetch los `embed-undef.html` (archivo borrado upstream) |
 | `hexload.com` | MP4 directo | `extractHexload` (`src/lib/extractors.ts`) |
@@ -126,7 +126,7 @@ Los tres sitios WordPress usan el tema **DooPlay**, cuyo patrón es idéntico:
 1. Regex de StreamWish en el Worker (`kdramasplay.ts` y `doramas.ts`): no incluían `do7go|playmogo` → el embed caía al fallback `externalUrl` (no reproducible en Stremio).
 2. Allowlist del proxy Deno (`deno/fetch.ts`): `/streamwish` no aceptaba `do7go|playmogo` — y tampoco `streamaly|streamis|flaswish`, que sí estaban en las regex del Worker → **403 silencioso** (stream muerto sin log en el Worker).
 
-**Fix aplicado** (oct. 2026): la misma regex canónica en los 4 puntos — la 3 fuentes del Worker y el `/streamwish` de Deno — ahora comparten la lista completa:
+**Fix aplicado** (oct. 2026; sustituido el 2026-12-25 por dominios exactos en `shared/hosts.ts`): la misma regex canónica en los 4 puntos — la 3 fuentes del Worker y el `/streamwish` de Deno — ahora comparten la lista completa:
 
 ```
 streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|do7go|playmogo

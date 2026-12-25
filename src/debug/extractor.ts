@@ -1,4 +1,5 @@
 import { isDoodHost } from "../../shared/stream-hosts";
+import { isStreamwishHost } from "../../shared/hosts";
 import { Env } from "../lib/types";
 import { json } from "../lib/http";
 import { browserRenderingReady } from "../lib/render";
@@ -48,7 +49,13 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "streamwish",
     // Mirrors de StreamWish: el relay Deno (/embed) decide la familia.
-    match: (u) => /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido|lulu\.st/i.test(u),
+    match: (u) => {
+      try {
+        return isStreamwishHost(new URL(u).hostname);
+      } catch {
+        return false;
+      }
+    },
     run: async (testUrl, env) => {
       const streamUrl = await extractStreamwish(testUrl);
       const denoBase = denoBaseFromEnv(env);
@@ -71,7 +78,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   },
   {
     name: "mixdrop",
-    match: (u) => /mixdrop/i.test(u),
+    match: (u) => mediaflowHostForEmbed(u)?.host === "Mixdrop",
     run: async (testUrl, env) => {
       const streamUrl = await extractMixdrop(testUrl);
       const mf = mediaflowFromEnv(env);

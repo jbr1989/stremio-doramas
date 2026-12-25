@@ -1,6 +1,7 @@
 // Resolución de savefiles/streamhls (/savefiles).
 import { MOBILE_UA, STREAMHLS_REFERER, cors, jsonError, errText, trunc, ms, log, logErr } from "../common.ts";
-import { rewriteM3u8 } from "../pure.ts";
+import { isAllowedMaster, rewriteM3u8 } from "../pure.ts";
+import { fetchAllowed, HostNotAllowedError } from "../safeFetch.ts";
 
 // Extract the master m3u8 for a file code.
 async function resolveSavefiles(code: string): Promise<string | null> {
@@ -49,21 +50,22 @@ export async function handleSavefiles(code: string, selfBase: string): Promise<R
   if (!master) return jsonError("could not resolve savefiles code", 502);
   const t0 = performance.now();
   try {
-    const r = await fetch(master, {
+    const { res: r, url: masterUrl } = await fetchAllowed(master, {
       headers: { "User-Agent": MOBILE_UA, "Referer": STREAMHLS_REFERER, "Origin": "https://streamhls.to" },
       signal: AbortSignal.timeout(12000),
-    });
+    }, isAllowedMaster);
     if (!r.ok) {
       logErr("savefiles", `master FAIL ${code}: → ${r.status} (${ms(t0)})`);
       return jsonError(`upstream ${r.status}`, 502);
     }
     const text = await r.text();
     log("savefiles", `master ${code}: → ${r.status}, ${text.length}B reescrito (${ms(t0)})`);
-    return cors(rewriteM3u8(text, master, selfBase, STREAMHLS_REFERER), {
+    return cors(rewriteM3u8(text, masterUrl, selfBase, STREAMHLS_REFERER), {
       headers: { "Content-Type": "application/vnd.apple.mpegurl", "Cache-Control": "no-cache" },
     });
   } catch (e) {
     logErr("savefiles", `master THROW ${code}: → ${errText(e)} (${ms(t0)})`);
+    if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
     return jsonError(String(e), 502);
   }
 }

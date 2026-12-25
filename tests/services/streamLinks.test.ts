@@ -52,10 +52,10 @@ describe("paso común de enlaces (StreamLink → StreamObject)", () => {
   });
 
   it("(a) un embed idéntico de dos fuentes se extrae UNA vez", async () => {
-    const embed = "https://dood.example/e/abc123";
+    const embed = "https://dood.la/e/abc123";
     mocks.a.getStreams.mockResolvedValue([{ source: "aaa", url: embed }]);
     mocks.b.getStreams.mockResolvedValue([
-      { source: "bbb", url: "https://dood.example/d/abc123?x=1" },
+      { source: "bbb", url: "https://dood.la/d/abc123?x=1" },
     ]);
     mocks.resolveEmbed.mockResolvedValue([
       { kind: "direct", url: "https://relay/mp4?u=1", family: "dood", ext: "mp4" },
@@ -200,7 +200,7 @@ it("StreamLink con server: el título usa ese nombre", async () => {
   });
 
   it("un embed que lanza NO tumba la respuesta: su fila es externa y el otro se resuelve", async () => {
-    const good = "https://dood.example/e/good123";
+    const good = "https://dood.la/e/good123";
     const bad = "https://dsvplay.example/e/bad456";
     mocks.a.getStreams.mockResolvedValue([
       { source: "aaa", url: bad },

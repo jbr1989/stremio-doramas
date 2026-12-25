@@ -7,6 +7,7 @@ describe("classifyEmbedHost", () => {
     expect(classifyEmbedHost("https://bysevepoin.com/e/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://bysekoze.com/e/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://lulustream.com/e/abc123").verdict).toBe("external");
+    expect(classifyEmbedHost("https://lulu.st/e/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://primeload.co/embed/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://vk.com/video_ext.php?oid=1&id=2").verdict).toBe("external");
   });
@@ -27,6 +28,7 @@ describe("classifyEmbedHost", () => {
   });
 
   it("host fuera de la lista → unknown", () => {
+    expect(classifyEmbedHost("https://embedwish.xyz/e/abc").verdict).toBe("unknown");
     expect(classifyEmbedHost("https://item.link/abc").verdict).toBe("unknown");
     expect(classifyEmbedHost("https://example.com/x").verdict).toBe("unknown");
     expect(classifyEmbedHost("no es una url").verdict).toBe("unknown");
@@ -34,7 +36,7 @@ describe("classifyEmbedHost", () => {
 
   it("isDoodHost: familia Dood resoluble, sin subcadenas", () => {
     for (const h of ["do7go.com", "playmogo.com", "dood.la", "doodstream.com", "ds2play.com", "dsvplay.com", "https://dood.la/e/abc"]) expect(isDoodHost(h)).toBe(true);
-    for (const h of ["dood-evil.com", "evildood.example", "dood.attacker.com", "evil-dood.com", "streamwish.to", "cloudatacdn.com"]) expect(isDoodHost(h)).toBe(false);
+    for (const h of ["dood-evil.com", "evildood.example", "dood.attacker.com", "evil-dood.com", "dood.xyz", "streamwish.to", "cloudatacdn.com"]) expect(isDoodHost(h)).toBe(false);
   });
 
   it("isChallengeHost: dominio exacto o subdominio", () => {

@@ -176,7 +176,7 @@ flowchart TD
   E --> F["mapLimit(embeds, 2, addEmbedStreams)"]
   F --> G["addEmbedStreams(embed, ...)"]
   G --> G1{"host del embed"}
-  G1 -->|STREAMWISH_HOSTS_RE| G2["denoBase/streamwish?url=embed"]
+  G1 -->|isStreamwishHost| G2["denoBase/streamwish?url=embed"]
   G1 -->|isDoodHost| G3["extractDood()<br/>denoBase/mp4?url=...&r=origin"]
   G1 -->|savefiles / streamhls| G4["extractSavefiles()<br/>denoBase/savefiles?code=..."]
   G1 -->|mp4upload / hexload| G6["extractMp4upload / extractHexload"]

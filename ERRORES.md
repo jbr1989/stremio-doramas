@@ -117,8 +117,9 @@ Ver arriba (arreglado en la temporada; la meta sigue en temporada 1).
 ### E-18
 **Allowlists por subcadena.** Estado: **parcial**.
 - **Arreglado** (commit `5441445`): `/hls`, `/mp4` y el host de `/streamwish` en `deno/fetch.ts` usan `famRe`, que exige que el token empiece etiqueta y el host acabe en `.<tld>`. `evildood.example` y `dood.attacker.com` ya no pasan.
-- **Pendiente:** las redirecciones siguen seguidas (`redirect: "follow"` en `deno/fetch.ts`, líneas 113, 130, 202, 322 y 358). Un host permitido puede redirigir a cualquier destino. Propuesta: `redirect: "manual"` o revalidar la URL final.
-- **Residual:** `famRe` sigue aceptando dominios propios tipo `dood-algo.com`. Los regex del Worker (`src/lib/hosts.ts`) siguen sin anclar porque se aplican a URLs completas.
+- **Arreglado** (2026-12-25): `/hls`, el embed de StreamWish y los masters de StreamWish, Morencius y savefiles validan cada redirección con `fetchAllowed` (`deno/safeFetch.ts`).
+- **Pendiente:** `/fetch`, `/mp4`, el master de VOE y las páginas iniciales de Morencius y savefiles siguen redirecciones sin revalidar.
+- **Arreglado** (2026-12-25): eliminado `famRe`. `shared/hosts.ts` y `shared/stream-hosts.ts` usan dominios exactos; `dood-algo.com` o `streamwish.xyz` ya no pasan.
 
 ### E-19
 **`isZudrama` cablea `.top`.** `src/sources/kiss/kisskhorg.ts` detecta `zudrama\.top` literal. Si el CDN cambia de TLD, el stream va directo y muere con 403. Propuesta: `zudrama\.[a-z]+` o la allowlist compartida de `/mp4`.

@@ -31,20 +31,6 @@ describe("hosts", () => {
   });
 
 });
-// Regresión: la allowlist de Deno ancla por etiqueta (mismo helper famRe).
-describe("allowlist anclada de deno/fetch.ts", () => {
-  const famRe = (tokens: string) => new RegExp(`(^|[.-])(?:${tokens})[a-z0-9-]*\\.[a-z]+$`, "i");
-  it("acepta familias reales y rechaza substrings", () => {
-    expect(famRe("dood").test("dood.stream")).toBe(true);
-    expect(famRe("dood").test("edge2-dood.watch")).toBe(true);
-    expect(famRe("dood").test("evildood.example")).toBe(false);
-    expect(famRe("dood").test("dood.attacker.com")).toBe(false);
-    expect(famRe("cdn-tnmr").test("cdn-tnmr.org")).toBe(true);
-    expect(famRe("cdn-tnmr").test("x.cdn-tnmr.attacker.com")).toBe(false);
-    expect(famRe("zudrama").test("hlsz.zudrama.top")).toBe(true);
-    expect(famRe("zudrama").test("zudrama.attacker.top")).toBe(false);
-  });
-});
 
 describe("isEmbedShape", () => {
   it("reconoce /e/, /embed/ y /videoembed/ con código", () => {
