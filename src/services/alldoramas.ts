@@ -63,14 +63,16 @@ function validMetas(res: { metas?: any[] } | null | undefined): any[] {
 }
 
 /** Clave de dedup: cleanTitle ya limpia "Ver", "subtitulado", colas del tema;
- * aquí se baja a minúsculas sin acentos ni puntuación. Los ids de dedup NO
+ * aquí se baja a minúsculas sin acentos ni puntuación. Conserva las letras de
+ * cualquier alfabeto: sin ellas "도깨비" quedaba vacío y se descartaba, y
+ * "사랑 2" y "기생충 2" compartían la clave "2". Los ids de dedup NO
  * se usan (cada fuente nombra con slugs propios — la inversión del slugmap). */
 function normKey(name: string): string {
   return cleanTitle(name)
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "");
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 }
 
 /** Ítems [from, to) del flujo local de una fuente. Traduce el tramo a las
@@ -127,8 +129,10 @@ function mergeRoundRobin(lists: any[][], limit: number): any[] {
         if (!winner.poster && meta.poster) winner.poster = meta.poster;
         continue;
       }
-      seen.set(key, meta);
-      out.push(meta);
+      // Copia: el póster prestado no debe modificar el objeto de la fuente.
+      const own = { ...meta };
+      seen.set(key, own);
+      out.push(own);
       if (out.length >= limit) break;
     }
   }

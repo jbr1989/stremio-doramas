@@ -81,8 +81,6 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 |---|---|---|---|
 
 
-| S3 | winner.poster mutado sobre el objeto que devuelve la fuente | REAL (bajo) | src/services/alldoramas.ts:127 |
-
 ---
 
 ## 5. Fuentes y extractores
