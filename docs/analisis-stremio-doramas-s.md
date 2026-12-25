@@ -89,8 +89,6 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 |---|---|---|---|
 
 
-| F10 | /debug-extractor pasa la URL del usuario a fetchHtml y de ahí a proxies públicos. Solo URLs públicas de Dood, con filtro de familia | REAL-MITIGADO | src/lib/fetchHtml.ts:146-150; src/debug/extractor.ts:103-106, 150; shared/stream-hosts.ts:118-131 |
-| F11 | debug/extractor.ts:70 genera denoUrl con /embed (informativo) | REAL, solo debug | src/debug/extractor.ts:70 |
 | F12 | doramaexpress: HOST_FAMILY_RE sin anclar. Dos frenos: entryForHost (anclado por dominio) y el probe de Deno. Peor caso: una fila externalUrl con host ajeno | REAL-MITIGADO (bajo) | src/sources/doramaexpress.ts:11-12, 81; shared/stream-hosts.ts:88-95; src/lib/extractors.ts:432-439 |
 | F13 | doramaexpress escanea todas las URLs del HTML. Amplía candidatos del punto anterior, sin impacto propio | NO REAL (ruido) | src/sources/doramaexpress.ts:80-82, 93-94 |
 | F14 | tudorama.ts:126 usa includes sin anclar sobre item.url. El valor viene de la respuesta AJAX del propio sitio, no de un usuario. Requiere comprometer tudorama.com | NO REAL (no explotable desde fuera) | src/sources/dooplay/tudorama.ts:101-105, 116, 126-128 |

@@ -3,7 +3,7 @@ import { isStreamwishHost } from "../../shared/hosts";
 import { Env } from "../lib/types";
 import { json } from "../lib/http";
 import { browserRenderingReady } from "../lib/render";
-import { denoBaseFromEnv } from "../lib/hosts";
+import { relayBaseFromEnv } from "../lib/hosts";
 import { extractDriveStream } from "../lib/drive";
 import {
   extractSavefiles,
@@ -30,7 +30,7 @@ import { CHROME_UA } from "../lib/http";
 type DebugExtractor = {
   name: string;
   /** ¿Corresponde este embed a esta familia? */
-  match: (embedUrl: string) => boolean;
+  match: (embed: URL) => boolean;
   /** Ejecuta el extractor; extras específicos se devuelven aquí y se
    *  integran en la respuesta. streamUrl es el campo canónico. */
   run: (
@@ -43,22 +43,16 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "savefiles",
     // savefiles.com y su espejo streamhls.to: HLS firmado por POST a /dl.
-    match: (u) => /savefiles\.com|streamhls\.to/i.test(u),
+    match: (u) => /(^|\.)(savefiles\.com|streamhls\.to)$/i.test(u.hostname),
     run: async (testUrl) => ({ streamUrl: await extractSavefiles(testUrl) }),
   },
   {
     name: "streamwish",
     // Mirrors de StreamWish: el relay Deno (/embed) decide la familia.
-    match: (u) => {
-      try {
-        return isStreamwishHost(new URL(u).hostname);
-      } catch {
-        return false;
-      }
-    },
+    match: (u) => isStreamwishHost(u.hostname),
     run: async (testUrl, env) => {
       const streamUrl = await extractStreamwish(testUrl);
-      const denoBase = denoBaseFromEnv(env);
+      const denoBase = relayBaseFromEnv(env);
       return {
         streamUrl,
         denoUrl: denoBase
@@ -70,7 +64,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   },
   {
     name: "drive",
-    match: (h) => h === "drive.google.com",
+    match: (u) => u.hostname === "drive.google.com",
     run: async (testUrl) => {
       const streamUrl = await extractDriveStream(testUrl);
       return { streamUrl, denoUrl: null, ipBound: false };
@@ -78,7 +72,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   },
   {
     name: "mixdrop",
-    match: (u) => mediaflowHostForEmbed(u)?.host === "Mixdrop",
+    match: (u) => mediaflowHostForEmbed(u.href)?.host === "Mixdrop",
     run: async (testUrl, env) => {
       const streamUrl = await extractMixdrop(testUrl);
       const mf = mediaflowFromEnv(env);
@@ -95,11 +89,11 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "dood",
     // Familia Dood (do7go/playmogo/dood.*): MP4 progresivo vía pass_md5.
-    match: (u) => isDoodHost(u),
+    match: (u) => isDoodHost(u.hostname),
     run: async (testUrl, env) => {
       const { extractDood } = await import("../lib/extractors");
       const mp4 = await extractDood(testUrl, env);
-      const denoBase = denoBaseFromEnv(env);
+      const denoBase = relayBaseFromEnv(env);
       const mf = mediaflowFromEnv(env);
       const origin = (() => {
         try {
@@ -128,13 +122,13 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
 
 /** Elige el extractor para un embed por familia de hostname. */
 function debugExtractorFor(testUrl: string): DebugExtractor | null {
-  let host: string;
+  let embed: URL;
   try {
-    host = new URL(testUrl).hostname;
+    embed = new URL(testUrl);
   } catch {
     return null; // URL inválida: ni intentamos dispatch
   }
-  return DEBUG_EXTRACTORS.find((e) => e.match(host)) || null;
+  return DEBUG_EXTRACTORS.find((e) => e.match(embed)) || null;
 }
 
 export async function debugExtractor(
@@ -153,7 +147,7 @@ export async function debugExtractor(
     return json({
       error:
         `No extractor matches hostname "${host}" ` +
-        "(supported families: savefiles, streamwish, mixdrop, dood)",
+        "(supported families: savefiles, streamwish, drive, mixdrop, dood)",
       testUrl,
       host,
     });

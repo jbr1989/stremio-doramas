@@ -163,11 +163,13 @@ Autodetecta la familia del extractor y la ejecuta:
 |---|---|
 | savefiles | `savefiles.com`, `streamhls.to` |
 | streamwish | `isStreamwishHost` (`shared/hosts.ts`: streamwish.to, embedwish.com, swishsrv.com, luluvdo.com) |
+| drive | `drive.google.com` |
 | mixdrop | `isMixdropHost` (`shared/hosts.ts`: mixdrop.top, mixdrop.co, m1xdrop.bz) |
 | dood | `isDoodHost` (`shared/stream-hosts.ts`: do7go.com, playmogo.com, dood.la, dood.wf, doodstream.com, ds2play.com, dsvplay.com) |
 
 Devuelve `streamUrl` + extras (`proxyUrl`, `denoUrl`, `ipBound`). Añadir una
 familia = una entrada en la tabla `DEBUG_EXTRACTORS`, no una ruta nueva.
+`denoUrl` y `proxyUrl` salen `null` si `RELAY_ENABLED` no es `true`.
 
 ### `GET /catalog-all?source=`
 

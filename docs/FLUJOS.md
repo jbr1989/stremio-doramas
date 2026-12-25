@@ -249,7 +249,7 @@ flowchart TD
     F1 --> F2["regex mp4/mkv/m3u8/ts en HTML"]
   end
   subgraph D6["/debug-extractor?url="]
-    G1["debugExtractor → DEBUG_EXTRACTORS.match(url)"] --> G2["savefiles / streamwish / mixdrop / dood .run()"]
+    G1["debugExtractor → DEBUG_EXTRACTORS.match(url)"] --> G2["savefiles / streamwish / drive / mixdrop / dood .run()"]
   end
 ```
 

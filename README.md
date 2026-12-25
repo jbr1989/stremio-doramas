@@ -226,7 +226,7 @@ Verificación: `npx tsc --noEmit` (cubre `src/` y `tests/`) y `npm test` (Vitest
 - `https://<tu-worker>.workers.dev/debug` — configuración y avisos; con `?check=1` comprueba KV, TMDB y Deno
 - `/debug-extract?id=<stream-id>` — fan-out de streams para un episodio concreto (streams crudos)
 - `/debug-extractor?url=<embed>` — prueba un extractor individual autodetectado por la URL del embed
-  (familias: savefiles/streamhls, streamwish y sus mirrors, mixdrop, dood — do7go/playmogo/dood.*).
+  (familias: savefiles/streamhls, streamwish y sus mirrors, drive, mixdrop, dood — do7go/playmogo/dood.*).
   Devuelve `extractor/testUrl/streamUrl/ms` más extras por familia (`proxyUrl`, `denoUrl`+`ipBound`,
   `browserRendering`). Los `externalUrl` (🌐) no reproducen — solo HLS y MP4 cuentan
 - `/debug-host?url=<embed>` — trae la página de un embed y vuelca las URLs de medios
