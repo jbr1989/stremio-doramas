@@ -80,7 +80,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
 
-| S2 | hostByName: Map de módulo, limpiado en cada extractEmbeds. El clear y el set son síncronos tras el await, así que la ventana es mínima. Peor caso: la etiqueta de servidor cae al hostname | REAL-MITIGADO | src/sources/dooplay/tudorama.ts:148-157, 389; base.ts:164-168; services/streams.ts:254 |
+
 | S3 | winner.poster mutado sobre el objeto que devuelve la fuente | REAL (bajo) | src/services/alldoramas.ts:127 |
 
 ---

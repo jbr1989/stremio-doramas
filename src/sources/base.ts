@@ -27,6 +27,12 @@ export interface SourceEpisode {
 /** Info TMDB que usa el ensamblado del meta (retorno de fetchTmdb). */
 type TmdbInfo = NonNullable<Awaited<ReturnType<typeof fetchTmdb>>>;
 
+/** Embed con el nombre que el sitio da a su servidor (hook extractEmbeds). */
+export interface EmbedLink {
+  url: string;
+  server?: string;
+}
+
 /** Datos básicos de la ficha (retorno de parseMetaBasics). */
 export interface MetaBasics {
   name: string;
@@ -149,32 +155,25 @@ export abstract class SourceBase {
   /** Dónde vive el player del episodio. */
   protected abstract buildPageUrl(slug: string): string;
 
-  // Pista de servidor para el título externo (tudorama: nombre del server).
-  protected hostFor?(embed: string): string | undefined;
-
-  /** Lee el hook hostFor desde el paso común (SourceDef.serverHintOf). */
-  serverHintOf(embed: string): string | undefined {
-    return this.hostFor?.(embed);
-  }
-
-  /** Cómo leer los embeds del player (AJAX DooPlay, data-url, tokens…). */
+  /** Cómo leer los embeds del player (AJAX DooPlay, data-url, tokens…).
+   *  Si el sitio da nombre al servidor (tudorama), se devuelve junto a su URL;
+   *  sin nombre, el título externo usa el hostname. */
   protected abstract extractEmbeds(
     html: string,
     slug: string,
     env?: Env
-  ): Promise<string[]>;
+  ): Promise<(string | EmbedLink)[]>;
 
   async getStreams(rawId: string, env: Env): Promise<StreamLink[]> {
     const slug = this.parseId(rawId);
     const html = await this.fetchEpisodePage(slug, env);
     if (!html) return [];
     // Embeds sin extraer: el paso común (services/streams.ts) los resuelve una vez.
-    const embeds = (await this.extractEmbeds(html, slug, env)).filter(Boolean);
-    return embeds.map((url) => ({
-      source: this.prefix,
-      url,
-      server: this.serverHintOf(url),
-    }));
+    const embeds = await this.extractEmbeds(html, slug, env);
+    return embeds
+      .map((e): EmbedLink => (typeof e === "string" ? { url: e } : e))
+      .filter((e) => e.url)
+      .map(({ url, server }) => ({ source: this.prefix, url, server }));
   }
 
   // ─────────────────────────────────────────────────────────────────────────

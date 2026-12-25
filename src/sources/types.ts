@@ -22,8 +22,6 @@ export type SourceDef = {
   getCatalog: (extra: Record<string, string>, env?: Env) => Promise<CatalogResult>;
   getMeta: (id: string, tmdbKey: string, env?: Env) => Promise<MetaResult>;
   getStreams: (id: string, env: Env) => Promise<StreamLink[]>;
-  /** Pista de servidor para el título del enlace externo (tudorama: nombre del server). */
-  serverHintOf?: (embed: string) => string | undefined;
   /** id propio → epSlug canónico compartido entre fuentes (fan-out de
    *  streams; default SourceBase: quitar "{prefix}:"). Puede ser async
    *  (pandrama resuelve su video a "titulo-NxM" vía KV). */

@@ -213,7 +213,7 @@ export async function resolveStreamLinks(
       }
       const i = embedIdx++;
       for (const r of resolved[i] ?? []) {
-        add(embedObject(r, e, label, def?.serverHintOf, epSlug));
+        add(embedObject(r, e, label, epSlug));
       }
     } catch (err) {
       // Entrada malformada: se omite solo ella, el resto sigue.
@@ -231,7 +231,6 @@ function embedObject(
   r: EmbedResult,
   e: DedupedLink,
   label: string,
-  serverHintOf: ((embed: string) => string | undefined) | undefined,
   epSlug: string
 ): StreamObject {
   if (r.kind === "direct") {
@@ -251,7 +250,7 @@ function embedObject(
   return {
     externalUrl: e.link.url,
     name: `${label} 🌐`,
-    title: `🌐 ${e.link.server || hostFromEmbed(e.link.url, serverHintOf?.(e.link.url))} — ${label}`,
+    title: `🌐 ${e.link.server || hostFromEmbed(e.link.url)} — ${label}`,
   };
 }
 

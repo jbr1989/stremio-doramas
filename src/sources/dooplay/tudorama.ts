@@ -6,7 +6,7 @@ import {
   imgFromTag,
 } from "./parser";
 import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../../lib/slugmap";
-import { MetaBasics, SourceBase, SourceCard, SourceEpisode } from "../base";
+import { EmbedLink, MetaBasics, SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const TUDORAMA_BASE = "https://tudorama.com";
 const TUDORAMA_LABEL = "TuDorama";
@@ -70,11 +70,11 @@ class TudoramaSource extends SourceBase {
     html: string,
     slug: string,
     _env?: Env
-  ): Promise<string[]> {
+  ): Promise<EmbedLink[]> {
     const postId = html.match(/data-id=["'](\d+)["']/i)?.[1];
     const nonce = html.match(/data-nonce=["']([a-z0-9]+)["']/i)?.[1];
 
-    let serverItems: { url: string; name: string; type: string }[] = [];
+    let serverItems: EmbedLink[] = [];
 
     if (postId && nonce) {
       try {
@@ -100,8 +100,7 @@ class TudoramaSource extends SourceBase {
           if (Array.isArray(data)) {
             serverItems = data.map((item) => ({
               url: item.url || item.link || "",
-              name: item.name || item.server || "server",
-              type: item.type || "embed",
+              server: item.name || item.server || undefined,
             }));
           }
         }
@@ -115,12 +114,12 @@ class TudoramaSource extends SourceBase {
       for (const m of html.matchAll(
         /https?:\/\/cdn\.tudorama\.com\/stream\/[^\s"']+/gi
       )) {
-        serverItems.push({ url: m[0], name: "server", type: "embed" });
+        serverItems.push({ url: m[0] });
       }
     }
 
     // Wrappers cdn.tudorama.com/stream/ → resolve iframe.src real
-    const resolvedEmbeds = await Promise.all(
+    return Promise.all(
       serverItems.map(async (item) => {
         let embedUrl = item.url;
         if (embedUrl.includes("cdn.tudorama.com/stream/")) {
@@ -141,20 +140,9 @@ class TudoramaSource extends SourceBase {
             // keep original
           }
         }
-        return { ...item, embedUrl };
+        return { url: embedUrl, server: item.server };
       })
     );
-
-    hostByName.clear();
-    for (const item of resolvedEmbeds) {
-      if (item.embedUrl) hostByName.set(item.embedUrl, item.name);
-    }
-    return resolvedEmbeds.map((item) => item.embedUrl).filter(Boolean);
-  }
-
-  // hostFallback del título external: nombre del server tema corvus.
-  protected override hostFor(embed: string): string | undefined {
-    return hostByName.get(embed);
   }
 
   // ── Catálogo ──
@@ -384,9 +372,5 @@ class TudoramaSource extends SourceBase {
     );
   }
 }
-
-// (la firma de extractEmbeds/hostFor es por-embed; el nombre se conoce solo
-// dentro del AJAX del episodio).
-const hostByName = new Map<string, string>();
 
 export const tudoramaSource = new TudoramaSource();
