@@ -370,7 +370,7 @@ class TudoramaSource extends SourceBase {
             if (seen.has(rawSlug)) continue;
             seen.add(rawSlug);
             episodes.push({
-              epSlug: `${m[1]}-1x${m[3]}`,
+              epSlug: `${m[1]}-${m[2]}x${m[3]}`,
               s: parseInt(m[2], 10),
               e: parseInt(m[3], 10),
             });

@@ -31,7 +31,9 @@ Hallazgos de seguridad:
 | P5 | /cache-clear público: borra cualquier clave o toda la caché (DoS económico, no exfiltra datos) | REAL | src/index.ts:60-74, 105-127 |
 
 | P7 | Contraseña de mediaflow en el Location del 302 de Deno, tanto en /mp4 como en /embed con un host legítimo de mixdrop. El comentario dice "decisión explícita (ver CLAUDE.md / sesión)", pero CLAUDE.md no la documenta | REAL-CONDICIONAL (requiere el relay activo y MEDIAFLOW_URL en Deno; hoy el relay responde 503) | deno/routes/mp4.ts:16-34; deno/routes/mixdrop.ts:5-12; deno/pure.ts:135-147, 162-172 |
+
 | P8 | Contraseña de mediaflow en la query de los streams que llegan al cliente. Decisión declarada en el código ("el cliente Stremio lo ignora"), no verificada en vivo. La base es LAN | REAL-MITIGADO | src/lib/mediaflow.ts:19-22, 26-27, 36, 47; src/lib/extractors.ts:382-390 |
+
 | P9 | TMDB api_key en la URL del log de netFetch (completa en imdb.ts:75; en tmdb/client.ts:98 se corta según el largo del path). Solo visible con acceso a los logs de la cuenta. Si se ha expuesto, rotar | REAL-MITIGADO | src/lib/tmdb/client.ts:98; src/lib/identity/imdb.ts:75, 86, 94, 215; src/lib/http.ts:30-35, 52-59; wrangler.toml:9-14 |
 
 P1 está comprobado en producción. P2 a P6 dependen del despliegue del Worker: quedarían rebajados si Cloudflare Access restringe las rutas (no visible en el repo).
@@ -40,7 +42,7 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| D1 | Tudorama: el rescate de slug fuerza temporada 1 (-1x). Para S2 o superior abre el episodio de S1 si existe. Solo afecta al rescate (página pedida vacía o 404), no a todas las peticiones de S2. Se guarda 24 h el mapa de slugs; los streams, 30 min | REAL, comprobado en vivo: en 4 de 5 series la URL forzada existe (signal-s2x7 → signal-s1x7) | src/sources/dooplay/tudorama.ts:373, 36-42; src/lib/slugmap.ts:25-30, 117-128 |
+
 | D2 | Pandrama: results[0] en el rescate por slug no valida el título; solo se comprueba best?.id. Puede devolver el video de otra serie con el mismo SxE | REAL en el código, no reproducido: las series ausentes probadas dieron 0 resultados | src/sources/pandrama.ts:311-329 |
 | D3 | Yandispoiler: searchSeries solo consulta variants[0]. titleMatch genera normalmente 1-2 variantes y la segunda no se usa | REAL (impacto bajo-medio) | src/sources/yandispoiler.ts:95-98; src/lib/titleMatch.ts:61-75 |
 | D4 | Doramasyt: fallback de 32 episodios (1..32) solo cuando falla el AJAX o no hay cookie/csrf. Si la base del fallback viene de otra serie, apunta a otra serie | REAL-CONDICIONAL | src/sources/doramasyt.ts:194, 200-205, 213-224, 480-511 |
