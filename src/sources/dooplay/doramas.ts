@@ -204,7 +204,7 @@ class DoramaDooPlaySource extends SourceBase {
     return resolveEpisodeSlug(
       {
         site: this.cfg.prefix,
-        searchSeries: (title) =>
+        searchSeries: (title, onFail) =>
           (async () => {
             const slugs = new Set<string>();
             // El LIKE de WP matchea por frase: la frase completa a veces no está
@@ -215,7 +215,10 @@ class DoramaDooPlaySource extends SourceBase {
                 `${this.base}/?s=${encodeURIComponent(v)}`,
                 env,
                 { minLen: 400, proxyTimeoutMs: 12000 }
-              ).catch(() => "");
+              ).catch((e) => {
+                onFail(e);
+                return "";
+              });
               for (const m of html.matchAll(/\/tvshows\/([a-z0-9-]+)\//gi))
                 slugs.add(m[1]);
             }
@@ -227,7 +230,7 @@ class DoramaDooPlaySource extends SourceBase {
               `${this.base}/tvshows/${seriesSlug}/`,
               env,
               { minLen: 400, proxyTimeoutMs: 12000 }
-            ).catch(() => "");
+            );
             const episodes: { s: number; e: number; epSlug: string }[] = [];
             const seen = new Set<string>();
             for (const m of html.matchAll(

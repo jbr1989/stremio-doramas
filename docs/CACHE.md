@@ -56,7 +56,8 @@ Convenciones:
 | `seriesmap:v2:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío ni la lista de episodios es incompleta | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
 | `seriesmap:v2nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,75 | No se escribe si la búsqueda lanzó error/timeout. |
 | `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
-| `epmap:v1nx:{site}:{title}` | — | — | **Nunca se escribe actualmente** | El código la **lee** (`if (neg) return null`) pero no hay ningún `cacheSet` con `negKey`. Documentarla como inerte. |
+| `epmap:v1nx:{site}:{title}` | `true` (el sitio no tiene la serie) | **1 h** (`EP_NEG_TTL`) | `resolveEpisodeSlug`, si todas las búsquedas respondieron y no hubo candidato ≥ 0,75 | No se escribe con error de red. |
+| `epmap:v1nx:{site}:{title}:{SxE}` | `true` (tiene la serie, pero no ese episodio) | **1 h** (`EP_NEG_TTL`) | `resolveEpisodeSlug`, si la lista de episodios vino completa | No se escribe si la lista está vacía o incompleta (en `dsub`, nunca). |
 
 **Ejemplos**
 
@@ -67,7 +68,8 @@ Convenciones:
 - `seriesmap:v2nx:dflix:tt:tt8242904` → `true`
 - `epmap:v1:dsub:light shop entre la vida y la muerte` →
   `{"1x1":"light-shop-1x1","1x2":"light-shop-1x2",...,"1x8":"light-shop-1x8"}`
-- `epmap:v1nx:dsub:light shop entre la vida y la muerte` → (no se escribe; si existiera, `true`)
+- `epmap:v1nx:dsub:light shop entre la vida y la muerte` → `true`
+- `epmap:v1nx:dyt:light shop entre la vida y la muerte:1x9` → `true`
 
 ## 3. TMDB (`src/lib/tmdb/client.ts`, `src/lib/tmdb/match.ts`, `src/lib/tmdb/catalog.ts`)
 
@@ -148,7 +150,8 @@ Convenciones:
 - `imdb:v3`: objeto vacío con `name: ""`.
 - `stream:v5`: no se escribe si no hay streams reales.
 - `catalog:`: no se escribe si no hay metas.
-- `epmap:v1nx`: declarada y leída, sin escritura.
+- `epmap:v1nx`: `true` 1 h, por serie o por episodio, solo con ausencia
+  confirmada. Error, timeout o lista vacía/incompleta → no.
 
 ## 7. Invalidez y diagnóstico
 

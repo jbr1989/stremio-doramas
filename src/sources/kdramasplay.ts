@@ -61,9 +61,14 @@ export class KplaySource extends YandiSource {
   ): Promise<string | null> {
     const restSearch = async (
       kw: string,
-      nonce: string
+      nonce: string,
+      onFail: (reason: unknown) => void
     ): Promise<string[]> => {
-      if (!kw.trim() || !nonce) return [];
+      if (!kw.trim()) return [];
+      if (!nonce) {
+        onFail("kplay: página de búsqueda sin nonce");
+        return [];
+      }
       try {
         const r = await netFetch(
           "kplaysearch",
@@ -79,10 +84,15 @@ export class KplaySource extends YandiSource {
             signal: AbortSignal.timeout(8000),
           }
         );
-        if (!r.ok) return [];
-        const data: unknown = await r.json().catch(() => null);
-        if (!data || typeof data !== "object" || "error" in (data as object))
+        if (!r.ok) throw new Error(`kplay search: HTTP ${r.status}`);
+        const data: unknown = await r.json();
+        if (!data || typeof data !== "object")
+          throw new Error("kplay search: respuesta inesperada");
+        if ("error" in data) {
+          if (data.error !== "no_posts")
+            throw new Error(`kplay search: ${data.error}`);
           return [];
+        }
         const slugs: string[] = [];
         for (const v of Object.values(
           data as Record<string, { url?: string }>
@@ -91,7 +101,8 @@ export class KplaySource extends YandiSource {
           if (m) slugs.push(m[1]);
         }
         return [...new Set(slugs)];
-      } catch {
+      } catch (e) {
+        onFail(e);
         return [];
       }
     };
@@ -99,7 +110,7 @@ export class KplaySource extends YandiSource {
     return resolveEpisodeSlug(
       {
         site: this.prefix,
-        searchSeries: (title) =>
+        searchSeries: (title, onFail) =>
           (async () => {
             const variants = searchVariants(title);
             const html = await fetchHtml(
@@ -117,7 +128,7 @@ export class KplaySource extends YandiSource {
             const nonce =
               html.match(/"nonce":"([a-f0-9]{10})"/)?.[1] || "";
             for (const v of variants) {
-              slugs.push(...(await restSearch(v, nonce)));
+              slugs.push(...(await restSearch(v, nonce, onFail)));
             }
             return [...new Set(slugs)];
           })(),

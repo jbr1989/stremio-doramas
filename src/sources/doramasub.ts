@@ -314,7 +314,7 @@ class DoramaSubSource extends SourceBase {
     return resolveEpisodeSlug(
       {
         site: this.prefix,
-        searchSeries: (title) =>
+        searchSeries: (title, onFail) =>
           (async () => {
             const slugs = new Set<string>();
             for (const v of searchVariants(title)) {
@@ -328,12 +328,17 @@ class DoramaSubSource extends SourceBase {
                   const card = parseFeedEntryCard(entry);
                   if (card) slugs.add(card.slug);
                 }
-              } catch {}
+              } catch (e) {
+                onFail(e);
+              }
             }
             return [...slugs];
           })(),
-        fetchEpisodes: (seriesSlug) =>
+        fetchEpisodes: (seriesSlug, onFail) =>
           (async () => {
+            // listEpisodes oculta los fallos del feed: la lista puede estar
+            // cortada, así que nunca prueba que falte un episodio.
+            onFail("lista sin garantía de estar completa");
             const metaRes = await this.getMeta(`dsub:${seriesSlug}`, "", env);
             const episodes: { s: number; e: number; epSlug: string }[] = [];
             const meta = metaRes?.meta as any;

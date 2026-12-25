@@ -40,24 +40,31 @@ export async function fetchWithSlugRescue(
 //   buscar la serie por título en el sitio → raspar su lista de episodios →
 //   devolver el epSlug del SxE pedido. Cachea el mapa completo de la serie en
 //   KV (TTL 24h), así los episodios siguientes salen de 1 lectura de KV sin
-//   fetches. Fallo definivo → cache negativa (1h); timeouts y errores de red
-//   NO la escriben (página lenta ≠ serie inexistente).
+//   fetches. Ausencia confirmada → cache negativa (1h): por serie si el sitio
+//   no la tiene, por episodio si la tiene sin ese SxE. Timeouts, errores de
+//   red y listas vacías o incompletas NO la escriben.
 //
 // Es genérico e inyectado (SiteAdapter) para evitar imports circulares: los
 // adapters viven en kdramasplay.ts (kplay) y doramas.ts (dplay).
+
+/** Avisa de un fallo parcial: el resultado sirve si trae lo pedido, pero su
+ *  ausencia no prueba nada y no se cachea. */
+type OnFail = (reason: unknown) => void;
 
 interface SiteAdapter {
   /** id estable para las claves KV */
   site: string;
   /** buscar la serie por título; devuelve slugs de serie candidatos */
-  searchSeries: (title: string) => Promise<string[]>;
+  searchSeries: (title: string, onFail: OnFail) => Promise<string[]>;
   /** raspar la página de serie; devuelve su lista de episodios */
   fetchEpisodes: (
-    seriesSlug: string
+    seriesSlug: string,
+    onFail: OnFail
   ) => Promise<{ s: number; e: number; epSlug: string }[]>;
 }
 
 const EP_MAP_TTL = 24 * 3600; // 24 h
+const EP_NEG_TTL = 3600; // 1 h
 const RESOLVE_BUDGET_MS = 12000;
 
 const TIMEOUT_SENTINEL = Symbol("timeout"); // resolución no terminó a tiempo
@@ -84,19 +91,22 @@ export async function resolveEpisodeSlug(
   const title = titleFromEpSlug(epSlug);
   const mapKey = `epmap:v1:${adapter.site}:${title}`;
   const negKey = `epmap:v1nx:${adapter.site}:${title}`;
+  const epNegKey = `${negKey}:${sxEKey}`;
 
   if (kv) {
     const cached = (await cacheGet(mapKey, kv)) as
       | Record<string, string>
       | null;
     if (cached && cached[sxEKey]) return cached[sxEKey];
-    const neg = (await cacheGet(negKey, kv)) as boolean | null;
-    if (neg) return null;
+    const negs = await Promise.all([cacheGet(negKey, kv), cacheGet(epNegKey, kv)]);
+    if (negs.some(Boolean)) return null;
   }
 
   const work = (async (): Promise<string | null | typeof ERROR_SENTINEL> => {
     const tokens = titleTokens(title);
-    const candidates = await adapter.searchSeries(title);
+    const failures: unknown[] = [];
+    const onFail: OnFail = (reason) => failures.push(reason);
+    const candidates = await adapter.searchSeries(title, onFail);
     let best: string | null = null;
     let bestScore = 0;
     for (const c of candidates) {
@@ -107,19 +117,24 @@ export async function resolveEpisodeSlug(
       }
     }
     if (!best || bestScore < SERIES_SCORE_MIN) {
-      // Resultado limpio ("no está en este sitio") → sí aplica neg cache.
+      // Con alguna búsqueda fallida no se sabe si la serie está: es un error.
+      if (failures.length > 0) throw failures[0];
       console.log(
         `[slugmap] ${adapter.site}: sin candidato para "${title}" (mejor=${bestScore.toFixed(2)})`
       );
+      await cacheSet(negKey, true, EP_NEG_TTL, kv);
       return null;
     }
-    const episodes = await adapter.fetchEpisodes(best);
+    failures.length = 0;
+    const episodes = await adapter.fetchEpisodes(best, onFail);
     const map: Record<string, string> = {};
     for (const ep of episodes) map[`${ep.s}x${ep.e}`] = ep.epSlug;
     if (!map[sxEKey]) {
       console.log(
         `[slugmap] ${adapter.site}: serie "${best}" sin episodio ${sxEKey} (${episodes.length} eps)`
       );
+      if (episodes.length > 0 && failures.length === 0)
+        await cacheSet(epNegKey, true, EP_NEG_TTL, kv);
       return null;
     }
     if (Object.keys(map).length > 0)

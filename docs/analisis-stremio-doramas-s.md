@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C1 | epmap:v1nx (negativa de 1 h) documentada en CLAUDE.md y slugmap.ts, nunca escrita. El positivo de 24 h sí se escribe. Coste: 1 búsqueda y listado de serie por petición, hasta 12 s | REAL (coste, no resultado erróneo; raro, solo tras 404) | src/lib/slugmap.ts:87, 94-95 (solo lectura), 110-128, 127 (único cacheSet), 144-145 |
 | C2 | getImdbSeries escribe un objeto vacío 30 días cuando falla la red o Cinemeta responde no-ok. No distingue "no es serie" de "error". Un fallo transitorio deja un tt como inexistente 30 días | REAL (raro) | src/lib/identity/imdb.ts:126-128, 133-163, 176-185 (TTL en :43); src/lib/identity/seriesIdentity.ts:117-122 |
 | C3 | Títulos sin letras latinas: normTitle devuelve "" y la clave tmdb:find:v2:: se comparte. missing se devuelve sin mirar applies, así que un CJK del mismo año queda 24 h en missing. applies es true con matchTitle vacío | REAL-CONDICIONAL (títulos sin [a-z0-9]) | src/lib/tmdb/match.ts:131-133, 180-184, 234-240; src/lib/tmdb/catalog.ts:67-68; src/lib/titleMatch.ts:26 |
 | C4 | {missing} se escribe en todas las claves, incluida la del título base. "X: sub2" queda 24 h en missing si "X: sub1" falló y la base no dio match. ok sí se protege (cachedForTitle recalcula) | REAL (acotado) | src/lib/tmdb/match.ts:131-140, 234-240, 373-377; src/services/catalogAll.ts:177 |
@@ -229,7 +228,6 @@ Documentación por corregir:
 
 - CLAUDE.md dice que la allowlist de /fetch está activa; está comentada. También lo dicen deno/README.md, docs/ENDPOINTS.md:234 y la cabecera de deno/fetch.ts.
 - CLAUDE.md dice que el Worker tiene 30 s de muro. Cloudflare no fija límite de duración en peticiones HTTP mientras el cliente siga conectado.
-- CLAUDE.md describe epmap:v1nx como activa; nunca se escribe (docs/CACHE.md:59 ya lo indica).
 
 ## 11. Orden de trabajo recomendado
 

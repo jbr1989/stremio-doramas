@@ -151,8 +151,10 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   de kplay también puede encontrar su episodio en doramaslat. Se reusa
   con `getKplayStreams`/`getDoramaStreams`. Cache: `epmap:v1:{site}:{titleKey}`
   (mapa `{SxE: epSlug}` de toda la serie, TTL 24h — episodios siguientes salen
-  de una lectura de KV) y cache negativa `epmap:v1nx:{site}:{titleKey}` (1h;
-  el timeout de resolución NO la escribe). Presupuesto: el resolve entero va
+  de una lectura de KV) y cache negativa de 1h: `epmap:v1nx:{site}:{titleKey}`
+  si el sitio no tiene la serie y `…:{SxE}` si solo falta ese episodio (error de
+  red, timeout o lista vacía/incompleta NO la escriben; los adapters avisan de
+  los fallos parciales con `onFail`). Presupuesto: el resolve entero va
   en carrera contra 12s y solo corre en el camino de fallo (404), así que el
   camino feliz no paga nada. doramasflix (`dflix`) SÍ participa, con un adapter
   propio NO-DooPlay: la búsqueda es su GraphQL `searchFullDoramas` (por nombre,

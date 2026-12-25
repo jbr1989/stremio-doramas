@@ -212,7 +212,7 @@ class DoramaYtSource extends SourceBase {
     return resolveEpisodeSlug(
       {
         site: this.prefix,
-        searchSeries: (title) =>
+        searchSeries: (title, onFail) =>
           (async () => {
             const slugs = new Set<string>();
             for (const v of searchVariants(title)) {
@@ -222,26 +222,27 @@ class DoramaYtSource extends SourceBase {
                   `${DORAMASYT_BASE}/buscar?q=${encodeURIComponent(v)}`,
                   env
                 );
-              } catch {
-                html = "";
+              } catch (e) {
+                onFail(e);
               }
               for (const m of html.matchAll(/\/dorama\/([a-z0-9-]+)/gi))
                 slugs.add(m[1]);
             }
             return [...slugs];
           })(),
-        fetchEpisodes: (seriesSlug) =>
+        fetchEpisodes: (seriesSlug, onFail) =>
           (async () => {
             const fichaUrl = `${DORAMASYT_BASE}/dorama/${seriesSlug}`;
             const { html, cookie, csrf } = await dytFichaWithCookie(
               fichaUrl,
               env
             );
-            const { caps } = await dytListEpisodes(html, seriesSlug, {
+            const { caps, incomplete } = await dytListEpisodes(html, seriesSlug, {
               cookie,
               csrf,
               referer: fichaUrl,
             });
+            if (incomplete) onFail("lista de episodios incompleta");
             return caps.map((c) => ({ s: 1, e: c.episodio, epSlug: c.slug }));
           })(),
       },

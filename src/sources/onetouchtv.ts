@@ -404,7 +404,7 @@ export class OneTouchSource extends SourceBase {
     return slugResolve(
       {
         site: this.prefix,
-        searchSeries: async (title) => {
+        searchSeries: async (title, onFail) => {
           const out: string[] = [];
           for (const variant of searchVariants(title)) {
             try {
@@ -420,6 +420,7 @@ export class OneTouchSource extends SourceBase {
               }
             } catch (e) {
               console.log(`[onetouch] search "${variant}" falló: ${e}`);
+              onFail(e);
             }
             // La frase completa con hits basta; las variantes cortas son
             // para el caso 0-hits.

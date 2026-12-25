@@ -105,7 +105,7 @@ export class YandiSource extends SourceBase {
     return resolveEpisodeSlug(
       {
         site: this.prefix,
-        searchSeries: async (title) => {
+        searchSeries: async (title, onFail) => {
           // En paralelo: el rescate entero tiene 12 s. El título completo va
           // primero en la lista, así que gana los empates de puntuación.
           const pages = await Promise.allSettled(
@@ -118,14 +118,13 @@ export class YandiSource extends SourceBase {
           );
           const slugs = new Set<string>();
           for (const p of pages) {
-            if (p.status === "rejected") continue;
+            if (p.status === "rejected") {
+              onFail(p.reason);
+              continue;
+            }
             for (const m of p.value.matchAll(/\/series\/([a-z0-9-]+)\//gi))
               slugs.add(m[1]);
           }
-          // Ninguna búsqueda respondió: es un fallo de red, no "no está".
-          const failed = pages.find((p) => p.status === "rejected");
-          if (failed && pages.every((p) => p.status === "rejected"))
-            throw (failed as PromiseRejectedResult).reason;
           return [...slugs];
         },
         fetchEpisodes: async (seriesSlug) => {
