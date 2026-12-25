@@ -406,9 +406,6 @@ class DoramaYtSource extends SourceBase {
     return `${DORAMASYT_BASE}/dorama/${slug}`;
   }
 
-  // parseMetaBasics → listEpisodesDyt (el hook no recibe poster, lo guardo aquí).
-  private sitePoster = "";
-
   // doramasyt no es DooPlay puro: el <h1> manda sobre og:title, el poster
   // puede venir de data-src /thumbs/imagen/ y la sinopsis de un <p> llano.
   protected override parseMetaBasics(html: string, slug: string) {
@@ -434,7 +431,7 @@ class DoramaYtSource extends SourceBase {
       .replace(/\s+/g, " ")
       .trim();
 
-    return { name, poster: (this.sitePoster = poster), description };
+    return { name, poster, description };
   }
 
   // Géneros de la ficha: badges del bloque lh-lg (server-rendered, base
@@ -480,7 +477,7 @@ class DoramaYtSource extends SourceBase {
         id: this.videoId({ slug: c.slug, s: 1, e: c.episodio }),
         season: 1,
         episode: c.episodio,
-        thumbnail: c.thumb || tmdb?.poster || this.sitePoster,
+        thumbnail: c.thumb || tmdb?.poster || basics.poster,
       })),
     });
     return incomplete ? { ...result, incomplete } : result;

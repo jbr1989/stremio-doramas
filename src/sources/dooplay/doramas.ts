@@ -6,10 +6,9 @@ import {
   dooplayEpisodeList,
   dooplayEpThumbs,
   genresFromDooPlay,
-  ogMetaFromHtml,
 } from "./parser";
 import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../../lib/slugmap";
-import { SourceBase, SourceCard, SourceEpisode } from "../base";
+import { MetaBasics, SourceBase, SourceCard, SourceEpisode } from "../base";
 
 interface DoramaSource {
   prefix: string;
@@ -160,13 +159,7 @@ class DoramaDooPlaySource extends SourceBase {
   }
 
   // ── Meta ──
-  private sitePoster = "";  // ogMetaFromHtml (default de la base) ya matchea el OpenGraph de estos
-  // sitios; solo capturamos el poster para el fallback thumb de episodios.
-  protected override parseMetaBasics(html: string, slug: string) {
-    const og = ogMetaFromHtml(html, slug);
-    this.sitePoster = og.poster;
-    return og;
-  }
+  // name/poster/description: ogMetaFromHtml (default de la base).
 
   // Géneros de la ficha: bloque sgeneros del tema (server-rendered, cada
   // sitio linkea su propia base: "genero"/"genre" — ver DoramaSource). Label
@@ -180,14 +173,16 @@ class DoramaDooPlaySource extends SourceBase {
   protected override listEpisodes(
     html: string,
     _slug: string,
-    tmdb: { poster?: string } | null
+    tmdb: { poster?: string } | null,
+    _env: Env | undefined,
+    basics: MetaBasics
   ): SourceEpisode[] {
     const thumbs = dooplayEpThumbs(html, this.base, "episodes", 220);
     return dooplayEpisodeList(html, "episodes").map((ep) => ({
       slug: ep.slug,
       s: ep.s,
       e: ep.e,
-      thumb: thumbs.get(ep.slug) || tmdb?.poster || this.sitePoster,
+      thumb: thumbs.get(ep.slug) || tmdb?.poster || basics.poster,
     }));
   }
 

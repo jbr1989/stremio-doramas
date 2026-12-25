@@ -3,7 +3,7 @@ import { fetchHtml } from "../lib/fetchHtml";
 import { cleanTitle, decodeEntities, toMetaPreview } from "../lib/html";
 import { genreSlug } from "../genres";
 import { resolveEpisodeSlug, searchVariants } from "../lib/slugmap";
-import { SourceBase, SourceEpisode } from "./base";
+import { MetaBasics, SourceBase, SourceEpisode } from "./base";
 
 const DORAMASUB_BASE = "https://www.doramasub.com";
 
@@ -186,11 +186,8 @@ class DoramaSubSource extends SourceBase {
       .replace(/\s+/g, " ")
       .trim();
 
-    return { name: (this.siteName = name), poster: (this.sitePoster = poster), description };
+    return { name, poster, description };
   }
-
-  private sitePoster = "";
-  private siteName = "";
 
   protected buildSeriesPageUrl(slug: string): string {
     return `${DORAMASUB_BASE}/${slug}.html`;
@@ -203,13 +200,14 @@ class DoramaSubSource extends SourceBase {
     html: string,
     _slug: string,
     tmdb: { poster?: string } | null,
-    env?: Env
+    env: Env | undefined,
+    basics: MetaBasics
   ): Promise<SourceEpisode[]> {
     const epMap = new Map<number, { slug: string; thumb: string }>();
 
     try {
       const feedUrl = `${DORAMASUB_BASE}/feeds/posts/default?alt=json&q=${encodeURIComponent(
-        this.siteName
+        basics.name
       )}&max-results=150`;
       const feedRes = await fetchHtml(feedUrl, env!);
       const feedData = JSON.parse(feedRes);
@@ -240,7 +238,7 @@ class DoramaSubSource extends SourceBase {
         if (!epMap.has(epNum)) {
           epMap.set(epNum, {
             slug: epSlug,
-            thumb: thumb || this.sitePoster,
+            thumb: thumb || basics.poster,
           });
         }
       }
@@ -255,7 +253,7 @@ class DoramaSubSource extends SourceBase {
       if (epNumM) {
         const epNum = parseInt(epNumM[1], 10);
         if (!epMap.has(epNum)) {
-          epMap.set(epNum, { slug: epSlug, thumb: this.sitePoster });
+          epMap.set(epNum, { slug: epSlug, thumb: basics.poster });
         }
       }
     }
@@ -266,7 +264,7 @@ class DoramaSubSource extends SourceBase {
         slug: ep.slug,
         s: 1,
         e: epNum,
-        thumb: ep.thumb || tmdb?.poster || this.sitePoster,
+        thumb: ep.thumb || tmdb?.poster || basics.poster,
       };
     });
   }

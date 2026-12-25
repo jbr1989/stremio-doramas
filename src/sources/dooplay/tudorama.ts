@@ -6,7 +6,7 @@ import {
   imgFromTag,
 } from "./parser";
 import { fetchWithSlugRescue, resolveEpisodeSlug, searchVariants } from "../../lib/slugmap";
-import { SourceBase, SourceCard, SourceEpisode } from "../base";
+import { MetaBasics, SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const TUDORAMA_BASE = "https://tudorama.com";
 const TUDORAMA_LABEL = "TuDorama";
@@ -221,8 +221,6 @@ class TudoramaSource extends SourceBase {
   }
 
   // ── Meta ──
-  private sitePoster = "";
-
   // Tema propio: og:title → <h1> → <title>; og:image → <picture> img;
   // og:description → p.hero__overview.
   protected override parseMetaBasics(html: string, slug: string) {
@@ -248,7 +246,7 @@ class TudoramaSource extends SourceBase {
       .replace(/\s+/g, " ")
       .trim();
 
-    return { name, poster: (this.sitePoster = poster), description };
+    return { name, poster, description };
   }
 
   // Géneros de la ficha: <li><a href="…/genres/{slug}/"> del sitio (las
@@ -264,7 +262,10 @@ class TudoramaSource extends SourceBase {
   // precede al href (task ≤ 420; imgFromTag del tema).
   protected override listEpisodes(
     html: string,
-    _slug: string
+    _slug: string,
+    _tmdb: unknown,
+    _env: Env | undefined,
+    basics: MetaBasics
   ): SourceEpisode[] {
     const episodes: { slug: string; s: number; e: number }[] = [];
     const seen = new Set<string>();
@@ -317,7 +318,7 @@ class TudoramaSource extends SourceBase {
       slug: ep.slug,
       s: ep.s,
       e: ep.e,
-      thumb: thumbs.get(ep.slug) || this.sitePoster,
+      thumb: thumbs.get(ep.slug) || basics.poster,
     }));
   }
 

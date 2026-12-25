@@ -79,7 +79,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| S1 | sitePoster en singletons compartidos entre peticiones (registry.ts instancia las fuentes una vez). Escritura y lectura con await entre medias: póster de fallback de otra serie | REAL (cosmético salvo D5) | src/sources/dooplay/doramas.ts:163-190; tudorama.ts:224-251, 320; doramasyt.ts:387-414, 487-508; kiss/kisskh.ts:95-137; src/registry.ts:14-27 |
+
 | S2 | hostByName: Map de módulo, limpiado en cada extractEmbeds. El clear y el set son síncronos tras el await, así que la ventana es mínima. Peor caso: la etiqueta de servidor cae al hostname | REAL-MITIGADO | src/sources/dooplay/tudorama.ts:148-157, 389; base.ts:164-168; services/streams.ts:254 |
 | S3 | winner.poster mutado sobre el objeto que devuelve la fuente | REAL (bajo) | src/services/alldoramas.ts:127 |
 
@@ -229,5 +229,5 @@ Documentación por corregir:
 5. T3, si el Worker está en el plan gratuito.
 6. P7, F1 y F17, antes de reactivar el relay.
 7. D3, C3 y C5.
-8. T-B (test de sincronía de embeds) y S1.
+8. T-B (test de sincronía de embeds).
 9. Corregir la documentación indicada en la sección 10.

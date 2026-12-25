@@ -27,6 +27,14 @@ export interface SourceEpisode {
 /** Info TMDB que usa el ensamblado del meta (retorno de fetchTmdb). */
 type TmdbInfo = NonNullable<Awaited<ReturnType<typeof fetchTmdb>>>;
 
+/** Datos básicos de la ficha (retorno de parseMetaBasics). */
+export interface MetaBasics {
+  name: string;
+  poster: string;
+  description: string;
+  year?: string;
+}
+
 /** Identidad (prefix/label/catalogId) se declara como atributos abstractos:
  *  cada subclase los define como campos readonly o getters (cfg-driven). */
 /**
@@ -279,19 +287,22 @@ export abstract class SourceBase {
   protected parseMetaBasics?(
     data: string | unknown,
     slug: string
-  ): { name: string; poster: string; description: string; year?: string };
+  ): MetaBasics;
 
   /** Géneros de la ficha. Default: []. */
   protected parseGenres?(data: string | unknown): string[];
 
   /** Episodios (scraping real, API, feed o rango sintético).
    * Recibe el TMDB ya buscado (dyt/pandrama derivan de él el epCount) y el
-   * env (dsub hace fetch de feeds aquí). */
+   * env (dsub hace fetch de feeds aquí). `basics` trae el nombre y el póster
+   * de esta ficha: no guardarlos en `this`, la fuente es un singleton que
+   * comparten las peticiones simultáneas. */
   protected listEpisodes?(
     data: string | unknown,
     slug: string,
     tmdb: TmdbInfo | null,
-    env?: Env
+    env: Env | undefined,
+    basics: MetaBasics
   ): Promise<SourceEpisode[]> | SourceEpisode[];
 
   /** id del video de un episodio. Default: "{prefix}:{slug o id}". */
@@ -308,7 +319,7 @@ export abstract class SourceBase {
     const data = await this.fetchMetaPage(slug, env);
     if (!data) return { meta: null };
 
-    const basics: { name: string; poster: string; description: string; year?: string } =
+    const basics: MetaBasics =
       this.parseMetaBasics
         ? this.parseMetaBasics(data, slug)
         : typeof data === "string"
@@ -321,7 +332,8 @@ export abstract class SourceBase {
       ? await fetchTmdb(basics.name, tmdbKey)
       : null;
 
-    const rawEps = (await this.listEpisodes?.(data, slug, tmdb, env)) ?? [];
+    const rawEps =
+      (await this.listEpisodes?.(data, slug, tmdb, env, basics)) ?? [];
     const sorted = [...rawEps].sort((a, b) => a.s - b.s || a.e - b.e);
 
     return buildSeriesMeta({

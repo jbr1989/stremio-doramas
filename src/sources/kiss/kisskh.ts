@@ -3,7 +3,7 @@ import { kisskhKkeyFn } from "../../vendor/kisskh/kisskhKey";
 import { fetchHtml } from "../../lib/fetchHtml";
 import { cleanTitle } from "../../lib/html";
 import { relayBaseFromEnv } from "../../lib/hosts";
-import { SourceBase, SourceCard, SourceEpisode } from "../base";
+import { MetaBasics, SourceBase, SourceCard, SourceEpisode } from "../base";
 
 const KISSKH_BASE = "https://kisskh.co";
 // Constantes del cliente oficial (fijas en el bundle de Angular):
@@ -92,8 +92,6 @@ class KisskhSource extends SourceBase {
   }
 
   // ── Meta: JSON directo de /api/DramaList/Drama/{id} ──
-  private sitePoster = "";
-
   protected override async fetchMetaPage(
     dramaId: string,
     env?: Env
@@ -116,16 +114,21 @@ class KisskhSource extends SourceBase {
   protected override parseMetaBasics(data: unknown, dramaId: string) {
     const d = (data || {}) as any;
     const title = d.title || d.name || "";
-    this.sitePoster = d.thumbnail || d.image || "";
     return {
       name: cleanTitle(title) || `Drama ${dramaId}`,
-      poster: this.sitePoster,
+      poster: d.thumbnail || d.image || "",
       description: d.description || d.summary || "",
     };
   }
 
   // Episodios del API: {id, number} (floor). Video id "kisskh:ep:{id}".
-  protected override listEpisodes(data: unknown): SourceEpisode[] {
+  protected override listEpisodes(
+    data: unknown,
+    _slug: string,
+    _tmdb: unknown,
+    _env: Env | undefined,
+    basics: MetaBasics
+  ): SourceEpisode[] {
     const d = (data || {}) as any;
     const rawEps: any[] = d.episodes || d.episodesList || [];
     if (!Array.isArray(rawEps)) return [];
@@ -134,7 +137,7 @@ class KisskhSource extends SourceBase {
       slug: `${ep.id}`,
       s: 1,
       e: Math.floor(parseFloat(ep.number || ep.ep || "1")),
-      thumb: this.sitePoster,
+      thumb: basics.poster,
     }));
   }
 
