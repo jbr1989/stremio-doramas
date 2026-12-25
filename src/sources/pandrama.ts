@@ -17,12 +17,18 @@ const PANDRAMA_BASE = "https://pandrama.vip";
 // Formato confirmado in-vivo (oct. 2026): el propio SPA compone
 // encodeURIComponent(btoa(JSON.stringify(filters))) y el filtro de género
 // devuelve catálogos propios (romance/boys-love/animación verificados).
-// Servidor "Brocoli" de Pandrama (type shaka): su HLS en pandrama.vip/hls/ es
-// la playlist de anuncios (segmentos ad-site / tiktokcdn), no el episodio.
-// Se descarta por origen, sin descargar el m3u8.
-export function isPandramaAdHls(src: string): boolean {
+// Servidor "Brocoli" de Pandrama (type shaka): su HLS en pandrama.vip/hls/ dura
+// lo que el episodio, pero los segmentos (tiktokcdn, "ad-site") son imágenes:
+// casi todas sin vídeo detrás y el resto con datos ofuscados (2026-12-25). No es
+// reproducible; se descarta por origen, sin descargar el m3u8.
+export function isPandramaDeadHls(src: string): boolean {
   return /^https?:\/\/pandrama\.(vip|tv)\/hls\//i.test(src);
 }
+
+// Servidor "Chita" (DASH de Viki con DRM): Stremio no puede reproducirlo. Se
+// reconoce porque la respuesta de sealed_src trae `clearkey` (solo se mira si
+// existe: la clave no se guarda ni se usa) o, sin ese dato, por el host.
+const DRM_HOSTS_RE = /^https?:\/\/viki(?:dash|platform)\.akamaized\.net\//i;
 
 function pandramaExplorePath(genres?: number[]): string {
   const filters: { key: string; value: number[]; operator: "hasAll" }[] = [
@@ -396,7 +402,12 @@ class PandramaSource extends SourceBase {
           });
           const data = JSON.parse(txt);
           if (data?.src) {
-            return { ...v, src: String(data.src), type: data.type || v.type };
+            return {
+              ...v,
+              src: String(data.src),
+              type: data.type || v.type,
+              drm: !!data.clearkey,
+            };
           }
         } catch (e) {
           console.log(`[pandrama] sealed_src falló para ${v?.id}: ${e}`);
@@ -410,10 +421,15 @@ class PandramaSource extends SourceBase {
       let src = v.src || "";
       if (!src) continue;
       if (src.startsWith("/")) src = `${PANDRAMA_BASE}${src}`;
-      if (isPandramaAdHls(src)) {
+      if (isPandramaDeadHls(src)) {
         const serverName = v.server_info?.display_name || v.name || "Pandrama";
-        console.log(`[pandrama] servidor de anuncios omitido: ${serverName}`);
+        console.log(`[pandrama] servidor no reproducible omitido: ${serverName}`);
         continue;
+      }
+      // Con DRM: página de ese servidor en la web, siempre como externalUrl
+      // (resolveEmbed no intenta extraerla).
+      if (v.drm || v.clearkey || DRM_HOSTS_RE.test(src)) {
+        src = `${PANDRAMA_BASE}/ver/${v.id || videoId}`;
       }
       // Media final (HLS) o embed: el paso común decide por forma de URL.
       links.push({

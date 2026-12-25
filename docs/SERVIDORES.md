@@ -16,7 +16,7 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | `m1xdrop.bz/e/<código>` | Validado (familia) | Worker (mediaflow) + Deno | `extractMixdrop` (`extractors.ts:173`) | Probado con mediaflow. |
 | `dood.*/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) → `handleDoodMp4` (`deno/routes/mp4.ts:9`) | MP4 verificado (CLAUDE.md). Requiere Referer del host del embed. |
 | `ds2play.*/e/<código>` | Validado (familia) | Worker + Deno (`/mp4`) | `extractDood` (`extractors.ts:129`) | Misma familia Dood. |
-| `pandrama.vip` (`sealed_src`) | Pendiente | Worker | `getStreams` en `src/sources/pandrama.ts` (`isPandramaAdHls`) | Servidor "Brocoli" (shaka) = playlist de anuncios; se descarta por origen (E-26). Resto de servidores son embeds: ver `docs/PRUEBA-STREAMS.md`. |
+| `pandrama.vip` (`sealed_src`) | Pendiente | Worker | `getStreams` en `src/sources/pandrama.ts` (`isPandramaDeadHls`) | Servidor "Brocoli" (shaka): segmentos que son imágenes de tiktokcdn, casi todas sin vídeo; no reproducible, se descarta por origen (E-26). Servidor "Chita" (DASH de Viki con DRM): siempre `externalUrl` a `pandrama.vip/ver/{id}`. Resto de servidores son embeds: ver `docs/PRUEBA-STREAMS.md`. |
 | Google Drive (`drive.google.com`) | Validado | Worker | `extractDriveStream` (`src/lib/drive.ts:19`) | Funciona correctamente (confirmado por el usuario, 24/12/2026). Sin filas en `PRUEBA-STREAMS.md`. |
 | `do7go.com/e/<código>` | Pendiente | Worker + Deno | `fetchHtml` (Browser Rendering como último recurso) | Challenge CF. Validar en producción con Deno. |
 | `playmogo.com/e/<código>` | Pendiente | Worker + Deno | `fetchHtml` | Challenge CF. Validar en producción. |

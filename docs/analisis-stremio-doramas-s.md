@@ -44,11 +44,10 @@ Hallazgos sobre datos y streams:
 |---|---|---|---|
 
 
-| D7 | Drive emite dos streams por episodio: directo y externo. El deduper usa url \|\| externalUrl y las claves difieren, así que no los une. Es diseño, pero produce duplicados visuales | REAL | src/lib/extractors.ts:417-421; src/lib/streams.ts:9-12; src/services/streams.ts:215-216, 251-254 |
-| D8 | Kissasia: un error de red en contentEpisodes devuelve [] y el 1x1 cae en la rama película | RESUELTO el 2026-12-25: contentEpisodes devuelve null si falla y solo una lista vacía confirmada cuenta como película (la fuente sigue desactivada) | src/sources/kiss/kissasia.ts:474-515, 571-583; tests/sources/kissasiaEpisodes.test.ts |
-| D9 | OneTouch: raw.replace(/-_\./g, "/") busca la cadena literal de tres caracteres | REFUTADO: es el formato real de la API. En vivo, 249 secuencias "-_." y ningún "-", "_" o "." suelto en dos respuestas | src/sources/onetouchtv.ts:143-145 |
-| D10 | OneTouch HLS directo sin relay ni Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO | src/sources/onetouchtv.ts:550-554; src/services/streams.ts:202-212; src/lib/streamLinks.ts:21, 126-135 |
-| D11 | Pandrama MP4 directo sin Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO | src/sources/pandrama.ts:387-391; src/lib/streamLinks.ts:126-135 |
+| D10 | OneTouch HLS directo sin relay ni Referer. Sin evidencia en el repo de que el CDN lo exija | REFUTADO para HLS y DASH (en vivo, 2026-12-25): manifiestos y segmentos responden 200/206 sin Referer, con el de OneTouch y con el de Stremio Web. MP4 sin comprobar: no salió ninguno en la muestra | src/sources/onetouchtv.ts:550-554; src/services/streams.ts:202-212; src/lib/streamLinks.ts:21, 126-135 |
+| D11 | Pandrama MP4 directo sin Referer. Sin evidencia en el repo de que el CDN lo exija | TEÓRICO: en vivo (2026-12-25) no salió ningún MP4 directo en 122 servidores resueltos de 164 (42 dieron 429). Los DASH y HLS que sí salieron no exigen Referer | src/sources/pandrama.ts (getStreams); src/lib/streamLinks.ts:126-135 |
+| D12 | OneTouch: los segmentos solo permiten por CORS el origen https://s1.devcorp.me (los manifiestos, *), y los HLS salen con notWebReady: false. Un navegador que los pida directamente los bloquearía; las apps nativas no aplican CORS. DASH ya sale con notWebReady: true | TEÓRICO: cabeceras comprobadas en vivo el 2026-12-25, reproducción en Stremio Web sin probar. Si falla, marcar esos HLS con notWebReady: true | src/lib/streamLinks.ts:122-134; src/sources/onetouchtv.ts:550-554 |
+| D13 | Pandrama: los DASH del servidor "Chita" (Viki) llevan DRM y salían como stream directo, que Stremio no puede reproducir | CORREGIDO: salen siempre como externalUrl a la página del servidor en pandrama.vip. ContentProtection comprobado en vivo en los 10 manifiestos de la muestra (2026-12-25); reproducción en la web sin confirmar | src/sources/pandrama.ts (DRM_HOSTS_RE, getStreams); src/lib/extractors.ts (PANDRAMA_PAGE_RE) |
 
 ---
 
@@ -156,7 +155,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | T-K | wrangler.toml sin routes, workers_dev, preview ni access. Sin gate en /debug* ni /cache-clear desde el repo | REAL (desde el repo) | wrangler.toml:1-54 |
 | T-L | ci.yml sin bloque permissions. Riesgo bajo: el job solo hace tsc y test, sin secretos | REAL-MITIGADO (bajo) | .github/workflows/ci.yml:1-19 |
 | T-M | package.json: version 1.10.0; sin @cloudflare/puppeteer; devDependencies | CONFIRMADO | package.json:3, 14-20 |
-| T-N | src/manifest.ts: version 1.20.0. CLAUDE.md pide bump solo en cambios visibles al usuario. Desincronizado con package.json | CONFIRMADO | src/manifest.ts:28; CLAUDE.md:333 |
+| T-N | src/manifest.ts: version 1.20.1. CLAUDE.md pide bump solo en cambios visibles al usuario. Desincronizado con package.json | CONFIRMADO | src/manifest.ts:28; CLAUDE.md:333 |
 | T-O | tsconfig lib incluye DOM. No hay uso real de APIs DOM en TS | TEÓRICO | tsconfig.json:6-9; src/routes/install.ts:121-130 (dentro de plantilla HTML) |
 
 ---
@@ -174,7 +173,7 @@ Refutado (la afirmación del análisis anterior era falsa):
 - tt1234567:1:5 en ids.test.ts: el caso es tt1234567:2:5.
 - Rutas /proxy/streamwish y /proxy/mp4 en src/index.ts: no existen (tampoco ya /proxy/m3u8 y /proxy/seg, eliminadas el 2026-12-25).
 - Rutas /savefiles, /streamwish, /morencius como rutas propias del Deno: son módulos llamados desde /embed.
-- Versión del manifest 1.19.0: es 1.20.0.
+- Versión del manifest 1.19.0: es 1.20.1.
 - Ruta de fetch.ts con rawUrl en hls.ts: usa r.url || rawUrl.
 - isPlaylist con includes(".m3u8"): usa isPlaylistUrl y valida #EXTM3U.
 - Concatenación base + uri en rewriteM3u8: usa new URL.
@@ -211,11 +210,18 @@ Comprobado el 2026-12-24:
 - tsc sin errores; 232 tests pasan y 13 se omiten.
 - Tests en vivo: 11 de 13 fuentes pasan. dexpress no devolvió catálogo (error 521 a través de un proxy) y yandi no devolvió la ficha de "sentencing". Una sola ejecución: puede ser transitorio.
 
+Comprobado el 2026-12-25:
+
+- OneTouch: el CDN no exige Referer (D10). Muestra: 5 manifiestos DASH, segmentos de 2 series y 2 streams HLS hasta el segmento, desde una sola red.
+- OneTouch: CORS de los segmentos limitado a https://s1.devcorp.me (D12).
+
 Pendiente:
 
 - Configuración del Worker en producción (RELAY_ENABLED, mediaflow, Browser Rendering, Cloudflare Access). Su URL no está en el repo. De ella depende P2 y la gravedad de P3 a P6.
 - Plan de Cloudflare del Worker (T3, T6).
-- Si los CDN de OneTouch y Pandrama exigen Referer (D10, D11).
+- Si el CDN de Pandrama exige Referer en MP4 (D11; no apareció ninguno en la muestra), y el de OneTouch en MP4 (D10).
+- Reproducir en la web de Pandrama un episodio del servidor "Chita" (D13), por ejemplo https://pandrama.vip/ver/14410.
+- Reproducir un HLS de OneTouch en Stremio Web (D12).
 - Comportamiento de Stremio con = crudo en extras (O6).
 - Latencias reales de T1 y T2.
 

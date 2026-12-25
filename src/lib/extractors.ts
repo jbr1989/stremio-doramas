@@ -322,6 +322,10 @@ export type EmbedResult =
 
 const EXTERNAL: EmbedResult = { kind: "external" };
 
+/** Página de vídeo de Pandrama: la fuente la devuelve para los servidores con
+ *  DRM, que solo se ven en su web. No hay nada que extraer ni relayar. */
+const PANDRAMA_PAGE_RE = /^https?:\/\/(?:www\.)?pandrama\.(?:vip|tv)\/ver\//i;
+
 /** Clasifica un embed y resuelve su media. El paso común lo llama UNA vez por
  *  embed único (dedupe entre fuentes). */
 export async function resolveEmbed(args: {
@@ -332,6 +336,7 @@ export async function resolveEmbed(args: {
   const { embed, denoBase, env } = args;
   // Hosts descartados o desactivados (shared/stream-hosts.ts): solo enlace externo.
   if (classifyEmbedHost(embed).verdict === "external") return [EXTERNAL];
+  if (PANDRAMA_PAGE_RE.test(embed)) return [EXTERNAL];
 
   // Familia Dood (do7go/playmogo/dood*): MP4 progresivo vía pass_md5, gateado
   // por Referer → relay mediaflow /proxy/stream (preferido) o /mp4 del Deno.
