@@ -313,40 +313,6 @@ export function findMediaUrl(html: string): { url: string; isHls: boolean } | nu
 
 // ─── clasificación de embeds compartida por las fuentes ─────────────────────
 
-/** Streamtape: el enlace real va ofuscado en `robotlink` como
- *  '//streamtape.' + ('…').substring(a)… . Devuelve la URL de get_video. */
-export function decodeStreamtapeRobotlink(html: string): string | null {
-  const m = html.match(
-    /getElementById\('robotlink'\)\.innerHTML\s*=\s*'\/\/streamtape\.'\s*\+\s*\('([^']*)'\)((?:\.substring\(\d+\))*)/
-  );
-  if (!m) return null;
-  let s = m[1];
-  for (const sub of m[2].matchAll(/\.substring\((\d+)\)/g)) s = s.substring(Number(sub[1]));
-  return s.includes("get_video") ? "https://streamtape." + s : null;
-}
-
-/** Resuelve la URL firmada del CDN (get_video → 302). Sin relay: la pide el Worker. */
-export async function extractStreamtape(embedUrl: string): Promise<string | null> {
-  try {
-    const page = await netFetch("streamtape-page", embedUrl, {
-      headers: { "User-Agent": CHROME_UA },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!page.ok) return null;
-    const getVideo = decodeStreamtapeRobotlink(await page.text());
-    if (!getVideo) return null;
-    const r = await netFetch("streamtape-get", getVideo, {
-      headers: { "User-Agent": CHROME_UA, Referer: embedUrl },
-      redirect: "manual",
-      signal: AbortSignal.timeout(10000),
-    });
-    const loc = r.headers.get("location");
-    return r.status >= 300 && r.status < 400 && loc ? loc : null;
-  } catch {
-    return null;
-  }
-}
-
 /** Resultado de resolver un embed (paso común de services/streams.ts):
  *  `direct` = URL de media lista para Stremio; `external` = enlace a la web
  *  del host (externalUrl). Un embed puede dar ambos (drive, embed). */
@@ -419,12 +385,6 @@ export async function resolveEmbed(args: {
     const u = await extractDriveStream(embed);
     const direct: EmbedResult[] = u ? [{ kind: "direct", url: u, family: "drive", ext: "mp4" }] : [];
     return [...direct, EXTERNAL];
-  }
-
-  // Streamtape: el Worker resuelve la URL firmada del CDN y la sirve directa.
-  if (/^https?:\/\/(www\.)?streamtape\.com\/e\//i.test(embed)) {
-    const u = await extractStreamtape(embed);
-    return u ? [{ kind: "direct", url: u, family: "streamtape", ext: "mp4" }] : [EXTERNAL];
   }
 
   // Solo la forma de embed (/e/, /embed/, /videoembed/ + código) va a Deno; lo

@@ -44,7 +44,6 @@ Hallazgos sobre datos y streams:
 |---|---|---|---|
 
 
-| D6 | Streamtape: el direct es la URL firmada del CDN, sin relay. Si el token va ligado a IP, Stremio recibe 403. CLAUDE.md prohíbe esta clase de caminos | REAL-CONDICIONAL (sin verificar en vivo) | src/lib/extractors.ts:329-348, 424-427; src/services/streams.ts:237-241; docs/SERVIDORES.md:29 |
 | D7 | Drive emite dos streams por episodio: directo y externo. El deduper usa url \|\| externalUrl y las claves difieren, así que no los une. Es diseño, pero produce duplicados visuales | REAL | src/lib/extractors.ts:417-421; src/lib/streams.ts:9-12; src/services/streams.ts:215-216, 251-254 |
 | D8 | Kissasia: un error de red en contentEpisodes devuelve [] y el 1x1 cae en la rama película | NO APLICA HOY: fuente desactivada (enabled: false). Revisar si se reactiva | src/registry.ts:62; src/sources/kiss/kissasia.ts:489-511, 569-579 |
 | D9 | OneTouch: raw.replace(/-_\./g, "/") busca la cadena literal de tres caracteres | REFUTADO: es el formato real de la API. En vivo, 249 secuencias "-_." y ningún "-", "_" o "." suelto en dos respuestas | src/sources/onetouchtv.ts:143-145 |
@@ -152,7 +151,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | T-F | kisskh: buildId devuelve "" a propósito, pero kisskh.ts:28-29 dice que los ids de serie son kisskh:{dramaId} y :157 los trata como episodio si son numéricos. Hueco sin test | REAL (hueco) | src/sources/kiss/kisskh.ts:28-37, 152-162; tests/sources/kisskhIds.test.ts:9-19 |
 | T-G | cards.test.ts: spy de console.error sin finally. Sin vitest.config global, el riesgo solo aparece si falla el expect | REAL-MITIGADO | tests/sources/cards.test.ts:125-129; package.json:1-21 |
 | T-H | getStreams.test.ts:86-91: el nombre no coincide con la aserción | REAL | tests/services/getStreams.test.ts:86-91 |
-| T-I | URL temporal real de Streamtape en tests/lib/streamtape.test.ts:4-6. Es un enlace caducado, no una credencial. Conviene usar valores sintéticos por limpieza | REAL (bajo) | tests/lib/streamtape.test.ts:4-6, 11 |
+| T-I | URL temporal real de Streamtape en el test | RESUELTO el 2026-12-25: el test usa URLs sintéticas | tests/lib/streamtape.test.ts |
 | T-J | Hay 43 archivos *.test.ts (más tests/helpers/fakeEnv.ts). Ver lista de no mencionados en la sección 9 | REAL (inventario) | tests/** |
 | T-K | wrangler.toml sin routes, workers_dev, preview ni access. Sin gate en /debug* ni /cache-clear desde el repo | REAL (desde el repo) | wrangler.toml:1-54 |
 | T-L | ci.yml sin bloque permissions. Riesgo bajo: el job solo hace tsc y test, sin secretos | REAL-MITIGADO (bajo) | .github/workflows/ci.yml:1-19 |
@@ -217,7 +216,6 @@ Pendiente:
 - Configuración del Worker en producción (RELAY_ENABLED, mediaflow, Browser Rendering, Cloudflare Access). Su URL no está en el repo. De ella depende P2 y la gravedad de P3 a P6.
 - Plan de Cloudflare del Worker (T3, T6).
 - Si los CDN de OneTouch y Pandrama exigen Referer (D10, D11).
-- Si Streamtape liga la URL firmada a la IP (D6).
 - Comportamiento de Stremio con = crudo en extras (O6).
 - Latencias reales de T1 y T2.
 
@@ -236,5 +234,5 @@ Documentación por corregir:
 5. T3, si el Worker está en el plan gratuito.
 6. P7, F1 y F17, antes de reactivar el relay.
 7. D3, C3 y C5.
-8. T-B (test de sincronía de embeds), S1 y T-I.
+8. T-B (test de sincronía de embeds) y S1.
 9. Corregir la documentación indicada en la sección 10.

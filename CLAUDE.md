@@ -200,6 +200,8 @@ dejes la variante vieja detrás:
 - Extractores por host en `src/lib/extractors.ts` (`extractMp4upload`, `extractHexload`,
   `extractSavefiles`, `extractMixdrop`, `extractStreamwish`, `extractDood`).
   Añade un host nuevo escribiendo otro extractor manual, no buscando un navegador.
+  Streamtape no tiene extractor a propósito: su URL final solo sirve en la red que
+  la pidió, así que sale como `externalUrl` (ver `DECISIONES.md`).
   **Ojo**: los extractores Worker-side de hosts IP-bound (`extractSavefiles`,
   `extractStreamwish`, `extractMixdrop`) existen SOLO para el endpoint
   `/debug-extractor?url=<embed>` (autodetecta la familia por hostname). Nunca los uses como

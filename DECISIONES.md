@@ -39,3 +39,11 @@
 - **Motivo:** `lulustream.com/e/<código>` responde 301 a `lplaygo.com`, así que el dominio ha cambiado. El relay `/hls` para la familia lulu exige el Referer exacto del embed, y con el cambio de dominio no está verificado.
 - **Mediaflow:** el extractor `FileLions` de mediaflow devuelve un master m3u8 para `lulustream.com/e/d1hwi9oipe2o` (200), pero `Lulustream` responde 502 `source URL not found`. El master no se pudo reproducir desde fuera de la LAN (403 también con Referer), así que no se considera validado y no se añade a mediaflow.
 - **Para reabrirlo:** confirmar el dominio actual del embed, probar el relay `/hls` con el Referer correcto desde Deno y, si hace falta, pasar por mediaflow `FileLions` desde la LAN.
+
+## streamtape.com solo enlace externo
+
+- **Decisión (25/12/2026):** se elimina el extractor de Streamtape. Sus embeds salen como enlace externo (`externalUrl`).
+- **Motivo:** la URL final de `tapecontent.net` solo sirve en la red que la pidió. Obtenida desde la red de casa responde 206 allí; abierta desde otra red devuelve 403 `This download link is not for you (199496,57269)`. Los números parecen los ASN de ambas redes (deducción por el formato). El Worker la pediría desde Cloudflare y el usuario la abriría desde su operador.
+- **También:** el token de `get_video` obtenido por Deno dio `Access Denied` desde la red de casa (3 vídeos). Además, el extractor ya no funcionaba: Streamtape cambió el HTML de `robotlink` y el regex no casaba.
+- **Por qué no un relay:** Deno tendría que extraer y servir el vídeo entero (450-815 MB en los tres probados).
+- **Para reabrirlo:** asumir ese coste de salida y hacer extracción y relay desde la misma red. No basta con arreglar el regex.

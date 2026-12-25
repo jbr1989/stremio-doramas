@@ -63,7 +63,6 @@ export const STREAM_HOSTS: StreamHostEntry[] = [
   { family: "hexload", status: "pendiente", uses: ["embed", "mp4"], domains: ["hexload.com"], source: "SERVIDORES.md" },
   { family: "filemoon", status: "pendiente", uses: ["embed", "hls"], domains: ["filemoon.sx"], source: "extractors / tests" },
   { family: "morencius", status: "parcial", uses: ["embed", "hls"], domains: ["morencius.com", "acek-cdn.com"], source: "SERVIDORES.md / deno/routes/morencius.ts" },
-  { family: "streamtape", status: "pendiente", uses: ["embed", "mp4"], domains: ["streamtape.com", "tapecontent.net"], source: "SERVIDORES.md" },
   { family: "pixeldrain", status: "pendiente", uses: ["embed", "mp4"], domains: ["pixeldrain.com"], source: "src/lib/extractors.ts (sin fila en SERVIDORES.md)" },
   { family: "drive", status: "validado", uses: ["drive"], domains: ["drive.google.com"], source: "SERVIDORES.md (src/lib/drive.ts)" },
 
@@ -80,6 +79,7 @@ export const STREAM_HOSTS: StreamHostEntry[] = [
   { family: "byse", status: "descartado", uses: ["embed"], domains: ["bysekoze.com", "bysesukior.com", "bysevepoin.com", "bysefujedu.com"], source: "SERVIDORES.md (DECISIONES byse)" },
   { family: "lulustream", status: "descartado", uses: ["embed"], domains: ["lulustream.com"], source: "SERVIDORES.md" },
   { family: "primeload", status: "descartado", uses: ["embed"], domains: ["primeload.co"], source: "SERVIDORES.md" },
+  { family: "streamtape", status: "descartado", uses: ["embed"], domains: ["streamtape.com", "tapecontent.net"], source: "SERVIDORES.md (DECISIONES streamtape)" },
   { family: "vk", status: "descartado", uses: ["embed"], domains: ["vk.com"], source: "SERVIDORES.md" },
 ];
 
