@@ -44,7 +44,6 @@ Hallazgos sobre datos y streams:
 |---|---|---|---|
 
 
-| D3 | Yandispoiler: searchSeries solo consulta variants[0]. titleMatch genera normalmente 1-2 variantes y la segunda no se usa | REAL (impacto bajo-medio) | src/sources/yandispoiler.ts:95-98; src/lib/titleMatch.ts:61-75 |
 | D4 | Doramasyt: fallback de 32 episodios (1..32) solo cuando falla el AJAX o no hay cookie/csrf. Si la base del fallback viene de otra serie, apunta a otra serie | REAL-CONDICIONAL | src/sources/doramasyt.ts:194, 200-205, 213-224, 480-511 |
 | D5 | Doramasub: siteName va en la URL del feed tras un await. Un cambio de serie concurrente puede mezclar episodios | REAL-CONDICIONAL (ventana = latencia de TMDB/feed) | src/sources/doramasub.ts:189-213, 278-284 |
 | D6 | Streamtape: el direct es la URL firmada del CDN, sin relay. Si el token va ligado a IP, Stremio recibe 403. CLAUDE.md prohíbe esta clase de caminos | REAL-CONDICIONAL (sin verificar en vivo) | src/lib/extractors.ts:329-348, 424-427; src/services/streams.ts:237-241; docs/SERVIDORES.md:29 |

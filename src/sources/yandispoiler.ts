@@ -14,6 +14,20 @@ import { SourceBase, SourceCard } from "./base";
 
 const YANDI_BASE = "https://yandispoiler.net";
 
+/** Tope por búsqueda del rescate: fetchHtml puede tardar 25 s y una búsqueda
+ * colgada no debe agotar los 12 s que comparte con la otra variante. */
+const SEARCH_BUDGET_MS = 7000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`timeout ${ms} ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 /** Config de los clones del tema "3-segmentos": yandi y kdramasplay son
  * hermanos (mismo layout, ids {prefix}:{type}:{slug}) que difieren en base
  * y en la torta del archivo de género. */
@@ -92,17 +106,27 @@ export class YandiSource extends SourceBase {
       {
         site: this.prefix,
         searchSeries: async (title) => {
-          const variants = searchVariants(title);
-          const html = await fetchHtml(
-            `${this.cfg.base}/?s=${encodeURIComponent(variants[0])}`,
-            env
+          // En paralelo: el rescate entero tiene 12 s. El título completo va
+          // primero en la lista, así que gana los empates de puntuación.
+          const pages = await Promise.allSettled(
+            searchVariants(title).map((v) =>
+              withTimeout(
+                fetchHtml(`${this.cfg.base}/?s=${encodeURIComponent(v)}`, env),
+                SEARCH_BUDGET_MS
+              )
+            )
           );
-          const slugs = [
-            ...new Set(
-              [...html.matchAll(/\/series\/([a-z0-9-]+)\//gi)].map((m) => m[1])
-            ),
-          ];
-          return slugs;
+          const slugs = new Set<string>();
+          for (const p of pages) {
+            if (p.status === "rejected") continue;
+            for (const m of p.value.matchAll(/\/series\/([a-z0-9-]+)\//gi))
+              slugs.add(m[1]);
+          }
+          // Ninguna búsqueda respondió: es un fallo de red, no "no está".
+          const failed = pages.find((p) => p.status === "rejected");
+          if (failed && pages.every((p) => p.status === "rejected"))
+            throw (failed as PromiseRejectedResult).reason;
+          return [...slugs];
         },
         fetchEpisodes: async (seriesSlug) => {
           const html = await fetchHtml(
