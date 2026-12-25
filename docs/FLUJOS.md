@@ -309,23 +309,22 @@ flowchart TD
   H6 --> I
 ```
 
-## 7. Servicio Deno — `deno/fetch.ts`
+## 7. Servicio Deno — `deno/handler.ts`
 
-El servicio auxiliar en Deno Deploy: un router por `pathname` que resuelve y
-sirve los hosts IP-bound (savefiles, StreamWish, MP4 Dood con `Range`) y
-hace de relay HTML con allowlist de dominios.
+El servicio auxiliar en Deno Deploy (`deno/fetch.ts` solo arranca el servidor):
+un router por `pathname` que sirve los relays de media y el relay HTML. Una ruta
+desconocida da 404 y no toca la red.
 
 ```mermaid
 flowchart TD
-  H["Deno.serve handler(req)"] --> K1{"/savefiles"}
-  K1 -->|sí| S1["handleSavefiles(code)<br/>resolve + rewrite → /hls"]
-  H --> K2{"/streamwish"}
-  K2 -->|sí| S2["handleStreamwish(url)<br/>unpackPacker + resolve → /hls"]
-  H --> K4{"/mp4"}
-  K4 -->|sí| S4["handleDoodMp4(url, r, req)<br/>range relay, Referer obligatorio"]
-  H --> K5{"/hls"}
-  K5 -->|sí| S5["handleHls(u, r, gp)<br/>allowlist hosts + Referer + fallback UA Chrome"]
-  H --> K6{"/fetch?url="}
-  K6 -->|sí| S6["handleFetch(url)<br/>allowlist dominios dorama"]
-  K6 -->|sin url| S7["json usage"]
+  H["handler(req, relayEnabled)"] --> K1{"pathname"}
+  K1 -->|"/embed, /mp4, /hls"| R{"RELAY_ENABLED"}
+  R -->|no| R0["503 relay disabled"]
+  R -->|"sí: /embed"| S1["handleEmbed(url)<br/>embedRouteFor → backend"]
+  R -->|"sí: /mp4"| S4["handleDoodMp4(url, r, req)<br/>range relay, Referer obligatorio"]
+  R -->|"sí: /hls"| S5["handleHls(u, r)<br/>allowlist hosts + Referer + fallback UA Chrome"]
+  K1 -->|"/fetch?url="| S6["handleFetch(url)<br/>sin allowlist activa"]
+  K1 -->|"/fetch sin url"| S7["400 missing url"]
+  K1 -->|"/"| S8["json usage"]
+  K1 -->|otra| S9["404 not found"]
 ```

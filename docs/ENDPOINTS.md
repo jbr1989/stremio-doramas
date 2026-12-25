@@ -20,7 +20,7 @@ Hay **dos despliegues**:
 | `/proxy/*`, `/logo.png` | Stremio (reproducción y artwork) |
 | `/cache-clear`, `/_health` | Operación manual / uptime |
 | `/debug*`, `/catalog-all*` | Diagnóstico (nadie en producción) |
-| Deno `/fetch`, `/savefiles`, `/streamwish`, `/hls`, `/mp4` | Worker y Stremio |
+| Deno `/fetch`, `/embed`, `/hls`, `/mp4` | Worker y Stremio |
 
 Los **diagramas Mermaid** de qué funciones se ejecutan en cada endpoint están en
 `docs/FLUJOS.md` y el inventario de la caché KV en `docs/CACHE.md`.
@@ -100,7 +100,7 @@ Proxy de segmento/clave: reenvía UA móvil + Referer y streamea el body binario
 tal cual (no copia el header `Range`; eso lo hace el relay Deno `/mp4`).
 
 `/proxy/m3u8` es la vía **heredada** del Worker: hoy los streams de producción
-apuntan al servicio Deno (`/hls`, `/streamwish`, `/savefiles`, `/mp4`)
+apuntan al servicio Deno (`/hls`, `/embed`, `/mp4`)
 y solo `/debug-extractor` (savefiles) emite URLs `/proxy/m3u8`; sigue viva
 para entradas antiguas de `stream:v5:`.
 
@@ -231,13 +231,16 @@ la misma IP estable.
 
 | Endpoint | Qué hace |
 |---|---|
-| `GET /fetch?url=` | Relay HTML con allowlist de dominios de dorama. Es la ruta fiable de `fetchHtml` (se corre contra el directo y gana el primer HTML válido). Sin `url` devuelve la lista de usos. |
-| `GET /savefiles?code=` | Resuelve **y sirve** HLS de savefiles/streamhls desde Deno. El Worker solo apunta aquí. |
-| `GET /streamwish?url=<embed>` | Lo mismo para los espejos StreamWish (incluye `unpackPacker`; CDN `premilkyway.com` en la allowlist). |
+| `GET /fetch?url=` | Relay HTML para `fetchHtml` (se corre contra el directo y gana el primer HTML válido). Sin `url` da 400. **La allowlist de dominios está comentada: hoy acepta cualquier URL.** Ej.: `/fetch?url=https://doramaslat.com/`. |
+| `GET /embed?url=<embed>` | Decide el backend con `embedRouteFor` (VOE, StreamWish, savefiles, mixdrop, morencius) y sirve el resultado. `probe=1` solo devuelve el backend. Ej.: `/embed?url=https://streamwish.to/e/abc123&probe=1`. |
 | `GET /hls?u=&r=` | Rewrite HLS genérico. `u` = playlist, `r` = Referer exacto del embed, Reintenta con UA Chrome si el móvil recibe 403 (familia lulu/filelions). |
 | `GET /mp4?url=&r=` | Relay de MP4 progresivo de la familia Dood, pasando el `Range` del cliente. `r` = Referer del host del embed (obligatorio, no es IP-bound). |
 
-La allowlist de `/streamwish` debe quedarse **idéntica** a `STREAMWISH_HOSTS_RE`
+Router en `deno/handler.ts`: `/` muestra el uso y cualquier otra ruta da **404**.
+`/savefiles` y `/streamwish` ya no son rutas propias; van por `/embed`.
+`/embed`, `/hls` y `/mp4` dan 503 sin `RELAY_ENABLED=true`.
+
+La allowlist de StreamWish debe quedarse **idéntica** a `STREAMWISH_HOSTS_RE`
 de `src/lib/hosts.ts`: un host que el Worker enruta y Deno rechaza es un stream
 muerto sin log.
 

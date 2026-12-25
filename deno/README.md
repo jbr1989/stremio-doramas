@@ -11,12 +11,13 @@ del que resuelve — por eso la extracción y cada segmento se sirven desde esta
 
 | Ruta | Qué hace | Allowlist |
 |---|---|---|
-| `/fetch?url=` | Relay de HTML de una página de dorama | Los dominios integrados: `doramaslat.com`, `doramedplay.net`, `kdramasplay.com`, `doramasflix.in`, `doramasyt.com`, `tudorama.com`, `pandrama.vip` (y el antiguo `pandrama.tv`), `doramasub.com`, `yandispoiler.net`, `kisskh.co`, `onetouchtv.xyz`, `devcorp.me` |
-| `/streamwish?url=` | Resuelve un embed de StreamWish/espejo a la playlist HLS master y la reescribe (referer/UA incluidos) | Hostname contra la allowlist canónica `/streamwish\|embedwish\|wishfast\|sfastwish\|swishsrv\|streamaly\|streamis\|flaswish\|do7go\|playmogo/i` — **idéntica** a la regex de las 3 fuentes del Worker; elízalas en el mismo commit |
-| `/savefiles?code=` | Resuelve un código de savefiles/streamhls (POST a `streamhls.to/dl` con `op=embed`) a la playlist master reescrita | — |
+| `/fetch?url=` | Relay de HTML de una página de dorama. Sin `url` da 400 | **Ninguna activa**: está comentada en `routes/fetch.ts`, hoy acepta cualquier URL |
+| `/embed?url=` | Elige backend con `embedRouteFor` (VOE, StreamWish, savefiles, mixdrop, morencius) y sirve el resultado; `probe=1` solo devuelve el backend | Los hosts que reconoce `embedRouteFor`; el resto da 404 |
+| `/mp4?url=&r=` | Relay de MP4 de la familia Dood con `Range` | `doodMp4HostAllowed` (`shared/hosts.ts`) |
 | `/hls?u=&r=` | Sirve variantes y segmentos HLS con el referer correcto | CDNs: `savefiles.com`, `streamhls.to`, `premilkyway.com` |
 
-Sin `url`, el servicio responde un JSON de uso con los 5 formatos. Los logs van
+`/` responde un JSON con los formatos de uso y cualquier otra ruta da 404
+(router en `handler.ts`). Los logs van
 a consola con tags `[req]`, `[fetch]`, `[savefiles]`, `[streamwish]`,
 `[hls]`
 (visibles en el dashboard de Deno Deploy). Timeouts de 11–15s por fetch.
