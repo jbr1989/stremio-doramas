@@ -4,6 +4,8 @@ import { browserHeaders, type HeaderProfile } from "../shared/headers.ts";
 import { hlsHostAllowed, isPlaylistUrl, isValidHlsPlaylist, rewriteM3u8 } from "../pure.ts";
 import { fetchAllowed, HostNotAllowedError } from "../safeFetch.ts";
 
+const UPSTREAM_TIMEOUT_MS = 15_000;
+
 // GET /hls?u=<abs>&r=<referer> → proxy a variant playlist (rewritten) or a segment (streamed).
 export async function handleHls(rawUrl: string, referer: string, selfBase: string): Promise<Response> {
   let u: URL;
@@ -23,15 +25,27 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     const ref = referer || STREAMHLS_REFERER;
     return { ...browserHeaders(profile, ref), "Origin": new URL(ref).origin };
   };
+  // El límite cubre las cabeceras y el texto de la playlist, no el body de un
+  // segmento: se streamea al ritmo del player y puede tardar más. Por eso no se
+  // usa AbortSignal.timeout, que no se puede cancelar.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const request = (profile: HeaderProfile) => {
+    clearTimeout(timer);
+    const ac = new AbortController();
+    timer = setTimeout(() => ac.abort(new DOMException("upstream timeout", "TimeoutError")), UPSTREAM_TIMEOUT_MS);
+    return fetchAllowed(rawUrl, { headers: tryHeaders(profile), signal: ac.signal }, allowed);
+  };
   try {
-    let { res: r, url: finalUrl } = await fetchAllowed(rawUrl, { headers: tryHeaders("mobile"), signal: AbortSignal.timeout(15000) }, allowed);
+    let { res: r, url: finalUrl } = await request("mobile");
     // Reintento con UA Chrome: la CDN de filelions (lulu) rechaza el móvil
     // aunque el Referer sea correcto (verificado; Chrome desktop sí pasa).
     if (!r.ok) {
       logErr("hls", `UA móvil → ${r.status}, reintento con Chrome: ${u.hostname}`);
-      ({ res: r, url: finalUrl } = await fetchAllowed(rawUrl, { headers: tryHeaders("desktop"), signal: AbortSignal.timeout(15000) }, allowed));
+      await r.body?.cancel();
+      ({ res: r, url: finalUrl } = await request("desktop"));
     }
     if (!r.ok) {
+      await r.body?.cancel();
       logErr("hls", `FAIL ${u.pathname} → ${r.status} (${ms(t0)})`);
       return new Response(`upstream ${r.status}`, { status: r.status, headers: { "Access-Control-Allow-Origin": "*" } });
     }
@@ -60,5 +74,7 @@ export async function handleHls(rawUrl: string, referer: string, selfBase: strin
     logErr("hls", `THROW ${u.pathname} → ${errText(e)} (${ms(t0)})`);
     if (e instanceof HostNotAllowedError) return jsonError("host not allowed", 403);
     return new Response(String(e), { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
+  } finally {
+    clearTimeout(timer);
   }
 }
