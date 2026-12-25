@@ -97,7 +97,7 @@ altera qué hosts aceptan, así que se hace con un inventario de hosts reales
 `shared/stream-hosts.ts` clasifica cada URL de embed con `classifyEmbedHost`:
 
 - `resolve` (validado/parcial/pendiente): sigue el camino de extractores o relay.
-- `external` (descartado/desactivado): `addEmbedStreams` devuelve `externalUrl` sin extraer ni relayar. Cubre ok.ru, la familia byse, lulustream, primeload y vk.
+- `external` (descartado/desactivado): `addEmbedStreams` devuelve `externalUrl` sin extraer ni relayar. Cubre la familia byse, lulustream, primeload y vk.
 - `unknown` (no está en la lista): sin cambios, sigue el camino de siempre (fallback `externalUrl`). Pendiente decidir si pasa a descartarse.
 
 Tests: `tests/lib/streamHosts.test.ts`.
@@ -132,3 +132,7 @@ Pendiente: `HOST_FAMILY_RE` en `doramaexpress.ts` sigue como subcadena.
 - **Retirados:** `lulu.st`, `sfastwish.com`, `streamaly.com` y `wishfast.top` (en venta o redirigen a webs ajenas), `streamwish.top` y `flaswish.com` (no responden), y los comodines `streamis`, `luluvido`, `owphbf24`, `doodcdn`, `dscdn` y `dood.<tld>`.
 - **Coste:** un dominio nuevo se añade a mano. Riesgo principal: `cdn-tnmr`, que rota de TLD y solo tiene `.org` documentado.
 - **Mixdrop:** mismo criterio (`isMixdropHost`): solo `mixdrop.top`, `mixdrop.co` y `m1xdrop.bz`. Antes pasaban `mixdrop.evil.com` y cualquier host con `m1xdrop`.
+
+## 2026-12-25 — ok.ru pasa a depender de RELAY_ENABLED
+
+`okru` y `okru-cdn` pasan de `desactivado` a `pendiente` y se elimina `OKRU_ENABLED`. Motivo, coste y orden de despliegue en `DECISIONES.md` de la raíz.

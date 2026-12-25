@@ -22,8 +22,9 @@ export async function handleDoodMp4(
   const referer = refererParam;
   // Con MEDIAFLOW_URL, el cliente descarga directo de mediaflow (redirect).
   // La contraseña viaja en la URL: decisión explícita (ver CLAUDE.md / sesión).
+  // ok.ru no: firma la URL con la IP de Deno y mediaflow sale por otra.
   const mfBase = (Deno.env.get("MEDIAFLOW_URL") || "").trim();
-  if (mfBase) {
+  if (mfBase && !/(^|\.)okcdn\.ru$/i.test(host)) {
     const target = mediaflowProxyUrl(
       mfBase,
       (Deno.env.get("MEDIAFLOW_API_PASSWORD") || "").trim(),

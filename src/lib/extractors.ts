@@ -395,8 +395,9 @@ export async function resolveEmbed(args: {
   // Solo la forma de embed (/e/, /embed/, /videoembed/ + código) va a Deno; lo
   // demás no es un stream (páginas de navegación) y queda como enlace externo.
   if (denoBase && isEmbedShape(embed)) {
+    const isOkru = classifyEmbedHost(embed).entry?.family === "okru";
     const direct: EmbedResult[] = (await embedProbe(denoBase, embed, env))
-      ? [{ kind: "direct", url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`, family: "embed", ext: "m3u8" }]
+      ? [{ kind: "direct", url: `${denoBase}/embed?url=${encodeURIComponent(embed)}`, family: isOkru ? "okru" : "embed", ext: isOkru ? "mp4" : "m3u8" }]
       : [];
     return [...direct, EXTERNAL];
   }

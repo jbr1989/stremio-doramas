@@ -17,8 +17,8 @@ describe("embedProbe", () => {
   it("410 de Deno → false y cachea '0' 1 h", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 410 })));
     const store = kv();
-    expect(await embedProbe("https://d.example", "https://ok.ru/videoembed/1", { STREAM_CACHE: store } as any)).toBe(false);
-    expect(store.put).toHaveBeenCalledWith("embedprobe:v1:ok.ru", "0", { expirationTtl: 3600 });
+    expect(await embedProbe("https://d.example", "https://dhtpre.com/embed/abc123", { STREAM_CACHE: store } as any)).toBe(false);
+    expect(store.put).toHaveBeenCalledWith("embedprobe:v1:dhtpre.com", "0", { expirationTtl: 3600 });
   });
   it("usa la caché sin llamar a Deno", async () => {
     const f = vi.fn(async () => new Response("{}", { status: 200 }));

@@ -9,10 +9,6 @@ import { handleSavefiles } from "./savefiles.ts";
 import { handleOkru } from "./okru.ts";
 import { handleMorencius } from "./morencius.ts";
 
-// ok.ru desactivado: el relay del MP4 consume la cuota de salida de Deno Deploy.
-// Reactivar solo si se asume ese coste (ver ERRORES.md).
-const OKRU_ENABLED = false;
-
 export async function handleEmbed(embedUrl: string, selfBase: string, probe = false): Promise<Response> {
   const route = embedRouteFor(embedUrl);
   if (!route) {
@@ -20,16 +16,12 @@ export async function handleEmbed(embedUrl: string, selfBase: string, probe = fa
     return jsonError("unsupported embed", 404);
   }
   if (probe) {
-    if (route === "okru" && !OKRU_ENABLED) return jsonError("okru desactivado", 410);
     return cors(JSON.stringify({ backend: route }), { headers: { "Content-Type": "application/json" } });
   }
   log("embed", route + " " + embedUrl.slice(0, 120));
   if (route === "mixdrop") return handleMixdrop(embedUrl);
   if (route === "streamwish") return handleStreamwish(embedUrl, selfBase);
-  if (route === "okru") {
-    if (!OKRU_ENABLED) return jsonError("okru desactivado (coste de relay en Deno)", 410);
-    return handleOkru(embedUrl, selfBase);
-  }
+  if (route === "okru") return handleOkru(embedUrl, selfBase);
   if (route === "morencius") return handleMorencius(embedUrl, selfBase);
   if (route === "savefiles") {
     const code = savefilesCodeFrom(embedUrl);

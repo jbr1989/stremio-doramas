@@ -7,7 +7,7 @@
 //   validado    → probado en vivo.
 //   parcial     → aparece en la muestra, falta confirmar en producción.
 //   pendiente   → implementado, sin validar en producción.
-//   desactivado → implementado pero apagado (p. ej. ok.ru → 410).
+//   desactivado → implementado pero apagado: solo enlace externo.
 //   descartado  → rechazado por decisión; se lista para que el filtro lo
 //                 deje fuera explícitamente (ver docs/DECISIONES.md).
 //
@@ -68,9 +68,9 @@ export const STREAM_HOSTS: StreamHostEntry[] = [
   { family: "kisskh-club-mp4", status: "validado", uses: ["cdn", "mp4"], domains: ["hlscdn.vip"], source: "pure.ts doodMp4HostAllowed" },
   { family: "kisskh-org-mp4", status: "validado", uses: ["cdn", "mp4"], domains: ["zudrama.top"], source: "pure.ts doodMp4HostAllowed" },
 
-  // --- ok.ru: apagado (410) ---
-  { family: "okru", status: "desactivado", uses: ["embed", "hls"], domains: ["ok.ru"], source: "SERVIDORES.md (DECISIONES okru)" },
-  { family: "okru-cdn", status: "desactivado", uses: ["cdn", "hls", "mp4"], domains: ["okcdn.ru"], source: "hosts.ts HLS_DOMAINS / MP4_DOMAINS" },
+  // --- ok.ru (MP4 por el relay Deno: solo con RELAY_ENABLED) ---
+  { family: "okru", status: "pendiente", uses: ["embed", "mp4"], domains: ["ok.ru"], source: "SERVIDORES.md (DECISIONES okru)" },
+  { family: "okru-cdn", status: "pendiente", uses: ["cdn", "hls", "mp4"], domains: ["okcdn.ru"], source: "hosts.ts HLS_DOMAINS / MP4_DOMAINS" },
 
   // --- Descartados por decisión (se listan para rechazarlos explícitamente) ---
   { family: "byse", status: "descartado", uses: ["embed"], domains: ["bysekoze.com", "bysesukior.com", "bysevepoin.com", "bysefujedu.com"], source: "SERVIDORES.md (DECISIONES byse)" },

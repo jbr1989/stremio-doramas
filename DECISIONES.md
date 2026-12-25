@@ -1,9 +1,11 @@
-## ok.ru desactivado en Deno
+## ok.ru depende de RELAY_ENABLED
 
-- **Decisión:** `/embed` responde 410 para `ok.ru/videoembed/<id>` (`OKRU_ENABLED = false` en `deno/routes/embed.ts`). El handler `deno/routes/okru.ts` se conserva para reactivarlo.
-- **Motivo:** el MP4 de ok.ru va firmado con la IP de quien lo pide, así que tiene que relayarse desde Deno. Cada reproducción consume cuota de salida de Deno Deploy (un episodio ronda los 500 MB).
-- **Por qué no mediaflow:** el extractor `Okru` de mediaflow-proxy-light falla con `metadata not found` en dos vídeos distintos (probado el 23/12/2026). Su URL local (`192.168.6.6`) tampoco es alcanzable desde Deno Deploy.
-- **Para reactivar:** asumir el coste de salida, o tener mediaflow público con un extractor de ok.ru que funcione. Entonces poner `OKRU_ENABLED = true`.
+- **Decisión (25/12/2026):** se elimina `OKRU_ENABLED`. `ok.ru/videoembed/<id>` se relaya por Deno con `RELAY_ENABLED=true` y sale solo como enlace externo sin él, igual que el resto de servidores con relay.
+- **Coste aceptado:** el MP4 va firmado con la IP de quien lo pide, así que cada reproducción consume cuota de salida de Deno Deploy (tres vídeos medidos el 25/12/2026: 341, 847 y 1.520 MB completos).
+- **Por qué no mediaflow:** su extractor `Okru` falla con `metadata not found` en dos vídeos distintos (probado el 23/12/2026). Además sale por otra IP, así que `/mp4` sirve siempre `okcdn.ru` desde Deno, aunque haya `MEDIAFLOW_URL`.
+- **Sin cubrir:** `ok.ru/video/<id>` (DoramaSub) sigue como enlace externo.
+- **Despliegue:** Deno antes que el Worker. Si el Worker sondea el Deno antiguo recibe un 410 y guarda la negativa 1 h (`embedprobe:v1:ok.ru`).
+- **Para volver a apagar solo ok.ru:** marcar `okru` y `okru-cdn` como `desactivado` en `shared/stream-hosts.ts`.
 
 ## primeload.co no se resuelve
 

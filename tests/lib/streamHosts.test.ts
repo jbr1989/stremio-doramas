@@ -3,7 +3,6 @@ import { classifyEmbedHost, isDoodHost, isChallengeHost, isVoeEmbed } from "../.
 
 describe("classifyEmbedHost", () => {
   it("descartados y desactivados → external (enlace, sin resolver)", () => {
-    expect(classifyEmbedHost("https://ok.ru/videoembed/123").verdict).toBe("external");
     expect(classifyEmbedHost("https://bysevepoin.com/e/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://bysekoze.com/e/abc123").verdict).toBe("external");
     expect(classifyEmbedHost("https://lulustream.com/e/abc123").verdict).toBe("external");
@@ -19,6 +18,7 @@ describe("classifyEmbedHost", () => {
     expect(classifyEmbedHost("https://ds2play.com/e/abc").verdict).toBe("resolve");
     expect(classifyEmbedHost("https://savefiles.com/abc").verdict).toBe("resolve");
     expect(classifyEmbedHost("https://drive.google.com/file/d/x").verdict).toBe("resolve");
+    expect(classifyEmbedHost("https://ok.ru/videoembed/123").verdict).toBe("resolve");
   });
 
   it("subdominios cuentan; subcadenas no", () => {

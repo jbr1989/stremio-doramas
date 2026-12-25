@@ -89,9 +89,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 |---|---|---|---|
 
 
-| F3 | /hls no reenvía Range | TEÓRICO | deno/routes/hls.ts:25, 30; en producción /hls solo recibe .m3u8 (kisskh.ts:273-274, kisskhclub.ts:372, kisskhorg.ts:299, kissasia.ts:620-621); los MP4 van por /mp4, que sí reenvía Range (mp4.ts:44-45, 61) |
-| F4 | /hls: el timeout de 15 s cubre el body streameado. Puede cortar segmentos de alto bitrate o enlaces lentos | CORREGIDO: el límite ya no cubre el body de los segmentos (sí las cabeceras y las playlists). No probado en vivo | deno/routes/hls.ts; tests/deno/hlsTimeout.test.ts |
-| F5 | OK.ru: inalcanzable (OKRU_ENABLED=false y el Worker lo devuelve como externo) | TEÓRICO | deno/routes/embed.ts:14, 23, 30; src/lib/extractors.ts:368; shared/stream-hosts.ts:76 |
+
 | F6 | ypg_chal: la cookie sale del body del upstream, no del cliente. No hay inyección | NO REAL | deno/routes/fetch.ts:31-50 |
 | F7 | unpackPacker: el término del medio de words[i] \|\| dict[encode(i)] \|\| encode(i) es siempre undefined. Código muerto, sin efecto | REAL (sin efecto) | deno/pure.ts:20; src/lib/extractors.ts:27 |
 | F8 | Divergencia de allowlist entre Worker y Deno. Do7go, playmogo, dsvplay y ds2play nunca llegan a /embed: el Worker los resuelve antes (CDN a /mp4, o fetchHtml challenge, o proxies). luluvido sí funciona vía /embed. Divergencia documental, sin caso real que la dispare | NO REAL como riesgo de embed | src/lib/extractors.ts:361-386, 414; shared/stream-hosts.ts:50-54, 135; shared/hosts.ts:48; deno/pure.ts:121 |

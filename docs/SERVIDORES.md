@@ -26,7 +26,7 @@ Ejecución: **Worker** = extractor en `src/`; **Deno** = relay o handler en `den
 | `hexload.*` | Pendiente | Worker | `extractHexload` (`extractors.ts:50`, no exportada) | Sin filas en docs. |
 | `morencius.com` | Parcial | Deno | `handleMorencius` (`deno/routes/morencius.ts:7`) | HLS 11 y MP4 6 en prueba local; `external` en otra muestra. |
 | `streamtape.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#streamtapecom-solo-enlace-externo) |
-| `ok.ru/videoembed/<id>` | Desactivado (410) | Deno | `handleOkru` (`deno/routes/okru.ts:8`); gate en `deno/routes/embed.ts:14` | [Ver decisión](../DECISIONES.md#okru-desactivado-en-deno) |
+| `ok.ru/videoembed/<id>` | Pendiente | Deno (`/embed` + `/mp4`) | `handleOkru` (`deno/routes/okru.ts:8`) | Requiere `RELAY_ENABLED=true`; sin él, enlace externo. Probado en local (3 vídeos, 206); falta producción. `ok.ru/video/<id>` siempre externo. [Ver decisión](../DECISIONES.md#okru-depende-de-relay_enabled) |
 | `bysekoze.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
 | `bysesukior.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
 | `bysevepoin.com/e/<código>` | Descartado | — | — | [Ver decisión](../DECISIONES.md#familia-byse-hosts-que-no-se-tratan) |
