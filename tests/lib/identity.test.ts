@@ -104,13 +104,13 @@ describe("resolveIdentity — nombres alternativos", () => {
     expect(calls.some((u) => u.includes(`/find/${IMDB}`))).toBe(true);
   });
 
-  it("entrada de imdb:v3 sin names completa la identidad vía tmdbSeriesById", async () => {
+  it("entrada de imdb:v4 sin names completa la identidad vía tmdbSeriesById", async () => {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const calls: string[] = [];
     tmdbFetch(calls);
     const kv = createFakeKV();
     kv.store.set(
-      `imdb:v3:${IMDB}`,
+      `imdb:v4:${IMDB}`,
       JSON.stringify({
         imdbId: IMDB,
         tmdbId: 42,

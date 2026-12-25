@@ -41,6 +41,8 @@ export function isImdbId(rawId: string): boolean {
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const TMDB_IMG = "https://image.tmdb.org/t/p/w500";
 const IMDB_INFO_TTL = 30 * 24 * 3600; // 30 días: un tt siempre será la misma serie
+const IMDB_NEG_TTL = 24 * 3600; // ausencia confirmada: puede añadirse a TMDB después
+const IMDB_DEGRADED_TTL = 3600; // ficha incompleta porque TMDB falló: reintentar pronto
 
 export type ImdbSeriesInfo = {
   imdbId: string;
@@ -59,6 +61,11 @@ export type ImdbSeriesInfo = {
   cinemetaVideos?: { id: string; name: string; season: number; episode: number }[];
 };
 
+/** `failed`: alguna consulta falló (red o HTTP), así que `info: null` no
+ *  prueba que la serie no exista y una ficha es provisional (de Cinemeta, o
+ *  de TMDB sin alguno de sus detalles). */
+export type ImdbLookup = { info: ImdbSeriesInfo | null; failed: boolean };
+
 /** find/{tt}?external_source=imdb_id → ficha TMDB de la serie.
  *  Solo series (tv_results): los streams de este addon son de doramas/series.
  *  Fallback sin TMDB_KEY: el nombre sale de Cinemeta (API pública de Stremio,
@@ -67,7 +74,8 @@ export type ImdbSeriesInfo = {
 export async function fetchImdbSeries(
   imdbId: string,
   tmdbKey: string
-): Promise<ImdbSeriesInfo | null> {
+): Promise<ImdbLookup> {
+  let failed = false;
   if (tmdbKey) {
     try {
       const find = await netFetch(
@@ -78,7 +86,7 @@ export async function fetchImdbSeries(
       if (!find.ok) throw new Error(`tmdb find HTTP ${find.status}`);
       const data: any = await find.json();
       const hit = data.tv_results?.[0];
-      if (!hit?.id) throw new Error("sin tv_results");
+      if (!hit?.id) return await fetchCinemetaSeries(imdbId);
 
       const [details, detailsEn]: [any, any] = await Promise.all([
         netFetch(
@@ -106,7 +114,7 @@ export async function fetchImdbSeries(
         : [];
       const names = [...new Set([enName, name, originalName, ...alt].filter(Boolean))];
 
-      return {
+      const info: ImdbSeriesInfo = {
         imdbId,
         tmdbId: hit.id,
         name,
@@ -123,24 +131,32 @@ export async function fetchImdbSeries(
         description: d?.overview || "",
         year: (d?.first_air_date || hit.first_air_date || "").slice(0, 4),
       };
+      return { info, failed: !details || !detailsEn };
     } catch (e) {
+      failed = true;
       console.log(`[imdb] TMDB falló (${e}), fallback Cinemeta: ${imdbId}`);
     }
   }
 
-  // Fallback Cinemeta: nombre (+name) y poster; tmdbId=0 (sin detalles
-  // TMDB → meta ligera sin episode_count reales).
+  const cinemeta = await fetchCinemetaSeries(imdbId);
+  return { info: cinemeta.info, failed: failed || cinemeta.failed };
+}
+
+/** Fallback Cinemeta: nombre (+name) y poster; tmdbId=0 (sin detalles
+ *  TMDB → meta ligera sin episode_count reales). Si no tiene la serie responde
+ *  200 `{}`, así que un no-ok es siempre un fallo. */
+async function fetchCinemetaSeries(imdbId: string): Promise<ImdbLookup> {
   try {
     const r = await netFetch(
       "cinemeta",
       `https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(imdbId)}.json`,
       { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(8000) }
     );
-    if (!r.ok) return null;
+    if (!r.ok) throw new Error(`cinemeta HTTP ${r.status}`);
     const m: any = await r.json();
     const meta = m.meta || {};
-    if (!meta.name) return null;
-    return {
+    if (!meta.name) return { info: null, failed: false };
+    const info: ImdbSeriesInfo = {
       imdbId,
       tmdbId: 0,
       name: String(meta.name).trim(),
@@ -158,29 +174,31 @@ export async function fetchImdbSeries(
           episode: v.episode,
         })),
     };
-  } catch {
-    return null;
+    return { info, failed: false };
+  } catch (e) {
+    console.log(`[imdb] Cinemeta falló (${e}): ${imdbId}`);
+    return { info: null, failed: true };
   }
 }
 
-/** Ficha IMDb → nombre, con caché KV `imdb:v3:{tt}` y caché negativa
- *  explícita (`name` vacío = el tt no es una serie conocida). */
+/** Ficha IMDb → nombre, con caché KV `imdb:v4:{tt}` y caché negativa
+ *  explícita (`name` vacío = el tt no es una serie conocida). La negativa solo
+ *  se escribe con ausencia confirmada; tras un fallo se reintenta. */
 export async function getImdbSeries(
   imdbId: string,
   tmdbKey: string,
   env: Env
 ): Promise<ImdbSeriesInfo | null> {
-  const key = `imdb:v3:${imdbId}`;
+  const key = `imdb:v4:${imdbId}`;
   const cached = (await cacheGet(key, env.STREAM_CACHE)) as ImdbSeriesInfo | null;
   if (cached) return cached.name ? cached : null;
-  const info = await fetchImdbSeries(imdbId, tmdbKey);
-  // Cuando no hay ficha se escribe el objeto vacío como caché negativa; con
-  // ficha (TMDB o Cinemeta) se cachea entera.
+  const { info, failed } = await fetchImdbSeries(imdbId, tmdbKey);
+  if (!info && failed) return null;
   if (env.STREAM_CACHE)
     await cacheSet(
       key,
       info ?? { imdbId, tmdbId: 0, name: "", originalName: "", poster: "", background: "", description: "", year: "" },
-      IMDB_INFO_TTL,
+      !info ? IMDB_NEG_TTL : failed ? IMDB_DEGRADED_TTL : IMDB_INFO_TTL,
       env.STREAM_CACHE
     );
   return info;

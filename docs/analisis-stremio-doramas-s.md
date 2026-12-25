@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C2 | getImdbSeries escribe un objeto vacío 30 días cuando falla la red o Cinemeta responde no-ok. No distingue "no es serie" de "error". Un fallo transitorio deja un tt como inexistente 30 días | REAL (raro) | src/lib/identity/imdb.ts:126-128, 133-163, 176-185 (TTL en :43); src/lib/identity/seriesIdentity.ts:117-122 |
 | C3 | Títulos sin letras latinas: normTitle devuelve "" y la clave tmdb:find:v2:: se comparte. missing se devuelve sin mirar applies, así que un CJK del mismo año queda 24 h en missing. applies es true con matchTitle vacío | REAL-CONDICIONAL (títulos sin [a-z0-9]) | src/lib/tmdb/match.ts:131-133, 180-184, 234-240; src/lib/tmdb/catalog.ts:67-68; src/lib/titleMatch.ts:26 |
 | C4 | {missing} se escribe en todas las claves, incluida la del título base. "X: sub2" queda 24 h en missing si "X: sub1" falló y la base no dio match. ok sí se protege (cachedForTitle recalcula) | REAL (acotado) | src/lib/tmdb/match.ts:131-140, 234-240, 373-377; src/services/catalogAll.ts:177 |
 | C5 | Identidad de series sin letras latinas: n:${normTitle(...)} da "n:" compartido. Una negativa no-series de 7 días bloquea a todas las series sin ids y nombre vacío, por fuente. Hallazgo nuevo | REAL-CONDICIONAL (raro) | src/lib/identity/seriesIdentity.ts:95, 105; src/lib/identity/seriesMatch.ts:88-103 |
@@ -234,7 +233,7 @@ Documentación por corregir:
 1. P1: restaurar la allowlist de /fetch. Es la única exposición comprobada en producción. Debe incluir todas las fuentes activas y devcorp.me (API de OneTouch).
 2. P2, P4 y P5, en el Worker (P3 ya resuelto): quitar la contraseña de la respuesta de /debug-extractor y autenticación en /debug* y /cache-clear.
 3. D1 (temporada real en el rescate de Tudorama) y C10 (Pandrama no debe convertir fallos de red en "sin resultados"). Limpiar después epmap:v1:tudorama:* y seriesmap:v2nx:pandrama:*.
-4. C2 (no cachear 30 días un fallo de red) y D2 (validar el título en Pandrama).
+4. D2 (validar el título en Pandrama).
 5. T3, si el Worker está en el plan gratuito.
 6. P7, F1 y F17, antes de reactivar el relay.
 7. D3, C3 y C5.
