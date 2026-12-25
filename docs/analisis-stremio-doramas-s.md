@@ -43,7 +43,7 @@ Hallazgos sobre datos y streams:
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
 
-| D2 | Pandrama: results[0] en el rescate por slug no valida el título; solo se comprueba best?.id. Puede devolver el video de otra serie con el mismo SxE | REAL en el código, no reproducido: las series ausentes probadas dieron 0 resultados | src/sources/pandrama.ts:311-329 |
+
 | D3 | Yandispoiler: searchSeries solo consulta variants[0]. titleMatch genera normalmente 1-2 variantes y la segunda no se usa | REAL (impacto bajo-medio) | src/sources/yandispoiler.ts:95-98; src/lib/titleMatch.ts:61-75 |
 | D4 | Doramasyt: fallback de 32 episodios (1..32) solo cuando falla el AJAX o no hay cookie/csrf. Si la base del fallback viene de otra serie, apunta a otra serie | REAL-CONDICIONAL | src/sources/doramasyt.ts:194, 200-205, 213-224, 480-511 |
 | D5 | Doramasub: siteName va en la URL del feed tras un await. Un cambio de serie concurrente puede mezclar episodios | REAL-CONDICIONAL (ventana = latencia de TMDB/feed) | src/sources/doramasub.ts:189-213, 278-284 |

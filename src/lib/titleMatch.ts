@@ -49,6 +49,11 @@ export function scoreTokens(a: string[], b: string[]): number {
   return Math.max(hits / a.length, hits / b.length);
 }
 
+/** Mínimo para dar por buena una serie hallada en el buscador de una fuente
+ *  (seriesMatch, slugmap y el rescate de Pandrama). Con 0,5 bastaba compartir
+ *  la mitad de las palabras. El matching TMDB tiene el suyo (TMDB_SCORE_MIN). */
+export const SERIES_SCORE_MIN = 0.75;
+
 /** Azúcar: puntúa dos títulos visibles directamente. */
 export function scoreTitle(a: string, b: string): number {
   return scoreTokens(titleTokens(a), titleTokens(b));

@@ -54,7 +54,7 @@ Convenciones:
 |---|---|---|---|---|
 | `seriesinfo:v1:{videoBase}` | `{ seriesId, name, year?, imdbId?, tmdbId? }` | **30 d** (`SERIES_INFO_TTL`) | `indexMetaSeries` → `writeSeriesInfo` (`src/lib/identity/seriesIdentity.ts`), llamado desde `metaRoute` | `videoBase` = id sin `-SxE`. Es lo que permite a `/stream` de un episodio suelto conocer su serie. |
 | `seriesmap:v2:{prefix}:{identity.key}` | `{ "1x1": "dlat:slug-1x1", "1x2": "..." }` | **24 h** (`MAP_TTL`) | `resolveSourceEpisode` (`src/lib/identity/seriesMatch.ts`) si el mapa no está vacío | El mapa completo de la serie en esa fuente. `identity.key` = `tt:...` / `tmdb:...` / `n:...`. |
-| `seriesmap:v2nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,5 | No se escribe si la búsqueda lanzó error/timeout. |
+| `seriesmap:v2nx:{prefix}:{identity.key}` | `true` (la fuente no tiene la serie) | **7 d** (`NEG_TTL`) | Igual, solo cuando la búsqueda respondió y no hubo candidato ≥ 0,75 | No se escribe si la búsqueda lanzó error/timeout. |
 | `epmap:v1:{site}:{title}` | `{ "1x1": "ep-slug", ... }` | **24 h** (`EP_MAP_TTL`) | `resolveEpisodeSlug` (`src/lib/slugmap.ts`) si hay mapa y episodio pedido | Rescate por título cuando el slug del origen da 404. |
 | `epmap:v1nx:{site}:{title}` | — | — | **Nunca se escribe actualmente** | El código la **lee** (`if (neg) return null`) pero no hay ningún `cacheSet` con `negKey`. Documentarla como inerte. |
 
@@ -144,7 +144,7 @@ Convenciones:
 - `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match
   aceptable. Error de red ⇒ no se cachea.
 - `seriesmap:v2nx`: `true` solo en `no-series` limpio (todas las búsquedas
-  respondieron y ninguna llegó a 0,5). Error/timeout ⇒ no.
+  respondieron y ninguna llegó a 0,75). Error/timeout ⇒ no.
 - `imdb:v3`: objeto vacío con `name: ""`.
 - `stream:v5`: no se escribe si no hay streams reales.
 - `catalog:`: no se escribe si no hay metas.

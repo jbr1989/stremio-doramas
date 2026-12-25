@@ -144,7 +144,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   `getStreams` reutiliza el epSlug del sitio origen en los otros, pero cada
   sitio nombra sus episodios con su propio slug. Si a doramaslat.com,
   kdramasplay.com o doramedplay.net les da 404, se resuelve el slug correcto:
-  buscar la serie por título (`?s=`, scoring de tokens ≥ 0.5 con exigencia de
+  buscar la serie por título (`?s=`, scoring de tokens ≥ 0.75 con exigencia de
   ≥2 hits para títulos multi-palabra, stopwords en limpio) → raspar la lista
   de episodios de la página de serie → tomar el slug del SxE pedido; los DOS
   prefijos DooPlay resuelven (`dlat`/`dplay` en `doramas.ts`) — p.ej. un id

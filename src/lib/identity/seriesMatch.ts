@@ -4,7 +4,7 @@ import { mapLimit } from "../streams";
 import { SOURCES } from "../../registry";
 import type { SourceDef } from "../../sources/types";
 import type { SeasonEpisode, SeriesIdentity } from "./seriesIdentity";
-import { scoreTitle, searchVariants } from "../titleMatch";
+import { SERIES_SCORE_MIN, scoreTitle, searchVariants } from "../titleMatch";
 
 // ─── Resolvedor entre fuentes ───────────────────────────────────────────────
 // Con la identidad canónica de la serie ({ tt/tmdb, nombres ES/original }),
@@ -19,7 +19,6 @@ import { scoreTitle, searchVariants } from "../titleMatch";
 
 const MAP_TTL = 24 * 3600;
 const NEG_TTL = 7 * 24 * 3600; // la serie no está en el sitio: no reintentar
-const SCORE_MIN = 0.5;
 const PER_SOURCE_BUDGET_MS = 6000;
 const CONCURRENCY = 8;
 /** Tope de la fase de resolución completa (antes del fan-out de streams). El
@@ -68,7 +67,7 @@ async function findSeriesId(
   // Ninguna búsqueda respondió (red/timeout): no es "no está en el sitio",
   // así que NO debe escribirse la caché negativa de 7 días.
   if (!answered) throw new Error("búsquedas sin respuesta");
-  if (best && bestScore < SCORE_MIN) {
+  if (best && bestScore < SERIES_SCORE_MIN) {
     console.log(
       `[series] ${def.prefix}: mejor candidato bajo (${bestScore.toFixed(2)}) para "${identity.names[0]}"`
     );

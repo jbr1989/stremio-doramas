@@ -1,6 +1,6 @@
 import { Env } from "./types";
 import { cacheGet, cacheSet } from "./cache";
-import { scoreTokens, searchVariants, titleTokens } from "./titleMatch";
+import { SERIES_SCORE_MIN, scoreTokens, searchVariants, titleTokens } from "./titleMatch";
 
 // Re-export: los adapters y la capa IMDb importan searchVariants de aquí desde
 // antes de unificar el matching en titleMatch.ts.
@@ -59,7 +59,6 @@ interface SiteAdapter {
 
 const EP_MAP_TTL = 24 * 3600; // 24 h
 const RESOLVE_BUDGET_MS = 12000;
-const SCORE_MIN = 0.5; // contención mínima tokens título ↔ slug de serie
 
 const TIMEOUT_SENTINEL = Symbol("timeout"); // resolución no terminó a tiempo
 const ERROR_SENTINEL = Symbol("error"); // resolución terminó con error de red
@@ -107,7 +106,7 @@ export async function resolveEpisodeSlug(
         best = c;
       }
     }
-    if (!best || bestScore < SCORE_MIN) {
+    if (!best || bestScore < SERIES_SCORE_MIN) {
       // Resultado limpio ("no está en este sitio") → sí aplica neg cache.
       console.log(
         `[slugmap] ${adapter.site}: sin candidato para "${title}" (mejor=${bestScore.toFixed(2)})`

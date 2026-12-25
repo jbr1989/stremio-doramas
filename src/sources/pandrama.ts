@@ -4,6 +4,7 @@ import { CHROME_UA, racerFetch } from "../lib/http";
 import { cacheGet, cacheSet } from "../lib/cache";
 import { fetchTmdb } from "../lib/tmdb/legacy";
 import { decodeEntities, toMetaPreview } from "../lib/html";
+import { SERIES_SCORE_MIN, normTitle, scoreTokens, titleTokens } from "../lib/titleMatch";
 import { SourceBase } from "./base";
 const PANDRAMA_BASE = "https://pandrama.vip";
 
@@ -77,6 +78,37 @@ function isPandramaShort(item: any): boolean {
   const types = Array.isArray(item?.main_types) ? item.main_types : [];
   if (types.some((t: any) => String(t?.name || "").toLowerCase() === "shorts")) return true;
   return String(item?.main_type || "").toLowerCase() === "shorts";
+}
+
+/** Tokens sin el año, para comparar "Signal" con "Signal (2016)". */
+function exactKey(title: string): string {
+  const tokens = titleTokens(title);
+  const rest = tokens.filter((t) => !/^(19|20)\d{2}$/.test(t));
+  // Título hecho solo de stopwords o de un año: se compara entero.
+  return rest.join(" ") || normTitle(title);
+}
+
+/** Resultado del buscador que corresponde al título pedido, o null. El orden
+ * del buscador no garantiza nada: se puntúan nombre y slug, gana el título
+ * idéntico y, si el pedido tiene una sola palabra, solo vale el idéntico
+ * (una palabra suelta puntúa 1,0 contra cualquier título que la contenga). */
+export function pickPandramaResult(title: string, results: any[]): any | null {
+  const wanted = titleTokens(title);
+  const wantedKey = exactKey(title);
+  let best: any = null;
+  let bestScore = 0;
+  for (const item of results) {
+    if (!item?.id || isPandramaShort(item)) continue;
+    const names = [decodeEntities(item.name || ""), String(item.slug || "")].filter(Boolean);
+    if (names.some((n) => exactKey(n) === wantedKey)) return item;
+    if (wanted.length < 2) continue;
+    const score = Math.max(0, ...names.map((n) => scoreTokens(wanted, titleTokens(n))));
+    if (score > bestScore) {
+      bestScore = score;
+      best = item;
+    }
+  }
+  return bestScore >= SERIES_SCORE_MIN ? best : null;
 }
 
 /** Pandrama: SPA Laravel con `window.bootstrapData` — NO es scraping de
@@ -304,16 +336,16 @@ class PandramaSource extends SourceBase {
     if (!videoId && epSlug) {
       const sxeM = epSlug.match(/^(.*?)-(\d+)x(\d+)$/);
       if (sxeM) {
-        const seriesSlug = sxeM[1];
+        const seriesTitle = sxeM[1].replace(/-/g, " ");
         const targetS = parseInt(sxeM[2], 10);
         const targetE = parseInt(sxeM[3], 10);
 
         const searchData = await fetchPandramaData(
-          `/search/${encodeURIComponent(seriesSlug.replace(/-/g, " "))}`,
+          `/search/${encodeURIComponent(seriesTitle)}`,
           env
         );
         const results = searchData?.loaders?.searchPage?.results || [];
-        const best = results[0];
+        const best = pickPandramaResult(seriesTitle, results);
         if (best?.id) {
           const titleData = await fetchPandramaData(
             `/titulo/${best.id}/${best.slug || "dorama"}`,
