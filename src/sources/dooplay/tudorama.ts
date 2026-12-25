@@ -12,6 +12,21 @@ const TUDORAMA_BASE = "https://tudorama.com";
 const TUDORAMA_LABEL = "TuDorama";
 const TUDORAMA_PREFIX = "tudorama";
 
+/** ¿Es un wrapper de cdn.tudorama.com/stream/? Compara el host real: la URL
+ * viene del AJAX del sitio y el Worker la va a pedir. */
+function isTudoramaWrapper(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return (
+      /^https?:$/.test(u.protocol) &&
+      u.hostname === "cdn.tudorama.com" &&
+      u.pathname.startsWith("/stream/")
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** TuDorama (tema propio "corvus", no DooPlay): mismo esqueleto de la base
  * con overrides — racer propio (minLen 300), player vía AJAX corvus + CDN
  * wrappers, meses SxE con sufijo `-s1x4`, meta/genre con taxonomía propia. */
@@ -122,7 +137,7 @@ class TudoramaSource extends SourceBase {
     return Promise.all(
       serverItems.map(async (item) => {
         let embedUrl = item.url;
-        if (embedUrl.includes("cdn.tudorama.com/stream/")) {
+        if (isTudoramaWrapper(embedUrl)) {
           try {
             const r = await netFetch("direct", embedUrl, {
               headers: {
