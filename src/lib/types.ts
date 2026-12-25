@@ -11,10 +11,12 @@ export interface Env {
   // Interruptor de los relays de media en Deno (/embed, /mp4, /hls) y de
   // mediaflow. Por defecto desactivado; "true" lo activa. Debe coincidir con
   // RELAY_ENABLED del servicio Deno. Sin relay, los streams salen como externalUrl.
-  RELAY_ENABLED?: string;
+  RELAY_ENABLED?: string | boolean;
   // Optional Cloudflare Browser Rendering (REST API).
   CF_ACCOUNT_ID: string;
   CF_API_TOKEN: string;
+  // Versión desplegada (binding version_metadata); la muestra /debug.
+  CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
 }
 
 export interface MetaPreview {

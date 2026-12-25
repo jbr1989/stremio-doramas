@@ -133,6 +133,12 @@ Convenciones:
   `{"status":"ok","id":"1725","slug":"the-remarried-empress","title":"The Remarried Empress","description":"When Navier, the flawless Empress, is blindsided...","...": ...}`
 - `kc:slug:the-remarried-empress` → `"1725"`
 
+### Diagnóstico
+
+| Clave | Qué guarda | TTL | Escrita en |
+|---|---|---|---|
+| `debug:check:v1` | `{ at, tmdb, deno }`: resultado de las pruebas de red | **60 s** | `/debug?check=1` (`src/debug/status.ts`) |
+
 ## 6. Reglas de los negativos
 
 - `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match

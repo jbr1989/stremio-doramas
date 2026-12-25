@@ -18,9 +18,10 @@ export function denoBaseFromEnv(env?: Env): string {
     .replace(/\/$/, "");
 }
 
-/** Interruptor RELAY_ENABLED: solo \"true\" (sin distinguir mayúsculas) lo activa. */
+/** Interruptor RELAY_ENABLED: solo "true" (sin distinguir mayúsculas) lo activa.
+ *  También vale el booleano: wrangler.toml lo pasa así si se escribe sin comillas. */
 export function relayEnabledFromEnv(env?: Env): boolean {
-  return (env?.RELAY_ENABLED || "").trim().toLowerCase() === "true";
+  return String(env?.RELAY_ENABLED ?? "").trim().toLowerCase() === "true";
 }
 
 /** Base del relay de media: vacía si el relay está desactivado. Las ramas que

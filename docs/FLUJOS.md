@@ -226,7 +226,8 @@ de cookies de GoPlay. Cada subgrafo es un endpoint independiente.
 ```mermaid
 flowchart TD
   subgraph D1["/debug"]
-    A1["json: tmdbKey, kvBinding, fetchProxy, browserRendering"]
+    A1["debugStatus → json: configuración + warnings"]
+    A1 -->|"?check=1"| A2["KV, TMDB y Deno<br/>5 s por prueba, caché 60 s"]
   end
   subgraph D2["/debug-extract?id="]
     B1["debugExtract"] --> B2["getStreams(id, env)<br/>sin KV, sin filtro isDecoyUrl"]

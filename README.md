@@ -223,7 +223,7 @@ Verificación: `npx tsc --noEmit` (cubre `src/` y `tests/`) y `npm test` (Vitest
 ## Comprobaciones de salud
 
 - `https://<tu-worker>.workers.dev/_health` — versión + binding KV
-- `https://<tu-worker>.workers.dev/debug` — config (proxy, rendering)
+- `https://<tu-worker>.workers.dev/debug` — configuración y avisos; con `?check=1` comprueba KV, TMDB y Deno
 - `/debug-extract?id=<stream-id>` — fan-out de streams para un episodio concreto (streams crudos)
 - `/debug-extractor?url=<embed>` — prueba un extractor individual autodetectado por la URL del embed
   (familias: savefiles/streamhls, streamwish y sus mirrors, mixdrop, dood — do7go/playmogo/dood.*).

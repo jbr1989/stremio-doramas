@@ -1,10 +1,9 @@
 import { Env } from "../lib/types";
-import { json } from "../lib/http";
-import { browserRenderingReady } from "../lib/render";
-import { mediaflowFromEnv } from "../lib/mediaflow";
+import { tmdbKey as tmdbKeyFromEnv } from "../lib/tmdb/client";
 import { debugAll, debugExtract } from "./check";
 import { debugExtractor } from "./extractor";
 import { debugHost, debugRender } from "./network";
+import { debugStatus } from "./status";
 import {
   catalogAll,
   catalogAllTmdb,
@@ -12,7 +11,7 @@ import {
 } from "./catalogs";
 
 /** Paths de debug que resuelve handleDebug(). Cada tipo vive en su módulo:
- *  ./check (/debug-extract + /debug-all), ./extractor (/debug-extractor),
+ *  ./status (/debug), ./check (/debug-extract + /debug-all), ./extractor (/debug-extractor),
  *  ./network (/debug-render + /debug-host). */
 const DEBUG_PATHS = new Set([
   "/debug",
@@ -38,21 +37,9 @@ export async function handleDebug(
   env: Env
 ): Promise<Response | null> {
   if (!isDebugPath(path)) return null;
-  const tmdbKey = (env.TMDB_KEY || "").trim();
+  const tmdbKey = tmdbKeyFromEnv(env);
 
-  if (path === "/debug") {
-    // Estado de configuración: primeros valores a mirar cuando algo falla.
-    return json({
-      tmdbKey: tmdbKey ? "set" : "not set",
-      kvBinding: env.STREAM_CACHE ? "set" : "not set",
-      fetchProxy: (env.FETCH_PROXY_URL || "").trim() || "not set",
-      mediaflow: mediaflowFromEnv(env)?.base || "not set",
-      browserRendering: browserRenderingReady(env)
-        ? "enabled"
-        : "disabled (manual only)",
-    });
-  }
-
+  if (path === "/debug") return debugStatus(url, env);
   if (path === "/debug-extract") return debugExtract(url, env);
   if (path === "/debug-all") return debugAll(url, env, tmdbKey);
   if (path === "/debug-extractor") return debugExtractor(url, env);

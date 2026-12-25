@@ -1,5 +1,6 @@
 import { Env } from "./lib/types";
 import { CORS, json } from "./lib/http";
+import { tmdbKey as tmdbKeyFromEnv } from "./lib/tmdb/client";
 import { MANIFEST } from "./manifest";
 import { LOGO_PNG_BASE64 } from "./logo";
 import { handleDebug, isDebugPath } from "./debug";
@@ -22,7 +23,7 @@ export default {
 async function handleRequest(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
-  const tmdbKey = (env.TMDB_KEY || "").trim();
+  const tmdbKey = tmdbKeyFromEnv(env);
 
   if (request.method === "OPTIONS")
     return new Response(null, { headers: CORS });

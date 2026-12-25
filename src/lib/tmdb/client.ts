@@ -69,7 +69,7 @@ export function parseTmdbId(
 }
 
 export function tmdbKey(env: Env): string {
-  return (env?.TMDB_KEY || "").trim();
+  return typeof env?.TMDB_KEY === "string" ? env.TMDB_KEY.trim() : "";
 }
 
 export async function tmdbSearchTv(

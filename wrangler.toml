@@ -37,6 +37,10 @@ FETCH_PROXY_URL = "https://stremio-doramas.jbr1989.deno.net/fetch"
 # extraction fully manual (no browser, no cost).
 CF_ACCOUNT_ID = ""
 
+# Id y fecha de la versión desplegada, para /debug.
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 
 [[kv_namespaces]]
 # CACHE de resultados (streams resueltos, metadatos, mapas de episodios)

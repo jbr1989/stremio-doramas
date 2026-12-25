@@ -105,11 +105,24 @@ caché por lotes de 500 (`{deleted, cursor, done}`; repetir con el `cursor` hast
 
 Todos devuelven JSON y no están en el manifest.
 
-### `GET /debug`
+### `GET /debug?check=1`
 
-Estado de configuración: `tmdbKey`, `kvBinding`, `fetchProxy`,
-`browserRendering` (`enabled` / `disabled (manual only)`). Lo primero que se
-mira cuando "no salen streams".
+Estado de configuración (`src/debug/status.ts`), lo primero que se mira cuando
+"no salen streams". Solo `set`/`not set`/`invalid`:
+nunca devuelve secretos ni direcciones.
+
+- `version` (manifest), `deploy` (id y fecha de la versión desplegada; `null`
+  sin el binding `CF_VERSION_METADATA`) y `sources` (fuentes activas).
+- `tmdbKey`, `kvBinding`, `fetchProxy`, `relay`, `mediaflow`, `browserRendering`.
+- `warnings`: qué falta, qué es incoherente y por qué un valor es `invalid` (solo
+  avisa, no bloquea): URLs `http(s)` (`FETCH_PROXY_URL` acabada en `/fetch`),
+  `TMDB_KEY` y `CF_ACCOUNT_ID` de 32 hexadecimales, `RELAY_ENABLED` `true`/`false`,
+  `STREAM_CACHE` con `get`/`put` y el resto texto.
+
+Sin parámetros no usa red. Con `?check=1` añade `checks`: `kv` (lectura), `tmdb`
+(`/configuration`) y `deno` (`/hls` sin URL; también dice si el relay está activo
+allí y avisa si no coincide con el Worker). Timeout de 5 s por prueba; los
+resultados de red se guardan 60 s en `debug:check:v1` (`cached`, `at`).
 
 ### `GET /debug-extract?id=<id>`
 
