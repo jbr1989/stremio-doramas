@@ -1,16 +1,13 @@
 import { cleanTitle, decodeEntities } from "../lib/html";
 import { dooplayEpisodeList } from "./dooplay/parser";
-import { SourceBase, SourceCard, SourceEpisode } from "./base";
+import { EmbedLink, SourceBase, SourceCard, SourceEpisode } from "./base";
 
 const DEXPRESS_BASE = "https://doramaexpress.com";
 
 /** DoramaExpress (WordPress/DooPlay): series en /serie/<slug>/, episodios en
- *  /episodio/<slug>-SxE/. Las pestañas del reproductor no son siempre DooPlay
- *  estándar, así que además de los iframes se escanean las URLs escapadas de los
- *  scripts; solo se aceptan hosts de familias de vídeo conocidas. */
-const HOST_FAMILY_RE =
-  /(earnvid|morencius|filemoon|bysevepoin|playmogo|ok[.]ru|odnoklassniki|abyss|dood|lulu|uqload|streamwish|mixdrop|savefiles|streamhls)/i;
-
+ *  /episodio/<slug>-SxE/. El reproductor no es DooPlay estándar: cada servidor es
+ *  un <button data-yan-act="pick-src" data-url data-name>. Solo se leen esos
+ *  botones; el resto de la página lleva anuncios y enlaces ajenos. */
 class DoramaExpressSource extends SourceBase {
   readonly prefix = "dexpress";
   readonly label = "DoramaExpress";
@@ -68,31 +65,22 @@ class DoramaExpressSource extends SourceBase {
     return dooplayEpisodeList(data, "episodio").map((ep) => ({ slug: ep.slug, s: ep.s, e: ep.e }));
   }
 
-  protected async extractEmbeds(html: string): Promise<string[]> {
-    const found = new Set<string>();
-    const add = (raw: string) => {
-      const value = decodeEntities((raw || "").trim()).replace(/\\\//g, "/");
-      if (!value) return;
-      const url = value.startsWith("//") ? `https:${value}` : value;
-      if (!/^https?:\/\//i.test(url)) return;
+  protected async extractEmbeds(html: string, slug: string): Promise<EmbedLink[]> {
+    const found = new Map<string, EmbedLink>();
+    for (const [button] of html.matchAll(/<button\b[^>]*\bdata-yan-act=["']pick-src["'][^>]*>/gi)) {
+      const attr = (name: string) =>
+        decodeEntities(button.match(new RegExp(`\\s${name}=(["'])(.*?)\\1`, "i"))?.[2] ?? "").trim();
+      const raw = attr("data-url");
       try {
-        const parsed = new URL(url);
-        if (parsed.hostname === "doramaexpress.com" || parsed.hostname.endsWith(".doramaexpress.com")) return;
-        if (!HOST_FAMILY_RE.test(parsed.hostname)) return;
-        if (/\.(?:png|jpe?g|webp|gif|css|js)(?:$|\?)/i.test(parsed.pathname)) return;
-        found.add(parsed.toString());
+        const url = new URL(raw.startsWith("//") ? `https:${raw}` : raw);
+        if (!/^https?:$/.test(url.protocol) || found.has(url.href)) continue;
+        found.set(url.href, { url: url.href, server: attr("data-name") || undefined });
       } catch {
-        // URL mal formada: se ignora.
+        // URL mal formada: se ignora solo ese servidor.
       }
-    };
-
-    for (const m of html.matchAll(/<(?:iframe|a|div|li|button)\b[^>]*(?:src|data-src|data-url|data-link|href)=["']([^"']+)["'][^>]*>/gi)) {
-      if (/iframe|player|server|host|tab|option/i.test(m[0])) add(m[1]);
     }
-    for (const m of html.matchAll(/data-player=["']([^"']+)["']/gi)) add(m[1]);
-    const normalized = html.replace(/\\\//g, "/");
-    for (const m of normalized.matchAll(/https?:\/\/[^"'\s<>]+/gi)) add(m[0]);
-    return [...found];
+    if (!found.size) console.log(`[dexpress] sin botones de servidor en ${slug}: ¿ha cambiado el HTML?`);
+    return [...found.values()];
   }
 }
 

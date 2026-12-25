@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { doramaExpressSource } from "../../src/sources/doramaexpress";
 
 const src = doramaExpressSource as any;
@@ -21,21 +21,44 @@ describe("DoramaExpress", () => {
     expect(src.filterCards(cards).map((c: any) => c.slug)).toEqual(["a"]);
   });
 
-  it("extrae embeds de familias conocidas y descarta el propio sitio", async () => {
+  const boton = (url: string, name = "", extra = "") =>
+    `<button type="button" class="ypp-card" data-yan-act="pick-src" data-type="iframe" data-url="${url}" data-name="${name}"${extra}>`;
+
+  it("lee los servidores de los botones, con su nombre y sin filtrar por host", async () => {
+    const html =
+      boton("https://voe.sx/e/abc123", "VOE") +
+      boton("https://short.icu/xyz", "Abyss") +
+      boton("//vkvideo.ru/video_ext.php?oid=1&amp;id=2", "Vk") +
+      boton("https://ok.ru/videoembed/999");
+    expect(await src.extractEmbeds(html, "x-1x1")).toEqual([
+      { url: "https://voe.sx/e/abc123", server: "VOE" },
+      { url: "https://short.icu/xyz", server: "Abyss" },
+      { url: "https://vkvideo.ru/video_ext.php?oid=1&id=2", server: "Vk" },
+      { url: "https://ok.ru/videoembed/999", server: undefined },
+    ]);
+  });
+
+  it("ignora los enlaces de fuera de los botones, los repetidos y los no válidos", async () => {
     const html = `
-      <iframe src="https://filemoon.sx/e/abc123"></iframe>
-      <li data-player="https:\\/\\/mixdrop.co\\/e\\/xyz"></li>
-      <script>var u = "https:\\/\\/ok.ru\\/videoembed\\/999";</script>
-      <a href="https://doramaexpress.com/serie/x/">serie</a>
-      <a href="https://google-analytics.com/collect">analytics</a>
-      <img src="https://filemoon.sx/logo.png">`;
-    const embeds: string[] = await src.extractEmbeds(html);
-    expect(embeds).toContain("https://filemoon.sx/e/abc123");
-    expect(embeds).toContain("https://mixdrop.co/e/xyz");
-    expect(embeds).toContain("https://ok.ru/videoembed/999");
-    expect(embeds.some((u) => u.includes("doramaexpress.com"))).toBe(false);
-    expect(embeds.some((u) => u.includes("google-analytics"))).toBe(false);
-    expect(embeds.some((u) => u.endsWith(".png"))).toBe(false);
+      <a href="https://dood.otro.test/video.mp4">comentario</a>
+      <iframe src="https://lululemon.com/"></iframe>
+      <script>var ad = "https:\\/\\/mixdrop.otro.test\\/e\\/abc";</script>
+      <button data-yan-act="otra-cosa" data-url="https://voe.sx/e/no"></button>
+      ${boton("https://voe.sx/e/abc123", "VOE")}${boton("https://voe.sx/e/abc123", "VOE 2")}
+      ${boton("javascript:alert(1)")}${boton("")}`;
+    expect(await src.extractEmbeds(html, "x-1x1")).toEqual([
+      { url: "https://voe.sx/e/abc123", server: "VOE" },
+    ]);
+  });
+
+  it("avisa en el log si no hay botones", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      expect(await src.extractEmbeds("<html></html>", "mi-serie-1x2")).toEqual([]);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("mi-serie-1x2"));
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("usa el prefijo dexpress: en los ids de serie y episodio", () => {

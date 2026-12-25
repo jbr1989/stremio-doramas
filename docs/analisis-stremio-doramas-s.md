@@ -89,8 +89,6 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 |---|---|---|---|
 
 
-| F12 | doramaexpress: HOST_FAMILY_RE sin anclar. Dos frenos: entryForHost (anclado por dominio) y el probe de Deno. Peor caso: una fila externalUrl con host ajeno | REAL-MITIGADO (bajo) | src/sources/doramaexpress.ts:11-12, 81; shared/stream-hosts.ts:88-95; src/lib/extractors.ts:432-439 |
-| F13 | doramaexpress escanea todas las URLs del HTML. Amplía candidatos del punto anterior, sin impacto propio | NO REAL (ruido) | src/sources/doramaexpress.ts:80-82, 93-94 |
 | F14 | tudorama.ts:126 usa includes sin anclar sobre item.url. El valor viene de la respuesta AJAX del propio sitio, no de un usuario. Requiere comprometer tudorama.com | NO REAL (no explotable desde fuera) | src/sources/dooplay/tudorama.ts:101-105, 116, 126-128 |
 | F15 | doramasflix: la iteración de links fuera de try. El único throw posible está cubierto por allSettled en streams.ts:106 | NO REAL | src/lib/extractors.ts:253-268; src/services/streams.ts:106 |
 | F16 | Yandi, Pandrama y Kissasia: ver D2, D3 y D8 | ver sección 1 | — |

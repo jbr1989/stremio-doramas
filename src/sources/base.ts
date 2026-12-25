@@ -156,7 +156,7 @@ export abstract class SourceBase {
   protected abstract buildPageUrl(slug: string): string;
 
   /** Cómo leer los embeds del player (AJAX DooPlay, data-url, tokens…).
-   *  Si el sitio da nombre al servidor (tudorama), se devuelve junto a su URL;
+   *  Si el sitio da nombre al servidor (tudorama, dexpress), se devuelve junto a su URL;
    *  sin nombre, el título externo usa el hostname. */
   protected abstract extractEmbeds(
     html: string,

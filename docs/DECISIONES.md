@@ -109,7 +109,7 @@ Tests: `tests/lib/streamHosts.test.ts`.
 
 Se estrecha el patrón de la familia `dood` a `^dood(?:stream)?\.<tld>$`. Antes `dood[a-z0-9-]*` dejaba pasar `dood-evil.com`. Riesgo: un dominio Dood con otro nombre (p. ej. `doodcdn.*`) dejará de resolverse hasta que se añada a la lista; los logs lo mostrarán.
 
-Pendiente: `HOST_FAMILY_RE` en `doramaexpress.ts` sigue como subcadena.
+`HOST_FAMILY_RE` de `doramaexpress.ts` se eliminó el 2026-12-25 (ver esa entrada).
 
 
 ## 2026-12-24 — Dos capas: relay (Deno) y política (Worker)
@@ -136,3 +136,11 @@ Pendiente: `HOST_FAMILY_RE` en `doramaexpress.ts` sigue como subcadena.
 ## 2026-12-25 — ok.ru pasa a depender de RELAY_ENABLED
 
 `okru` y `okru-cdn` pasan de `desactivado` a `pendiente` y se elimina `OKRU_ENABLED`. Motivo, coste y orden de despliegue en `DECISIONES.md` de la raíz.
+
+
+## 2026-12-25 — DoramaExpress: servidores por botón, no por host
+
+`extractEmbeds` (`src/sources/doramaexpress.ts`) lee solo los `<button data-yan-act="pick-src">` del reproductor (`data-url` y `data-name`). Se eliminan `HOST_FAMILY_RE` y el escaneo de todo el HTML.
+
+- **Motivo:** en 75 episodios de 38 series, todos los servidores estaban en esos botones, y la regex descartaba VOE, StreamWish (`swishsrv.com`), Streamtape, VK y otros.
+- **Coste:** si el sitio cambia el botón, la fuente da 0 streams y deja `[dexpress] sin botones de servidor` en el log. Los hosts sin extractor salen como `externalUrl`.
