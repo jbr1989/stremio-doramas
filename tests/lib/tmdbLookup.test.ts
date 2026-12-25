@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tmdbLookupByTitle } from "../../src/lib/tmdb/match";
+import { tmdbCachedByTitle, tmdbLookupByTitle } from "../../src/lib/tmdb/match";
 import { makeEnv, fakeJsonResponse, createFakeKV } from "../helpers/fakeEnv";
 
 type FetchCall = { url: string };
@@ -196,6 +196,65 @@ describe("tmdbLookupByTitle (fetch y KV mockeados)", () => {
     const env = makeEnv({ TMDB_KEY: "" });
     expect(await tmdbLookupByTitle("Goblin", undefined, env)).toEqual({
       status: "error",
+    });
+  });
+
+  describe("títulos sin letras latinas", () => {
+    const goblin = {
+      id: 400,
+      name: "Goblin",
+      original_name: "도깨비",
+      first_air_date: "2016-12-02",
+      origin_country: ["KR"],
+    };
+
+    it("un missing no se comparte con otro título del mismo año", async () => {
+      const kv = createFakeKV();
+      const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+      const calls = mockFetch(() => fakeJsonResponse({ results: [] }));
+
+      await tmdbLookupByTitle("도깨비", "2016", env);
+      expect([...kv.store.keys()]).toEqual(["tmdb:find:v2:도깨비:2016"]);
+      expect(await tmdbCachedByTitle("도깨비", "2016", env)).toBe("missing");
+      expect(await tmdbCachedByTitle("琅琊榜", "2016", env)).toBeNull();
+
+      const before = calls.length;
+      await tmdbLookupByTitle("琅琊榜", "2016", env);
+      expect(calls.length).toBeGreaterThan(before);
+    });
+
+    it("una ficha resuelta por slug no se sirve a otro título", async () => {
+      const kv = createFakeKV();
+      const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+      mockFetch((url) => {
+        if (url.includes("/search/tv")) {
+          const q = new URL(url).searchParams.get("query");
+          return fakeJsonResponse({ results: q === "goblin" ? [goblin] : [] });
+        }
+        return fakeJsonResponse(
+          seriesDetail(400, "Goblin", { original_name: "도깨비" })
+        );
+      });
+
+      const first = await tmdbLookupByTitle("도깨비", "2016", env, "goblin");
+      expect(first).toMatchObject({ status: "ok", via: "slug" });
+      expect(await tmdbCachedByTitle("도깨비", "2016", env)).toMatchObject({
+        tmdbId: 400,
+      });
+      expect(await tmdbCachedByTitle("琅琊榜", "2016", env)).toBeNull();
+      expect(await tmdbLookupByTitle("琅琊榜", "2016", env)).toEqual({
+        status: "missing",
+      });
+    });
+
+    it("un título sin letras ni números no escribe caché", async () => {
+      const kv = createFakeKV();
+      const env = makeEnv({ STREAM_CACHE: kv as unknown as KVNamespace });
+      mockFetch(() => fakeJsonResponse({ results: [] }));
+      expect(await tmdbLookupByTitle("!!!", "2016", env)).toEqual({
+        status: "missing",
+      });
+      expect(kv.store.size).toBe(0);
     });
   });
 });

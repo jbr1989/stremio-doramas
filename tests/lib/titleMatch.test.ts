@@ -4,6 +4,7 @@ import {
   scoreTitle,
   scoreTokens,
   searchVariants,
+  titleKey,
   titleTokens,
 } from "../../src/lib/titleMatch";
 
@@ -14,6 +15,16 @@ describe("titleMatch", () => {
     expect(normTitle("Amor & Muerte")).toBe("amor and muerte");
     expect(normTitle("  Séñor—¿Qué?  ")).toBe("senor que");
     expect(normTitle("")).toBe("");
+  });
+
+  it("titleKey coincide con normTitle en latino y conserva otros alfabetos", () => {
+    for (const t of ["Yunchu's Vengeance", "Amor & Muerte", "Séñor—¿Qué?", "!!!", ""]) {
+      expect(titleKey(t)).toBe(normTitle(t));
+    }
+    expect(titleKey("도깨비")).toBe("도깨비");
+    expect(titleKey("도깨비".normalize("NFD"))).toBe("도깨비");
+    expect(titleKey("사랑 2")).not.toBe(titleKey("琅琊榜 2"));
+    expect(titleKey("รัก: ภาค 2")).toBe("รัก ภาค 2");
   });
 
   it("titleTokens quita stopwords de catálogo y artículos", () => {

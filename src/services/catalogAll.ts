@@ -2,7 +2,7 @@ import { Env } from "../lib/types";
 import { mapLimit, withTimeout } from "../lib/streams";
 import { SOURCES } from "../registry";
 import type { SourceDef } from "../sources/types";
-import { normTitle } from "../lib/titleMatch";
+import { titleKey } from "../lib/titleMatch";
 import { tmdbBaseTitle, tmdbMetaTitle } from "../lib/tmdb";
 import {
   resolveTmdbMeta,
@@ -177,7 +177,7 @@ async function enrichTmdb(
     // Se memoiza por título base+año: "Lovely Runner: Salvando a mi Ídolo" y
     // "Lovely Runner" son la misma búsqueda en esta respuesta.
     const { title, year } = tmdbMetaTitle(meta);
-    const key = `${normTitle(tmdbBaseTitle(title))}:${year}`;
+    const key = `${titleKey(tmdbBaseTitle(title)) || title}:${year}`;
     const inflight = memo.get(key);
     if (inflight) return inflight;
     const p = resolveTmdbMeta(meta, env, budget);

@@ -28,6 +28,22 @@ export function normTitle(s: string): string {
     .trim();
 }
 
+/** Clave de identidad de un título (caché KV, memos). Igual que `normTitle` si
+ *  solo hay letras latinas; con otros alfabetos (CJK, hangul, tailandés…) los
+ *  conserva, porque `normTitle` los borra y títulos distintos acabarían en la
+ *  misma clave. Devuelve "" si el título no tiene letras ni números. No sirve
+ *  para puntuar ni para slugs. */
+export function titleKey(s: string): string {
+  const t = (s || "").normalize("NFKC");
+  if (!/(?!\p{Script=Latin})\p{L}/u.test(t)) return normTitle(s);
+  return t
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/['’]s\b/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+}
+
 /** Tokens significativos (sin artículos/preposiciones ni basura de catálogo). */
 export function titleTokens(s: string): string[] {
   return normTitle(s)

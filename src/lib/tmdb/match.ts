@@ -1,7 +1,7 @@
 import { Env } from "../types";
 import { cacheGet, cacheSet } from "../cache";
 import { cleanTitle } from "../html";
-import { normTitle, scoreTitle, titleTokens } from "../titleMatch";
+import { titleKey, scoreTitle, titleTokens } from "../titleMatch";
 import {
   FIND_KEY_PREFIX,
   TMDB_SCORE_MIN,
@@ -127,16 +127,13 @@ export function tmdbScoreHint(names: string[], hint: string): number {
 }
 
 /** Claves de búsqueda para un título+año: la del título tal cual y, si
- *  difiere, la del título base (así "X: subtítulo" y "X" comparten caché). */
+ *  difiere, la del título base (así "X: subtítulo" y "X" comparten caché).
+ *  Un título sin letras ni números no tiene clave: no se cachea. */
 function findKeys(title: string, year: string | undefined): string[] {
-  const y = year || "";
-  const keys = [`${FIND_KEY_PREFIX}${normTitle(title)}:${y}`];
-  const base = tmdbBaseTitle(title);
-  const bk = `${FIND_KEY_PREFIX}${normTitle(base)}:${y}`;
-  if (base && normTitle(base) !== normTitle(title) && !keys.includes(bk)) {
-    keys.push(bk);
-  }
-  return keys;
+  const names = [titleKey(title), titleKey(tmdbBaseTitle(title))];
+  return [...new Set(names.filter(Boolean))].map(
+    (n) => `${FIND_KEY_PREFIX}${n}:${year || ""}`
+  );
 }
 
 export type TmdbTitleLookup =
@@ -157,8 +154,8 @@ function tmdbVariants(title: string, hint?: string): TmdbVariant[] {
   const out: TmdbVariant[] = [{ query: title, kind: "title" }];
   const add = (query: string, kind: TmdbVariant["kind"], season?: number) => {
     const q = String(query || "").trim();
-    const nq = normTitle(q);
-    if (!nq || out.some((v) => normTitle(v.query) === nq)) return;
+    const nq = titleKey(q);
+    if (!nq || out.some((v) => titleKey(v.query) === nq)) return;
     out.push({ query: q, kind, season });
   };
   const base = tmdbBaseTitle(title);
@@ -179,8 +176,8 @@ function tmdbVariants(title: string, hint?: string): TmdbVariant[] {
 function cachedForTitle(s: TmdbSeries, title: string): TmdbSeries {
   const applies =
     !s.matchTitle ||
-    s.matchTitle === normTitle(title) ||
-    s.matchTitle === normTitle(tmdbBaseTitle(title));
+    s.matchTitle === titleKey(title) ||
+    s.matchTitle === titleKey(tmdbBaseTitle(title));
   if (applies && s.matchScore != null) return s;
   const names = s.names?.length ? s.names : [s.name, s.originalName];
   return {
@@ -353,7 +350,7 @@ export async function tmdbLookupByTitle(
       const stored: TmdbSeries = {
         ...best.series,
         matchScore: Number(best.score.toFixed(3)),
-        matchTitle: normTitle(title),
+        matchTitle: titleKey(title),
         matchVia: best.via,
       };
       if (kv) {

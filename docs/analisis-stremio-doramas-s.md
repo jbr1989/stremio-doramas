@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C3 | Títulos sin letras latinas: normTitle devuelve "" y la clave tmdb:find:v2:: se comparte. missing se devuelve sin mirar applies, así que un CJK del mismo año queda 24 h en missing. applies es true con matchTitle vacío | REAL-CONDICIONAL (títulos sin [a-z0-9]) | src/lib/tmdb/match.ts:131-133, 180-184, 234-240; src/lib/tmdb/catalog.ts:67-68; src/lib/titleMatch.ts:26 |
 | C4 | {missing} se escribe en todas las claves, incluida la del título base. "X: sub2" queda 24 h en missing si "X: sub1" falló y la base no dio match. ok sí se protege (cachedForTitle recalcula) | REAL (acotado) | src/lib/tmdb/match.ts:131-140, 234-240, 373-377; src/services/catalogAll.ts:177 |
 | C5 | Identidad de series sin letras latinas: n:${normTitle(...)} da "n:" compartido. Una negativa no-series de 7 días bloquea a todas las series sin ids y nombre vacío, por fuente. Hallazgo nuevo | REAL-CONDICIONAL (raro) | src/lib/identity/seriesIdentity.ts:95, 105; src/lib/identity/seriesMatch.ts:88-103 |
 | C6 | computeCoverage guarda 24 h incluso si el resultado es timeout. Solo afecta al diagnóstico de /catalog-all-tmdb, no a /stream | REAL (solo diagnóstico) | src/lib/identity/coverage.ts:22, 82-103; src/services/catalogAll.ts:328, 392 |
