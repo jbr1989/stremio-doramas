@@ -17,7 +17,7 @@ Hay **dos despliegues**:
 | Familia | Quién lo consume |
 |---|---|
 | `/manifest.json`, `/catalog`, `/meta`, `/stream` | Stremio |
-| `/proxy/*`, `/logo.png` | Stremio (reproducción y artwork) |
+| `/logo.png` | Stremio (artwork) |
 | `/cache-clear`, `/_health` | Operación manual / uptime |
 | `/debug*`, `/catalog-all*` | Diagnóstico (nadie en producción) |
 | Deno `/fetch`, `/embed`, `/hls`, `/mp4` | Worker y Stremio |
@@ -87,22 +87,6 @@ fuentes → rescate de slug por título si la fuente responde 404 → extractore
 - Al final añade **una fila por fuente que devolvió 0 streams**
   (`{name, title, externalUrl: siteUrl}`) para que se vea qué sitio falló.
 - La caché `stream:v5:{id}` (30 min) solo se escribe si hay streams reales.
-
-### `GET /proxy/m3u8?url=&ref=`
-
-Descarga la playlist HLS y la reescribe: segmentos, sub-playlists y
-`URI="…"` (claves, mapas, `EXT-X-MEDIA`) apuntan de vuelta al Worker. `ref` es
-el Referer que exige el host (default `https://doramasflix.in/`); timeout 15 s.
-
-### `GET /proxy/seg?url=&ref=`
-
-Proxy de segmento/clave: reenvía UA móvil + Referer y streamea el body binario
-tal cual (no copia el header `Range`; eso lo hace el relay Deno `/mp4`).
-
-`/proxy/m3u8` es la vía **heredada** del Worker: hoy los streams de producción
-apuntan al servicio Deno (`/hls`, `/embed`, `/mp4`)
-y solo `/debug-extractor` (savefiles) emite URLs `/proxy/m3u8`; sigue viva
-para entradas antiguas de `stream:v5:`.
 
 ### `GET /cache-clear?key=<clave KV completa>`
 
@@ -301,5 +285,3 @@ Toda llamada de red nueva necesita un `AbortSignal.timeout` explícito.
   episodios por fuente y, opcionalmente, los streams del 1x1. Hoy la respuesta
   más cercana es `/catalog-all-tmdb-result?tmdb=<id>`, que solo devuelve el 1x1
   y los motivos de ausencia.
-- `/proxy/m3u8` y `/proxy/seg` no tienen allowlist de host (SSRF abierto):
-  deuda conocida.

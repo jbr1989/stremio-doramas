@@ -112,7 +112,7 @@ export async function racerFetch(
 export const CHROME_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-// UA de móvil: algunos hosts (hexload, savefiles/streamhls) y el /proxy/m3u8
+// UA de móvil: algunos hosts (hexload, savefiles/streamhls)
 // exigen UA iPhone para servir el stream. Antes copiado inline ×5 en
 // extractors.ts e index.ts (deno/fetch.ts tiene su propia copia: runtime
 // aparte que no puede importar de src/).

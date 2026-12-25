@@ -34,7 +34,6 @@ type DebugExtractor = {
    *  integran en la respuesta. streamUrl es el campo canónico. */
   run: (
     embedUrl: string,
-    request: Request,
     env: Env
   ) => Promise<{ streamUrl?: string | null; [extra: string]: any }>;
 };
@@ -44,24 +43,13 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
     name: "savefiles",
     // savefiles.com y su espejo streamhls.to: HLS firmado por POST a /dl.
     match: (u) => /savefiles\.com|streamhls\.to/i.test(u),
-    run: async (testUrl, request) => {
-      const streamUrl = await extractSavefiles(testUrl);
-      const workerBase = new URL(request.url).origin;
-      return {
-        streamUrl,
-        proxyUrl: streamUrl
-          ? `${workerBase}/proxy/m3u8?url=${encodeURIComponent(
-              streamUrl
-            )}&ref=${encodeURIComponent("https://streamhls.to/")}`
-          : null,
-      };
-    },
+    run: async (testUrl) => ({ streamUrl: await extractSavefiles(testUrl) }),
   },
   {
     name: "streamwish",
     // Mirrors de StreamWish: el relay Deno (/embed) decide la familia.
     match: (u) => /streamwish|embedwish|wishfast|sfastwish|swishsrv|streamaly|streamis|flaswish|luluvdo|luluvido|lulu\.st/i.test(u),
-    run: async (testUrl, _request, env) => {
+    run: async (testUrl, env) => {
       const streamUrl = await extractStreamwish(testUrl);
       const denoBase = denoBaseFromEnv(env);
       return {
@@ -84,7 +72,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
   {
     name: "mixdrop",
     match: (u) => /mixdrop/i.test(u),
-    run: async (testUrl, _request, env) => {
+    run: async (testUrl, env) => {
       const streamUrl = await extractMixdrop(testUrl);
       const mf = mediaflowFromEnv(env);
       const target = mediaflowHostForEmbed(testUrl);
@@ -101,7 +89,7 @@ const DEBUG_EXTRACTORS: DebugExtractor[] = [
     name: "dood",
     // Familia Dood (do7go/playmogo/dood.*): MP4 progresivo vía pass_md5.
     match: (u) => isDoodHost(u),
-    run: async (testUrl, _request, env) => {
+    run: async (testUrl, env) => {
       const { extractDood } = await import("../lib/extractors");
       const mp4 = await extractDood(testUrl, env);
       const denoBase = denoBaseFromEnv(env);
@@ -143,7 +131,6 @@ function debugExtractorFor(testUrl: string): DebugExtractor | null {
 }
 
 export async function debugExtractor(
-  request: Request,
   url: URL,
   env: Env
 ): Promise<Response> {
@@ -166,7 +153,7 @@ export async function debugExtractor(
   }
   const t0 = Date.now();
   try {
-    const res = await ext.run(testUrl, request, env);
+    const res = await ext.run(testUrl, env);
     return json({
       extractor: ext.name,
       testUrl,

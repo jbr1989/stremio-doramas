@@ -26,7 +26,7 @@ Hallazgos de seguridad:
 |---|---|---|---|
 | P1 | /fetch del Deno es un open proxy: cualquier URL, en cualquier pathname, con Referer de Google, sin allowlist ni gate de RELAY_ENABLED, respuesta con ACAO * y max-age=300 | REAL, comprobado en vivo el 2026-12-24 (devolvió example.com por /fetch y por una ruta inventada) | deno/fetch.ts:78-85; deno/routes/fetch.ts:13-17 (allowlist comentada), 58-60; RELAY_PATHS (fetch.ts:44) no incluye /fetch |
 | P2 | /debug-extractor filtra MEDIAFLOW_API_PASSWORD en el JSON (nuevo, no estaba en el análisis anterior) | REAL (con RELAY_ENABLED=true y mediaflow configurado) | src/debug/extractor.ts:93-96, 121-127 (mediaflowUrl con api_password), 170-176 (spread ...res en la respuesta); src/lib/mediaflow.ts:19-22 |
-| P3 | /proxy/m3u8 y /proxy/seg son open proxies en el Worker, sin validación de host. /proxy/seg reenvía el Content-Type del upstream: /proxy/seg?url=<HTML> se sirve como text/html desde el dominio del addon (phishing) | REAL | src/routes/proxy.ts:30-46 (sin allowlist), 84-95 (Content-Type upstream, línea 95); src/index.ts:93-94; ACAO * en proxy.ts:73, 96 |
+| P3 | /proxy/m3u8 y /proxy/seg son open proxies en el Worker, sin validación de host. /proxy/seg reenvía el Content-Type del upstream: /proxy/seg?url=<HTML> se sirve como text/html desde el dominio del addon (phishing) | RESUELTO el 2026-12-25: rutas eliminadas (pendiente de desplegar) | Antes: src/routes/proxy.ts:30-46 (sin allowlist), 84-95 (Content-Type upstream, línea 95); src/index.ts:93-94; ACAO * en proxy.ts:73, 96 |
 | P4 | /debug-host público: lectura de cualquier URL con CORS (5000 chars). /debug-render también es público, pero solo funciona con Browser Rendering configurado (CF_ACCOUNT_ID está vacío en wrangler.toml); si lo está, consume cuota de la cuenta | REAL (/debug-host); REAL-CONDICIONAL (/debug-render) | src/debug/network.ts:12-48, 51-82; src/debug/index.ts:60-61; wrangler.toml:38 |
 | P5 | /cache-clear público: borra cualquier clave o toda la caché (DoS económico, no exfiltra datos) | REAL | src/index.ts:60-74, 105-127 |
 | P6 | /debug (muestra set/not set de secretos, FETCH_PROXY_URL y la base LAN de mediaflow) | REAL (bajo) | src/debug/index.ts:44-54 |
@@ -136,7 +136,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | O8 | catalogAll: series.sort con name.localeCompare sin filtrar name | NO REAL: sin name no hay título, el lookup devuelve not_found y la fila va a unmatched, no al sort | src/services/catalogAll.ts:453-461, 497; src/lib/tmdb/catalog.ts:67-68; src/lib/tmdb/match.ts:31-38 |
 | O9 | seriesIdentity: indexMetaSeries hace una búsqueda TMDB por meta | REFUTADO: tmdbFindByTitle lee antes la caché por título (ficha 30 días, negativo 24 h) | src/lib/identity/seriesIdentity.ts:225; src/lib/tmdb/match.ts:232-253, 382-390 |
 | O10 | gql.ts: json.errors[0].message sin comprobar que exista | REAL (bajo) | src/lib/gql.ts:40-41 |
-| O11 | Errores internos al cliente: String(e) en 500 de proxy y stremio; detail: String(e) en index.ts | REAL | src/routes/proxy.ts:78, 101; src/routes/stremio.ts:62, 96, 129-130; src/index.ts:18 |
+| O11 | Errores internos al cliente: String(e) en stremio; detail: String(e) en index.ts | REAL | src/routes/stremio.ts:62, 96, 129-130; src/index.ts:18 |
 | O12 | legacy.ts no es código muerto: 6 llamadores, try/catch y timeout de 6 s | REFUTADO | src/lib/tmdb/legacy.ts:12-35; base.ts:321, doramasflix.ts:216, doramasyt.ts:440, kisskhorg.ts:156, pandrama.ts:268, yandispoiler.ts:333 |
 
 ---
@@ -149,7 +149,7 @@ Estimaciones por lectura del código, sin medir en vivo. Cloudflare no limita la
 | T-B | Sincronía Worker/Deno: relayInvariant cubre CDN (cdn + hls/mp4), no embeds. Drift presente: luluvido en deno/pure.ts:121 | REAL (parcial) | tests/lib/relayInvariant.test.ts:14-28; tests/lib/streamHosts.test.ts:1-48; deno/pure.ts:121 |
 | T-C | tests/lib/extractors.test.ts usa toEqual y no tiene ok.ru ni packer (sí están en pure.test.ts). Uqload no aparece en ningún test | REAL (parcial) | tests/lib/extractors.test.ts:39-60; tests/deno/pure.test.ts:58-63, 195-231 |
 | T-D | tests/routes/stremio.test.ts fija error: "Error: boom" en fail-soft, es decir, filtra el mensaje interno como contrato | REAL | tests/routes/stremio.test.ts:232-237 |
-| T-E | tests/routes/proxy.test.ts no cubre allowlist (no existe) ni open proxy | REAL | tests/routes/proxy.test.ts:15-37 |
+| T-E | tests/routes/proxy.test.ts no cubre allowlist (no existe) ni open proxy | RESUELTO el 2026-12-25: rutas y test eliminados | tests/routes/removedProxy.test.ts comprueba el 404 sin red |
 | T-F | kisskh: buildId devuelve "" a propósito, pero kisskh.ts:28-29 dice que los ids de serie son kisskh:{dramaId} y :157 los trata como episodio si son numéricos. Hueco sin test | REAL (hueco) | src/sources/kiss/kisskh.ts:28-37, 152-162; tests/sources/kisskhIds.test.ts:9-19 |
 | T-G | cards.test.ts: spy de console.error sin finally. Sin vitest.config global, el riesgo solo aparece si falla el expect | REAL-MITIGADO | tests/sources/cards.test.ts:125-129; package.json:1-21 |
 | T-H | getStreams.test.ts:86-91: el nombre no coincide con la aserción | REAL | tests/services/getStreams.test.ts:86-91 |
@@ -174,7 +174,7 @@ Refutado (la afirmación del análisis anterior era falsa):
 - legacy.ts como código muerto: tiene 6 llamadores.
 - @cloudflare/puppeteer en package.json: no está.
 - tt1234567:1:5 en ids.test.ts: el caso es tt1234567:2:5.
-- Rutas /proxy/streamwish y /proxy/mp4 en src/index.ts: solo existen /proxy/m3u8 y /proxy/seg.
+- Rutas /proxy/streamwish y /proxy/mp4 en src/index.ts: no existen (tampoco ya /proxy/m3u8 y /proxy/seg, eliminadas el 2026-12-25).
 - Rutas /savefiles, /streamwish, /morencius como rutas propias del Deno: son módulos llamados desde /embed.
 - Versión del manifest 1.19.0: es 1.20.0.
 - Ruta de fetch.ts con rawUrl en hls.ts: usa r.url || rawUrl.
@@ -231,7 +231,7 @@ Documentación por corregir:
 ## 11. Orden de trabajo recomendado
 
 1. P1: restaurar la allowlist de /fetch. Es la única exposición comprobada en producción. Debe incluir todas las fuentes activas y devcorp.me (API de OneTouch).
-2. P2 a P5, en el Worker: quitar la contraseña de la respuesta de /debug-extractor, allowlist y Content-Type fijo en /proxy/*, y autenticación en /debug* y /cache-clear.
+2. P2, P4 y P5, en el Worker (P3 ya resuelto): quitar la contraseña de la respuesta de /debug-extractor y autenticación en /debug* y /cache-clear.
 3. D1 (temporada real en el rescate de Tudorama) y C10 (Pandrama no debe convertir fallos de red en "sin resultados"). Limpiar después epmap:v1:tudorama:* y seriesmap:v2nx:pandrama:*.
 4. C2 (no cachear 30 días un fallo de red) y D2 (validar el título en Pandrama).
 5. T3, si el Worker está en el plan gratuito.

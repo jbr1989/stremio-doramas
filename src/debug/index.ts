@@ -33,7 +33,6 @@ export function isDebugPath(path: string): boolean {
 /** Router de todas las rutas de debug. Devuelve la Response de la ruta, o
  *  null si `path` no es una ruta de debug (el caller sigue con las demás). */
 export async function handleDebug(
-  request: Request,
   url: URL,
   path: string,
   env: Env
@@ -56,7 +55,7 @@ export async function handleDebug(
 
   if (path === "/debug-extract") return debugExtract(url, env);
   if (path === "/debug-all") return debugAll(url, env, tmdbKey);
-  if (path === "/debug-extractor") return debugExtractor(request, url, env);
+  if (path === "/debug-extractor") return debugExtractor(url, env);
   if (path === "/debug-render") return debugRender(url, env);
   if (path === "/debug-host") return debugHost(url);
   if (path === "/catalog-all") return catalogAll(url, env);

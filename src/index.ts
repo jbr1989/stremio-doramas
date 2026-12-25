@@ -4,7 +4,6 @@ import { MANIFEST } from "./manifest";
 import { LOGO_PNG_BASE64 } from "./logo";
 import { handleDebug, isDebugPath } from "./debug";
 import { catalogRoute, metaRoute, streamRoute } from "./routes/stremio";
-import { proxyM3u8, proxySeg } from "./routes/proxy";
 import { installPage, wantsHtml } from "./routes/install";
 
 export default {
@@ -53,7 +52,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     return json({ ...MANIFEST, logo: `${url.origin}/logo.png` });
 
   if (isDebugPath(path)) {
-    const resp = await handleDebug(request, url, path, env);
+    const resp = await handleDebug(url, path, env);
     if (resp) return resp;
   }
 
@@ -89,9 +88,6 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   const stream = await streamRoute(url, env);
   if (stream) return stream;
-
-  if (path === "/proxy/m3u8") return proxyM3u8(request, url);
-  if (path === "/proxy/seg") return proxySeg(url);
 
   return new Response("Not found", { status: 404, headers: CORS });
 }

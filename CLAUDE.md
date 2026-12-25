@@ -5,7 +5,7 @@ v1.0.0) para **fuentes de doramas**: doramaslat.com, doramedplay.net,
 kdramasplay.com (WordPress + tema DooPlay), doramasflix.in (GraphQL), tudorama.com, pandrama.vip, doramasyt.com, doramasub.com y doramaexpress.com. Archivo
 principal: `src/index.ts` (router HTTP), con la camada de dispatch a fuentes en
 `src/services/` (`catalog.ts`, `meta.ts`, `streams.ts`) y `src/services/alldoramas.ts`, las rutas de producción en `src/routes/` (`stremio.ts`,
-`proxy.ts`) y el tooling de diagnóstico en `src/debug/`; más un servicio
+`install.ts`) y el tooling de diagnóstico en `src/debug/`; más un servicio
 auxiliar `deno/fetch.ts` que corre en
 **Deno Deploy** (ver notas del proxy abajo; `deno.json` fija su entrypoint). El
 Worker se despliega con **Cloudflare Workers Builds** (integración Git del dashboard)
@@ -18,7 +18,7 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
 (https://github.com/Stremio/stremio-addon-sdk/tree/master/docs):
 
 - **Rutas**: `/manifest.json`, `/install` (página HTML; `/` redirige a ella solo si el cliente acepta `text/html`), `/catalog/...`, `/meta/...`, `/stream/...`, más
-  `/proxy/m3u8` + `/proxy/seg` (proxy de reescritura HLS), `/catalog-all`
+  `/catalog-all`
   (primera página del catálogo de cada fuente del registry, `?source=` opcional)
   y `/catalog-all-tmdb` (lo mismo + `tmdbId`/`tmdb`/`tmdbScore`/
   `tmdbStatus`/`tmdbVia` por meta; cache-first `tmdb:find:v2:` con negativos

@@ -10,7 +10,7 @@ la etiqueta de la arista es el motivo de la rama.
 ## 0. Router general — `src/index.ts`
 
 `index.ts` recibe toda petición, descarta `OPTIONS` y despacha por `pathname`
-a manifest, logo, debug, cache-clear, health, rutas de Stremio, proxies o 404.
+a manifest, logo, debug, cache-clear, health, rutas de Stremio o 404.
 Todas las respuestas salen con CORS.
 
 ```mermaid
@@ -34,8 +34,6 @@ flowchart TD
   META -->|sí| MR["metaRoute()"]
   START --> STR{"/stream/*/*.json"}
   STR -->|sí| SR["streamRoute()"]
-  START --> PX{"/proxy/m3u8 o /proxy/seg"}
-  PX -->|sí| PR["proxyM3u8 / proxySeg"]
   START --> NF["404 Not found"]
 ```
 
@@ -219,27 +217,7 @@ flowchart TD
   G -->|fallan| X
 ```
 
-## 4. `/proxy/m3u8` y `/proxy/seg`
-
-Proxy de reproducción (vía **heredada** del Worker: hoy los streams de
-producción apuntan al servicio Deno y solo `/debug-extractor` emite URLs de
-`/proxy/m3u8`): `/proxy/m3u8` descarga la playlist y reescribe cada segmento,
-sub-playlist y `URI="..."` para que vuelvan a pasar por el Worker;
-`/proxy/seg` streamea el binario tal cual (no copia `Range`; eso lo hace el
-relay Deno `/mp4`). Ambos mandan UA móvil y el Referer de `?ref=`.
-
-```mermaid
-flowchart TD
-  A["GET /proxy/m3u8?url=&ref="] --> B["proxyM3u8"]
-  B --> C["netFetch direct, headers móviles + Referer, 15 s"]
-  C --> D["rewrite: URI en #EXT-X-KEY/MAP/MEDIA<br/>segmentos y sub-playlists relativos → absolutos"]
-  D --> E["devolver m3u8 reescrito con<br/>/proxy/m3u8?url=... o /proxy/seg?url=...&ref=..."]
-  A2["GET /proxy/seg?url=&ref="] --> B2["proxySeg"]
-  B2 --> B3["netFetch direct con headers<br/>móviles/Referer"]
-  B3 --> B4["streamear body binario"]
-```
-
-## 5. Diagnóstico
+## 4. Diagnóstico
 
 Rutas de soporte aisladas de producción: estado de configuración, extracción
 cruda, chequeo por fuente, render, host directo, extractor por familia y jar
@@ -273,7 +251,7 @@ flowchart TD
   end
 ```
 
-## 6. `/catalog-all*`
+## 5. `/catalog-all*`
 
 Los tres volcados comparten `collectCatalogAll` (primera página de cada fuente,
 20 s por fuente). `/catalog-all-tmdb` añade el enriquecimiento TMDB con memo y
@@ -309,7 +287,7 @@ flowchart TD
   H6 --> I
 ```
 
-## 7. Servicio Deno — `deno/handler.ts`
+## 6. Servicio Deno — `deno/handler.ts`
 
 El servicio auxiliar en Deno Deploy (`deno/fetch.ts` solo arranca el servidor):
 un router por `pathname` que sirve los relays de media y el relay HTML. Una ruta
