@@ -55,7 +55,6 @@ Hallazgos sobre datos y streams:
 
 | # | Hallazgo | Veredicto | Evidencia |
 |---|---|---|---|
-| C6 | computeCoverage guarda 24 h incluso si el resultado es timeout. Solo afecta al diagnóstico de /catalog-all-tmdb, no a /stream | REAL (solo diagnóstico) | src/lib/identity/coverage.ts:22, 82-103; src/services/catalogAll.ts:328, 392 |
 | C7 | tmdbSeriesById no cachea negativos (404/null); cada llamada repite la petición | REAL (bajo) | src/lib/tmdb/client.ts:155-157 |
 | C8 | embedProbe: kv.get y kv.put fuera del try. Un fallo de KV no tumba la fuente: el llamador tiene try/catch y withBudget (6 s) que degrada ese embed a externo | REFUTADO (absorbido por el llamador) | src/lib/embedProbe.ts:19, 35; src/lib/extractors.ts:433; src/services/streams.ts:178-190 |
 | C9 | cacheGet traga errores de KV y de JSON sin log | REAL (bajo) | src/lib/cache.ts:15-20 |

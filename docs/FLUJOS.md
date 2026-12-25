@@ -283,7 +283,7 @@ flowchart TD
   H2 -->|falta y queda presupuesto| H3["computeCoverage(id, env)"]
   H3 --> H4["resolveIdentity('tmdb:id')"]
   H4 --> H5["resolveEpisodeResolutions(..., 1x1)<br/>resolveSourceEpisode → seriesmap / getCatalog / getMeta"]
-  H5 --> H6["cacheSet tmdb:cover:v1 / id 24 h"]
+  H5 --> H6["cacheSet tmdb:cover:v1 / id 24 h<br/>(1 h si hubo timeout o error)"]
   H2 --> I["pivote: una fila por serie TMDB<br/>sources / absent / from / unmatched"]
   H6 --> I
 ```

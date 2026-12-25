@@ -80,7 +80,7 @@ Convenciones:
 | `tmdb:detail:v1:{id}` | JSON crudo de `/tv/{id}?language=es-ES` (incluye `seasons[]`) | **7 d** | `tmdbTvDetail` | |
 | `tmdb:season:v1:{id}:{season}` | Array de episodios de la temporada (es-ES) | **7 d** | `tmdbSeason` | Solo si la temporada trae episodios. |
 | `tmdb:meta:v1:{id}` | `{ meta }` con `videos` `tmdb:{id}:{s}:{e}` | **7 d** | `getTmdbMeta` | Solo si `meta.name` tiene valor. |
-| `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) | `computeCoverage` (`src/lib/identity/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
+| `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) / **1 h** si alguna fuente dio `timeout` o `error` (`COVER_PARTIAL_TTL`) | `computeCoverage` (`src/lib/identity/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
 
 **Ejemplos**
 

@@ -215,7 +215,7 @@ El mismo volcado **pivotado**: una fila por serie TMDB y dentro, las fuentes.
   solo KV), deadline 22 s, concurrencia 3.
 - `tmdb=<id>` cubre una sola serie sin volcar el catálogo (3 ms si está en KV).
 - `limit` recorta metas por fuente antes del pivote.
-- Cachea en `tmdb:cover:v1:{tmdbId}` (24 h) y **calienta `seriesmap:v2:`** para
+- Cachea en `tmdb:cover:v1:{tmdbId}` (24 h; 1 h si alguna fuente dio `timeout`/`error`) y **calienta `seriesmap:v2:`** para
   que el `/stream` de esas series salga de KV.
 
 ---

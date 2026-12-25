@@ -15,11 +15,16 @@ import {
 // endpoint es el que luego lee /stream.
 //
 // El resultado se guarda entero en `tmdb:cover:v1:{id}` para poder leer la
-// cobertura de todo el catálogo sin red. TTL 24 h, alineado con `seriesmap`
+// cobertura de todo el catálogo sin red. TTL 24 h, alineado con `seriesmap`;
+// 1 h si alguna fuente no llegó a responder
 // (los negativos por fuente ya tienen el suyo: 7 días en `seriesmap:v2nx`).
 
 /** 24 h: lo mismo que vive el mapa por fuente del que sale este resumen. */
 export const COVER_TTL = 24 * 3600;
+/** 1 h si alguna fuente dio timeout/error: no se sabe si tiene la serie. Se
+ *  guarda igualmente para que una fuente caída no gaste el presupuesto
+ *  `?cover=` siempre en las mismas series. */
+export const COVER_PARTIAL_TTL = 3600;
 
 export type SourceCover = {
   /** id del episodio 1x1 en esa fuente (si lo tiene). */
@@ -100,6 +105,16 @@ export async function computeCoverage(
     sources,
   };
   const kv = env?.STREAM_CACHE;
-  if (kv) await cacheSet(coverKey(tmdbId), cov, COVER_TTL, kv);
+  if (kv) {
+    const partial = Object.values(sources).some(
+      (s) => s.reason === "timeout" || s.reason === "error"
+    );
+    await cacheSet(
+      coverKey(tmdbId),
+      cov,
+      partial ? COVER_PARTIAL_TTL : COVER_TTL,
+      kv
+    );
+  }
   return cov;
 }
