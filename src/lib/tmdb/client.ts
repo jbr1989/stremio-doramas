@@ -15,6 +15,8 @@ export const TTL_SERIES = 30 * 24 * 3600;
 /** Negativos (TMDB no tiene ficha): 24 h. Ojo: un fallo de red, timeout o
  *  HTTP ≠ 2xx NO es un negativo y no se cachea (se reintenta). */
 export const TTL_MISSING = 24 * 3600;
+/** 404 de una ficha por id: 1 h (TMDB puede publicarla o recuperarla). */
+export const TTL_NOT_FOUND = 3600;
 
 /** Claves de caché de la búsqueda título→ficha. v2: el v1 guardaba negativos
  *  y fichas decididas con nombres solo es-ES (falsos "no encontrado"). */
@@ -87,12 +89,19 @@ export async function tmdbSearchTv(
   return Array.isArray(data.results) ? data.results : [];
 }
 
-export async function tmdbGet(
+/** Respuesta de TMDB. `not_found` es solo el 404 (TMDB confirma que no existe);
+ *  red, timeout y cualquier otro HTTP son `error` y nunca se cachean. */
+export type TmdbResponse =
+  | { status: "ok"; data: any }
+  | { status: "not_found" }
+  | { status: "error" };
+
+export async function tmdbRequest(
   path: string,
   key: string,
   timeoutMs = 8000
-): Promise<any | null> {
-  if (!key) return null;
+): Promise<TmdbResponse> {
+  if (!key) return { status: "error" };
   const sep = path.includes("?") ? "&" : "?";
   try {
     const r = await netFetch("tmdb", `${TMDB_BASE}${path}${sep}api_key=${key}`, {
@@ -101,13 +110,23 @@ export async function tmdbGet(
     });
     if (!r.ok) {
       console.log(`[tmdb] ${path.split("?")[0]} HTTP ${r.status}`);
-      return null;
+      return { status: r.status === 404 ? "not_found" : "error" };
     }
-    return await r.json();
+    return { status: "ok", data: await r.json() };
   } catch (e) {
     console.log(`[tmdb] ${path.split("?")[0]} falló: ${e}`);
-    return null;
+    return { status: "error" };
   }
+}
+
+/** Atajo para quien no distingue "no existe" de "ha fallado". */
+export async function tmdbGet(
+  path: string,
+  key: string,
+  timeoutMs = 8000
+): Promise<any | null> {
+  const r = await tmdbRequest(path, key, timeoutMs);
+  return r.status === "ok" ? r.data : null;
 }
 
 export function toSeries(d: any): TmdbSeries {
@@ -137,27 +156,50 @@ export function toSeries(d: any): TmdbSeries {
   };
 }
 
-/** Ficha TMDB por id (con `external_ids` para el tt). Cache 30 días. */
-export async function tmdbSeriesById(
+export type TmdbSeriesLookup =
+  | { status: "ok"; series: TmdbSeries }
+  | { status: "not_found" }
+  | { status: "error" };
+
+/** Ficha TMDB por id (con `external_ids` para el tt). Cache: ficha 30 días,
+ *  `{missing:true}` 1 h si TMDB responde 404; los demás fallos no se cachean. */
+export async function tmdbSeriesLookup(
   id: number,
   env: Env
-): Promise<TmdbSeries | null> {
+): Promise<TmdbSeriesLookup> {
   const kv = env?.STREAM_CACHE;
   const ck = `${SERIES_KEY_PREFIX}${id}`;
   if (kv) {
     const cached = (await cacheGet(ck, kv)) as TmdbSeries | null;
-    if (cached) return cached.tmdbId ? cached : null;
+    if (cached) {
+      return cached.tmdbId
+        ? { status: "ok", series: cached }
+        : { status: "not_found" };
+    }
   }
-  const d = await tmdbGet(
+  const r = await tmdbRequest(
     `/tv/${id}?append_to_response=external_ids,alternative_titles&language=es-ES`,
     tmdbKey(env)
   );
-  if (!d) return null;
-  const series = toSeries(d);
-  if (kv && series.tmdbId) await cacheSet(ck, series, TTL_SERIES, kv);
-  return series;
+  if (r.status === "not_found") {
+    if (kv) await cacheSet(ck, { missing: true }, TTL_NOT_FOUND, kv);
+    return r;
+  }
+  if (r.status === "error") return r;
+  const series = toSeries(r.data);
+  if (!series.tmdbId) return { status: "error" };
+  if (kv) await cacheSet(ck, series, TTL_SERIES, kv);
+  return { status: "ok", series };
 }
 
+/** Atajo: ficha o null. */
+export async function tmdbSeriesById(
+  id: number,
+  env: Env
+): Promise<TmdbSeries | null> {
+  const r = await tmdbSeriesLookup(id, env);
+  return r.status === "ok" ? r.series : null;
+}
 
 export async function tmdbTvDetail(id: number, env: Env): Promise<any | null> {
   const kv = env?.STREAM_CACHE;
@@ -172,22 +214,25 @@ export async function tmdbTvDetail(id: number, env: Env): Promise<any | null> {
   return d;
 }
 
-/** Temporada completa (episodios en es-ES). Cache 7 días. */
+/** Temporada completa (episodios en es-ES). Cache 7 días. `null` si la petición
+ *  falló; `[]` si TMDB respondió sin episodios o con 404. */
 export async function tmdbSeason(
   id: number,
   season: number,
   env: Env
-): Promise<any[]> {
+): Promise<any[] | null> {
   const kv = env?.STREAM_CACHE;
   const ck = `tmdb:season:v1:${id}:${season}`;
   if (kv) {
     const cached = (await cacheGet(ck, kv)) as any[] | null;
     if (cached) return cached;
   }
-  const data = await tmdbGet(
+  const r = await tmdbRequest(
     `/tv/${id}/season/${season}?language=es-ES`,
     tmdbKey(env)
   );
+  if (r.status === "error") return null;
+  const data = r.status === "ok" ? r.data : null;
   const eps: any[] = Array.isArray(data?.episodes) ? data.episodes : [];
   if (kv && eps.length) await cacheSet(ck, eps, 7 * 24 * 3600, kv);
   return eps;

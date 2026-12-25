@@ -6,10 +6,11 @@ import {
   FIND_KEY_PREFIX,
   TMDB_SCORE_MIN,
   TTL_MISSING,
+  TTL_NOT_FOUND,
   TTL_SERIES,
   tmdbKey,
   tmdbSearchTv,
-  tmdbSeriesById,
+  tmdbSeriesLookup,
   type TmdbMatchVia,
   type TmdbSeries,
 } from "./client";
@@ -218,7 +219,8 @@ export function tmdbMatchAccepted(s: TmdbSeries, score: number): boolean {
  *  El score y la forma del match se guardan con la ficha (`matchScore`,
  *  `matchTitle`, `matchVia`) para no reevaluarlos al leer caché.
  *
- *  Cache: ficha 30 días, `{missing:true}` 24 h (solo las claves del título,
+ *  Cache: ficha 30 días, `{missing:true}` 24 h, o 1 h si se descartó algún
+ *  candidato con 404 (solo las claves del título,
  *  nunca la pista). Los fallos de red/timeout/HTTP devuelven "error" y NO se
  *  cachean. */
 export async function tmdbLookupByTitle(
@@ -259,6 +261,8 @@ export async function tmdbLookupByTitle(
 
   const variants = tmdbVariants(title, hint);
   let hadError = false;
+  // Algún candidato dio 404: el negativo del título dura lo mismo que el suyo.
+  let hadNotFound = false;
 
   for (const v of variants) {
     const results = await tmdbSearchTv(v.query, "en-US", key);
@@ -298,7 +302,8 @@ export async function tmdbLookupByTitle(
       v.kind === "hint" ? ranked.filter((x) => isDoramaResult(x.r)) : ranked;
     if (!pool.length) continue;
 
-    const direct = pool.find((x) => x.score >= TMDB_SCORE_MIN);
+    const scored = pool.filter((x) => x.score >= TMDB_SCORE_MIN);
+    const direct = scored.length > 0;
     // Resultado (casi) único de una consulta distintiva: TMDB ya decidió.
     const few =
       !direct &&
@@ -307,7 +312,7 @@ export async function tmdbLookupByTitle(
       titleTokens(v.query).length >= 2 &&
       isDoramaResult(ranked[0].r);
     let probes = direct
-      ? [direct]
+      ? scored.slice(0, 4)
       : few
       ? [ranked[0]]
       : pool.filter((x) => isDoramaResult(x.r)).slice(0, 4);
@@ -316,14 +321,24 @@ export async function tmdbLookupByTitle(
     let best: { series: TmdbSeries; score: number; via: TmdbMatchVia } | null =
       null;
     let probeError = false;
+    let settled = false;
     for (const cand of probes) {
+      if (settled) break;
       const id = Number(cand.r?.id);
       if (!id) continue;
-      const series = await tmdbSeriesById(id, env);
-      if (!series?.tmdbId) {
+      const found = await tmdbSeriesLookup(id, env);
+      // Ficha borrada en TMDB: no es un fallo, se prueba el siguiente.
+      if (found.status === "not_found") {
+        hadNotFound = true;
+        continue;
+      }
+      // Con score basta el primero que exista; los demás eran su reserva.
+      settled = direct;
+      if (found.status === "error") {
         probeError = true;
         continue;
       }
+      const series = found.series;
       // El número que se quitó del título tiene que ser una temporada real.
       if (v.season && series.seasonsCount && series.seasonsCount < v.season) {
         continue;
@@ -375,7 +390,8 @@ export async function tmdbLookupByTitle(
   // Solo la clave del título exacto: que falle "X: sub1" no dice nada de "X"
   // ni de "X: sub2".
   if (kv && keys.length) {
-    await cacheSet(keys[0], { missing: true }, TTL_MISSING, kv);
+    const ttl = hadNotFound ? TTL_NOT_FOUND : TTL_MISSING;
+    await cacheSet(keys[0], { missing: true }, ttl, kv);
   }
   return { status: "missing" };
 }

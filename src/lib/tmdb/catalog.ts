@@ -182,9 +182,14 @@ export async function getTmdbMeta(rawId: string, env: Env): Promise<any> {
     .filter((s: any) => Number(s.season_number) > 0)
     .slice(0, 12);
   const videos: any[] = [];
+  let incomplete = false;
   for (const sn of seasons) {
     const n = Number(sn.season_number);
     const eps = await tmdbSeason(p.id, n, env);
+    if (!eps) {
+      incomplete = true;
+      continue;
+    }
     for (const ep of eps) {
       const e = Number(ep.episode_number);
       if (!e) continue;
@@ -214,6 +219,9 @@ export async function getTmdbMeta(rawId: string, env: Env): Promise<any> {
     videos,
   };
   const out = { meta };
+  // Falta alguna temporada por un fallo: no se guarda 7 días (metaRoute la
+  // cachea 10 min y se reintenta).
+  if (incomplete) return { ...out, incomplete };
   if (kv && meta.name) await cacheSet(ck, out, 7 * 24 * 3600, kv);
   return out;
 }

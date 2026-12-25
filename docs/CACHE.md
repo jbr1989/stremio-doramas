@@ -75,11 +75,11 @@ Convenciones:
 
 | Clave | Qué guarda | TTL | Escrita en | Notas |
 |---|---|---|---|---|
-| `tmdb:find:v2:{titleKey(titulo)}:{year}` | Ficha `TmdbSeries` con `matchScore`/`matchTitle`/`matchVia`, o `{ missing: true }` | **30 d** acierto / **24 h** missing | `tmdbLookupByTitle` | Si el título base difiere, el acierto se guarda también en la clave del base; el `missing`, solo en la del título exacto. `titleKey` = `normTitle` en latino, pero conserva otros alfabetos (`도깨비`); sin letras ni números no se cachea. Un fallo de red/timeout **no** se cachea. |
-| `tmdb:series:v2:{id}` | `TmdbSeries`: `tmdbId`, `imdbId`, `name`, `originalName`, `names[]` (es-ES + original + `alternative_titles`), `year`, `poster`, `background`, `description`, `genres[]`, `seasonsCount` | **30 d** | `tmdbSeriesById` | |
+| `tmdb:find:v2:{titleKey(titulo)}:{year}` | Ficha `TmdbSeries` con `matchScore`/`matchTitle`/`matchVia`, o `{ missing: true }` | **30 d** acierto / **24 h** missing (**1 h** si se descartó un candidato con 404) | `tmdbLookupByTitle` | Si el título base difiere, el acierto se guarda también en la clave del base; el `missing`, solo en la del título exacto. `titleKey` = `normTitle` en latino, pero conserva otros alfabetos (`도깨비`); sin letras ni números no se cachea. Un fallo de red/timeout **no** se cachea. |
+| `tmdb:series:v2:{id}` | `TmdbSeries`: `tmdbId`, `imdbId`, `name`, `originalName`, `names[]` (es-ES + original + `alternative_titles`), `year`, `poster`, `background`, `description`, `genres[]`, `seasonsCount`; o `{ missing: true }` | **30 d** ficha / **1 h** 404 | `tmdbSeriesLookup` | Red, timeout u otro HTTP **no** se cachean. |
 | `tmdb:detail:v1:{id}` | JSON crudo de `/tv/{id}?language=es-ES` (incluye `seasons[]`) | **7 d** | `tmdbTvDetail` | |
 | `tmdb:season:v1:{id}:{season}` | Array de episodios de la temporada (es-ES) | **7 d** | `tmdbSeason` | Solo si la temporada trae episodios. |
-| `tmdb:meta:v1:{id}` | `{ meta }` con `videos` `tmdb:{id}:{s}:{e}` | **7 d** | `getTmdbMeta` | Solo si `meta.name` tiene valor. |
+| `tmdb:meta:v1:{id}` | `{ meta }` con `videos` `tmdb:{id}:{s}:{e}` | **7 d** | `getTmdbMeta` | Solo si `meta.name` tiene valor y no falló ninguna temporada. |
 | `tmdb:cover:v1:{tmdbId}` | `SeriesCoverage`: `{ tmdbId, key, sxe: "1x1", at, found, checked, sources: { prefijo: { id } o { reason } } }` | **24 h** (`COVER_TTL`) / **1 h** si alguna fuente dio `timeout` o `error` (`COVER_PARTIAL_TTL`) | `computeCoverage` (`src/lib/identity/coverage.ts`) | Lo lee `/catalog-all-tmdb-result`. |
 
 **Ejemplos**
@@ -146,6 +146,7 @@ Convenciones:
 - `tmdb:find:v2`: `{ missing: true }` solo si TMDB respondió y no había match
   aceptable. Error de red ⇒ no se cachea. Solo vale para el título exacto: se
   ignora si se lee desde la clave del título base.
+- `tmdb:series:v2`: `{ missing: true }` 1 h, solo con un 404 de TMDB.
 - `seriesmap:v2nx`: `true` solo en `no-series` limpio (todas las búsquedas
   respondieron y ninguna llegó a 0,75). Error/timeout ⇒ no.
 - `imdb:v4`: objeto vacío con `name: ""`, 24 h, solo si TMDB (con clave) y

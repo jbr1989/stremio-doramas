@@ -73,7 +73,8 @@ Contratos estables. Cambiarlos es trabajo de protocolo y debe cumplir la spec
   (`single`/`slug`/`score`) para que el fallo sea visible en
   `/catalog-all-tmdb`. El score y el título contra el que se calculó se
   guardan con la ficha (`matchScore`/`matchTitle`/`matchVia`); claves
-  `tmdb:find:v2:` (ficha 30 d, negativo 24 h) y `tmdb:series:v2:`. Un fallo
+  `tmdb:find:v2:` (ficha 30 d, negativo 24 h, o 1 h si se descartó un candidato con 404) y
+  `tmdb:series:v2:` (ficha 30 d, 404 1 h). Un fallo
   de red no se cachea. `normTitle` quita el posesivo inglés ("Yunchu's" →
   "yunchu") para que el slug y TMDB casen.
 - **Cobertura por serie TMDB** (`src/lib/identity/coverage.ts`):
