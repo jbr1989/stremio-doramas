@@ -308,3 +308,13 @@ archivo borrado upstream).
    http://localhost:8787/cache-clear?all=1
    ```
    Borra 500 claves por llamada; con `done: false`, repite añadiendo `&cursor=`.
+
+6. Ejecuta el emulador de Android
+   ```
+   & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Pixel_7_API_34
+   ```
+
+7. Activar HTTPS
+   ```
+   cloudflared tunnel --url http://127.0.0.1:8787
+   ```
